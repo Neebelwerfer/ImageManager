@@ -9,8 +9,8 @@
                         <label class="flex items-center gap-1"><input type="checkbox" wire:model='unsorted'> Unsorted only (not in any album)</label>
                     </div>
                     <div class="flex self-end">
-                        <x-button class="h-fit" type="submit">Search</x-button>
-                        <button class="p-1 mx-3 mt-4 border rounded btn hover:bg-gray-400 hover:dark:bg-gray-500" type="button" x-on:click="changeSelectMode" :class="$wire.editMode ? 'bg-gray-500' : 'bg-gray-700'">Edit</button>
+                        <x-button class="h-fit !mt-0" type="submit">Search</x-button>
+                        <button class="p-1 mx-3 border rounded btn hover:bg-gray-400 hover:dark:bg-gray-500" type="button" x-on:click="changeSelectMode" :class="$wire.editMode ? 'bg-gray-500' : 'bg-gray-700'">Edit</button>
                     </div>
                 </form>
                 <div class="my-2">

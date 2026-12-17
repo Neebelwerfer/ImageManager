@@ -16,7 +16,7 @@
                     @endif
                     @if(isset($title))
                         <div class="p-4 border-b bg-slate-400 sm:px-6 sm:py-4 border-slate-900">
-                            <h3 class="text-lg font-medium leading-6 text-gray-900">
+                            <h3 class="text-lg font-medium leading-6 text-gray-900 capitalize">
                                 {{ $title }}
                             </h3>
                         </div>
@@ -25,7 +25,7 @@
                             {{ $content }}
                     </div>
                     @isset($buttons)
-                        <div class="px-4 pb-5 bg-slate-600 sm:px-4 sm:flex">
+                        <div class="flex flex-row items-center gap-2 px-4 pb-5 bg-slate-600">
                             {{ $buttons }}
                         </div>
                     @endisset

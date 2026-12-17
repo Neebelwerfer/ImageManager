@@ -12,7 +12,7 @@ $logout = function (Logout $logout) {
 
 <nav x-data="{ open: false }" class="bg-gray-300 border-b border-gray-400 dark:bg-gray-800 dark:border-gray-700">
     <!-- Primary Navigation Menu -->
-    <div class="px-4 mx-auto max-w-7xl sm:px-6 lg:px-8">
+    <div class="w-full px-4 sm:px-6 lg:px-8">
         <div class="flex justify-between h-16">
             <div class="flex">
                 <!-- Logo -->
@@ -44,9 +44,9 @@ $logout = function (Logout $logout) {
                         @endif
 
                         @if (Route::has('upload'))
-                        <x-nav-link :href="route('upload')" :active="request()->routeIs('upload')" wire:navigate>
+                        <a href="{{ route('upload') }}" wire:navigate class="self-center px-3 py-1 text-sm font-medium text-white transition duration-150 ease-in-out bg-indigo-600 rounded-md hover:bg-indigo-500 {{ request()->routeIs('upload') ? 'ring-2 ring-indigo-300' : '' }}">
                             {{ __('Upload Image') }}
-                        </x-nav-link>
+                        </a>
                         @endif
                     @endauth
 

@@ -87,3 +87,42 @@ Tests: 65 passed, 6 skipped. Not checked: Reverb and `/broadcasting/auth` in a b
 
 ## M1 change after demo (2026-12-17)
 Tag search is partial again (D2 reversed by Jakob): case-insensitive substring via `ilike`, `%`/`_` typed by the user are literal, `-term` excludes tags containing the term, several positive terms = any of them. Scope is still only AND-ed, so it cannot show another user's images. Tests: 66 passed, 6 skipped.
+
+## M1.5 T1.8 findings (from the owner's screenshots in .claude/Images, 2026-12-17; markup not yet read)
+Owner may strike items. Numbers are used in the chat.
+Cross-cutting
+- A1 Modal footer buttons touch each other (Close/Show Image, Add/Cancel, Close/Create album). No gap.
+- A2 Buttons are styled in many different ways (x-button and hand-written classes in grey, teal, red, green, dark "None"); dark text on green/red has weak contrast. One shared button component with variants fixes this.
+- A3 Panels keep their full-page height with a visible border and empty space (categories list, collection grid), even with one item.
+- A4 Toolbars use a different width than the content: "Edit Collection" and "Details" sit at the far screen edge while the content column is centred; Tags, Options and the grid have three different left edges.
+Top bar
+- B1 Bar content is inset in a centred column; user menu and day/night toggle should sit at the far right.
+- B2 "Upload Image" is a plain link like Collection and Manage; it should look like the primary action. "Uploads" (status) is a bordered box in a different style and easy to confuse with it.
+Image details modal
+- C1 Tags and Albums lists grow without limit; with many tags or albums the modal grows tall. Needs wrapping chips or a scroll area, and a max height with scroll on the modal.
+- C2 Large empty area under the info text next to the picture; lists start far below.
+- C3 Button row and "Added/Updated" footer are cramped.
+Add Tag modal
+- D1 "Personal?" checkbox is small and not aligned with its label; Add/Cancel touch (A1). Rename to "Shareable" (see plan note: this inverts the meaning, belongs with M2 T2.3).
+Selection modals (album, category)
+- E1 Titles are lowercase ("album", "category").
+- E2 Entries sit top-left in a mostly empty box; the "None" button floats at the bottom in a different style.
+Category and collection views
+- F1 List page: cards fine; thumbnail sits in a black box with padding; name bar under it is fine.
+- F2 Collection page: Search/Edit buttons are bottom-aligned away from the Tags label; Back / Grid / Single toolbar is far from the content column.
+- F3 Single view: the side arrow strips are a lighter blue-grey than the black picture area; "Details" at the far edge.
+Noted, not alignment (for M3): the Uploads panel shows "Images: 0" for a finished upload (its rows are deleted at finalise) and names uploads by ULID.
+No phone-width screenshots yet.
+
+## M1.5 changelog (2026-12-17, desktop only, theme kept; not yet accepted)
+- Shared `x-button` now has variants (default, primary, success, danger); success/danger use white text. Modal footers have a gap between buttons (A1, A2).
+- Modals: content scrolls above 75% of the screen height; titles are capitalised (E1).
+- Image details modal: tags and albums are wrapping chips in a scroll area (max ~7 rem), the info column no longer leaves a gap, Edit/Add buttons are small and aligned with their headings, footer spacing fixed (C1-C3). The album "x" button called a method that did not exist; `removeAlbum` added (owner-only).
+- Add Tag modal: checkbox sits in line with its label, Add/Cancel use the shared buttons (D1; label still "Personal?" until M2).
+- Selection modals: entries in a 3-column grid with a height limit instead of a fixed 5x4 box; "None", Close and Create use the shared button (E2).
+- Top bar: full width, so the Uploads button, theme menu and user menu sit at the right edge; "Upload Image" is an indigo button, "Uploads" status button matches the rest (B1, B2).
+- Grid panels no longer stretch to full page height (A3). Search/Edit buttons align with the Tags input; Edit Collection has the same side margin as Back (F2, A4 partly).
+- Not done: F3 (side arrow strips in Single view: they look like deliberate click areas), full alignment of toolbar and content column (A4: needs a layout change I can't judge without seeing it), `collection-selection` "Create" button still opens Add Tag (issue #19, M3).
+- Tests: 69 passed, 6 skipped. New: modal render tests. Frontend rebuilt (`npm run build` in the container). Not checked: how it looks (no browser); the single-image view, upload review page and manage pages were not touched.
+- (M1.5, after review of screenshots) The single-image page (`/collection/images/{uuid}`) now enlarges the picture on click, same as the collection grid; click or Escape closes. Details modal and top bar accepted by Jakob.
+- (M1.5) Single-image page: Back and Details are now one toolbar row with the shared button style (Back left, Details right).

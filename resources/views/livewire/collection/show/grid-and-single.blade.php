@@ -8,7 +8,7 @@
     @endif
 
     <div class="relative flex flex-col h-full" x-data="multiSelect($wire.entangle('selectedImages'))">
-        <div class="flex flex-row justify-between pb-2 mr-2">
+        <div class="flex flex-row justify-between px-2 pb-2">
             <div class="flex flex-row mx-2 mt-2">
                 <button class="p-1 mr-5 border rounded bg-slate-600 dark:bg-gray-700 hover:bg-gray-400 hover:dark:bg-gray-500" wire:click="goBack()">Back</button>
                 <button id="Grid"
@@ -19,7 +19,7 @@
                     x-on:click="gridView = false" :class="!gridView ? 'bg-slate-400 dark:bg-gray-500' : ' bg-slate-600 dark:bg-gray-700'">Single</button>
             </div>
             {{ $this->images->links() }}
-            <x-button class="px-2 h-fit" type="button" x-show="gridView" wire:click="$dispatch('openModal', {component: 'modal.manage.edit-collection', arguments: {'collectionId': '{{ $collectionID }}', 'collectionType': '{{ $collectionType }}'} })">Edit Collection</x-button>
+            <x-button class="px-2 mt-2 h-fit" type="button" x-show="gridView" wire:click="$dispatch('openModal', {component: 'modal.manage.edit-collection', arguments: {'collectionId': '{{ $collectionID }}', 'collectionType': '{{ $collectionType }}'} })">Edit Collection</x-button>
 
             @if(count($this->images) > 0)
             <div class="mt-2 mr-4" :class="gridView ? 'hidden' : ''">
@@ -54,8 +54,8 @@
                                     <input class="text-black" type="text" wire:model='tags'>
                                 </div>
                                 <div class="flex self-end gap-2">
-                                    <x-button class="h-fit" type="submit">Search</x-button>
-                                    <button class="p-1 px-2 mt-4 border rounded btn hover:bg-gray-400 hover:dark:bg-gray-500" type="button" x-on:click="changeSelectMode" :class="$wire.editMode ? 'bg-gray-500' : 'bg-gray-700'">Edit</button>
+                                    <x-button class="h-fit !mt-0" type="submit">Search</x-button>
+                                    <button class="p-1 px-2 border rounded btn hover:bg-gray-400 hover:dark:bg-gray-500" type="button" x-on:click="changeSelectMode" :class="$wire.editMode ? 'bg-gray-500' : 'bg-gray-700'">Edit</button>
                                 </div>
                             </form>
                             <template x-if="$wire.editMode">

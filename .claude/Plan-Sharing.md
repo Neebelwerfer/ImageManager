@@ -1,6 +1,6 @@
 # Plan: private-first ImageManager with album sharing
 
-Depth: medium. Status: **approved. M0 accepted and committed (efafbff). M1 built and reviewed, waiting for acceptance.**
+Depth: medium. Status: **approved. M0 (efafbff), M1 (edbb486) and M1.5 accepted and committed. M2 next (needs the D1/D3/D4 walk-through and the WSL tag-conversion test first).**
 Owner: Jakob. Branch for the work: `untangle` (local only).
 
 ## Goal
@@ -22,7 +22,7 @@ ImageManager is a self-hosted image library for a few people. By default every i
 - **U8 Tag visibility.** Tags are private by default. I mark `dog` "visible to sharees" once; sharees of albums containing my tagged images then see and can search it. Failure: a sharee searching or excluding a private tag name gets results identical to the tag not existing.
 - **U9 Stop sharing.** I stop sharing; she loses access at once; her images that she had added to my album leave it.
 - **U10 Unsorted view.** I can list my images that are in no album (a query, not an album). Images may stay standalone.
-- **U11 Aligned views.** Pages and modals look tidy: things line up, spacing is consistent, nothing overflows at desktop or phone width. Failure: a page has overlapping, clipped or misaligned elements, or a fix changes behaviour.
+- **U11 Aligned views.** Pages and modals look tidy at desktop width: things line up, spacing is consistent, nothing overflows. Phone width is not a goal. Failure: a page has overlapping, clipped or misaligned elements, or a fix changes behaviour.
 
 ## Context (code after merge, main @ 7a1dc8e)
 Laravel 11 + Livewire 3, Postgres/Redis/Reverb/Meilisearch in Sail. Untested, no runnable baseline yet; only the Breeze tests exist and only `UserFactory`. Old sharing: `shared_images`, `shared_source`, `shared_collections` (type, resource_id), `is_shared` flags, `shared_image` FK columns on image_tags/album_images/image_traits, jobs `ShareCategoryImages`/`StopSharingCategory`, `SharedResourceService`, sharing modals, `ownedOrShared` scopes. Tags are global with a unique name; `image_tags.personal` is per image. Details: `.claude/notes/`, known issues: `.claude/decisions.md`.
@@ -86,7 +86,7 @@ Build in the main session (default model). Reviews use opus ("strongest" = opus,
 - T1.7 "Unsorted" view. Check V10.
 
 **M1.5 Visual alignment** (U11; after M1 so the pages are final before they are polished, before M2 so the new sharing UI is built on aligned layouts)
-- T1.8 Walk every page and modal at desktop and phone width and list the alignment problems (spacing, grid and card sizes, button rows, form fields, modal widths, headers). Output: a short list in `.claude/decisions.md`; the owner may strike items.
+- T1.8 Walk every page and modal at desktop width and list the alignment problems (phone layout is out of scope: the app is not built for phones) (spacing, grid and card sizes, button rows, form fields, modal widths, headers). Output: a short list in `.claude/decisions.md`; the owner may strike items.
 - T1.9 Fix the listed items with Tailwind class and layout changes only. No new features, no behaviour changes, no new colours or redesign, no JS changes unless an item cannot be fixed otherwise. Where the same layout is repeated on several pages, use one shared component or class instead of per-page tweaks.
 - T1.10 Re-walk the same pages; the list is empty or the remaining items are accepted by the owner. Check V11. Full test suite stays green.
 
@@ -116,7 +116,7 @@ Open questions, to settle before M3 starts:
 - V8 Tag visibility: results for a sharee searching/excluding a private tag are identical with or without that tag; flipping to `sharees` makes it appear; same tag name from two users stays separate; traits never shown (U8, C4).
 - V9 Migration: migrate to just before the M2 migrations, seed old-shape data (global tags, personal flags, category and album share rows, sharee-added tags), run the rest, assert the Contract's conversion rules. Does not cover WSL drift (C3).
 - V10 Unsorted view lists only my images in no album (U10).
-- V11 Every page and modal listed in T1.8 re-walked at desktop and phone width: no overlap, clipping or horizontal scroll; `git diff` of M1.5 shows only view/CSS/layout files and no PHP logic; test suite still green (U11). Judged by eye by the owner; not automated.
+- V11 Every page and modal listed in T1.8 re-walked at desktop width: no overlap or clipping; `git diff` of M1.5 shows only view/CSS/layout files and no PHP logic; test suite still green (U11). Judged by eye by the owner; not automated.
 - Manual per milestone: owner clicks through upload, browse, album create, tag, share and view as a second user in another browser profile.
 - Hidden checks: none (builder is the main session).
 - Not checked: Reverb at runtime, large uploads, hash-comparison performance, browser compatibility, the real WSL data.
@@ -128,6 +128,7 @@ Open questions, to settle before M3 starts:
 - 2026-12-17 Plan review done (1 reviewer, 15 findings, all triaged and merged above).
 - 2026-12-17 Jakob: add milestone M1.5 (visual alignment only) between M1 and M2. Scope kept to alignment so it cannot grow into a redesign.
 - 2026-12-17 Jakob: tag search must allow partial matching. D2 reversed: partial, case-insensitive. Contract, Approach and T1.5 updated. (Process note: D2 was accepted inside a bundle of four decisions; contract changes that alter existing behaviour are now called out on their own.)
+- 2026-12-17 Jakob: M1.5 is desktop only, keeps the existing theme; the "Personal?" -> "Shareable" tag label waits for M2 T2.3 (inverts meaning and default).
 - OPEN (Jakob, before T2.1): run the tag conversion on a copy of the WSL DB.
 - 2026-12-17 Jakob: approved the plan; accepted M0; M0 gets 1 opus reviewer; added M3 (browser-side upload, future) and narrowed T1.6 to security only.
 - OPEN (Jakob, before M3): keep originals or not.

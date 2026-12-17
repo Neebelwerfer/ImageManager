@@ -88,8 +88,8 @@ class UploadStatus extends Component
         return <<<'HTML'
         <x-dropdown align="left" width="96">
             <x-slot name="trigger">
-                <button class="relative p-1 border rounded hover:bg-gray-400 hover:dark:bg-gray-500" x-data="{updated: $wire.entangle('updated')}" :class="updated ? 'bg-yellow-500/80' : ''" x-on:click="updated = false">
-                    <p class="text-sm" >Uploads</p>
+                <button class="relative px-3 py-1 mr-2 text-sm border rounded-md hover:bg-gray-400 hover:dark:bg-gray-500" x-data="{updated: $wire.entangle('updated')}" :class="updated ? 'bg-yellow-500/80' : ''" x-on:click="updated = false">
+                    <span>Uploads</span>
                 </button>
             </x-slot>
             <x-slot name="content">

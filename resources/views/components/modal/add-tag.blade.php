@@ -10,15 +10,15 @@
         </div>
         <span class="text-red-500" x-text="error"></span>
 
-        <div>
+        <div class="flex items-center gap-2 pb-2">
+            <input type="checkbox" id="personal" class="w-4 h-4 text-black form-control"/>
             <label for="personal" class="">Personal?</label>
-            <input type="checkbox" id="personal" class="text-black form-control"/>
         </div>
     </x-slot>
 
     <x-slot name="buttons">
-        <button class="p-1 mt-4 bg-green-600 border rounded btn dark:bg-green-700 hover:bg-gray-400 hover:dark:bg-gray-500" type="button" x-on:click="validate">Add</button>
-        <button class="p-1 mt-4 bg-red-700 border rounded btn dark:bg-red-700 hover:bg-gray-400 hover:dark:bg-gray-500" type="button" x-on:click="closeModal">Cancel</button>
+        <x-button variant="success" x-on:click="validate">Add</x-button>
+        <x-button variant="danger" x-on:click="closeModal">Cancel</x-button>
     </x-slot>
 </x-simple-modal>
 

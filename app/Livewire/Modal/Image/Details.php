@@ -91,6 +91,14 @@ class Details extends ModalComponent
         app(ImageService::class)->removeTag(Auth::user(), $this->image, $tagID);
     }
 
+    public function removeAlbum(int $albumId)
+    {
+        $album = Album::owned(Auth::id())->find($albumId);
+        if($album === null) return;
+
+        app(AlbumService::class)->removeImage(Auth::user(), $this->image, $album);
+    }
+
     public function deleteImage()
     {
         if(Auth::user()->id != $this->image->owner_id) {
