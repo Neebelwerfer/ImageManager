@@ -3,7 +3,7 @@
 namespace App\Events;
 
 use App\Models\User;
-use Illuminate\Broadcasting\Channel;
+use Illuminate\Broadcasting\PrivateChannel;
 use Illuminate\Broadcasting\InteractsWithSockets;
 use Illuminate\Contracts\Broadcasting\ShouldBroadcastNow;
 use Illuminate\Contracts\Events\ShouldDispatchAfterCommit;
@@ -45,7 +45,7 @@ class ImageTagEdited implements ShouldBroadcastNow
     public function broadcastOn(): array
     {
         return [
-            new Channel('Image.'.$this->imageUUID)
+            new PrivateChannel('Image.'.$this->imageUUID)
         ];
     }
 }

@@ -24,14 +24,14 @@ class UploadStatus extends Component
 
     public bool $updated = false;
 
-    #[On('echo:upload.{id},.stateUpdated')]
+    #[On('echo-private:upload.{id},.stateUpdated')]
     public function onStateUpdated($data)
     {
         $this->retrieveImageUploads();
         $this->updated = true;
     }
 
-    #[On('echo:upload.{id},.newUpload')]
+    #[On('echo-private:upload.{id},.newUpload')]
     public function NewUpload($data)
     {
         $upload = Upload::where('user_id', Auth::user()->id)->where('ulid', $data['ulid'])->first();
@@ -39,7 +39,7 @@ class UploadStatus extends Component
         $this->updated = true;
     }
 
-    #[On('echo:upload.{id},.uploadDeleted')]
+    #[On('echo-private:upload.{id},.uploadDeleted')]
     public function UploadDeleted($data)
     {
         $this->retrieveImageUploads();

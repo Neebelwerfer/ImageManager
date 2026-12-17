@@ -24,6 +24,10 @@ class Images extends Component
     public $tags = '';
     public $minRating = 0;
 
+    // "Unsorted" is a filter, not an album: my images that are in no album (U10).
+    #[Url('unsorted', except: false)]
+    public bool $unsorted = false;
+
     public $showOptions = false;
     public $collection;
 
@@ -36,12 +40,7 @@ class Images extends Component
         {
             if(!$selected) continue;
 
-            $image = Image::find($uuid);
-            // $imageService = app(ImageService::class);
-            // if($imageService->canDeleteImage(Auth::user(), $image))
-            // {
-            //     $imageService->deleteImage($image);
-            // }
+            $image = Image::ownedBy(Auth::id())->find($uuid);
         }
     }
 
@@ -51,12 +50,7 @@ class Images extends Component
         {
             if(!$selected) continue;
 
-            $image = Image::find($uuid);
-            // $imageService = app(ImageService::class);
-            // if($imageService->canDeleteImage(Auth::user(), $image))
-            // {
-            //     $imageService->deleteImage($image);
-            // }
+            $image = Image::ownedBy(Auth::id())->find($uuid);
         }
     }
 
@@ -68,8 +62,8 @@ class Images extends Component
             if(!$selected) continue;
 
             $imageService = app(ImageService::class);
-            $image = Image::find($uuid);
-            if($imageService->canDeleteImage(Auth::user(), $image))
+            $image = Image::ownedBy(Auth::id())->find($uuid);
+            if($image !== null && $imageService->canDeleteImage(Auth::user(), $image))
             {
                 $imageService->deleteImage($image);
                 unset($this->selectedImages[$uuid]);
@@ -93,7 +87,11 @@ class Images extends Component
     #[Computed()]
     public function images()
     {
-        $images = Tags::sortTags(Image::ownedOrShared(Auth::user()->id), $this->tags)->paginate(20);
+        $query = Image::visibleTo(Auth::id());
+        if($this->unsorted) {
+            $query->whereDoesntHave('albums');
+        }
+        $images = Tags::sortTags($query, $this->tags)->paginate(20);
 
         $this->selectedImages = [];
         foreach($images->items() as $image)

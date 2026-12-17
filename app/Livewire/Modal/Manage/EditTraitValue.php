@@ -8,6 +8,7 @@ use App\Models\ImageTraits;
 use App\Models\Traits;
 use App\Services\TraitService;
 use Exception;
+use Illuminate\Support\Facades\Auth;
 use Livewire\Attributes\Locked;
 use Livewire\Attributes\Validate;
 use Livewire\Component;
@@ -22,13 +23,16 @@ class EditTraitValue extends ModalComponent
 
     public function mount($imageTrait)
     {
-        $this->imageTrait = $imageTrait;
+        // Only the owner of the trait value may open and edit it.
+        $this->imageTrait = ImageTraits::where('owner_id', Auth::id())->findOrFail($imageTrait);
         $this->trait = $this->imageTrait->trait;
         $this->value = $this->imageTrait->value;
     }
 
     public function save()
     {
+        abort_unless($this->imageTrait->owner_id === Auth::id(), 404);
+
         $validationString = app(TraitService::class)->getValidationRules($this->trait);
 
         $validation = $this->validate([

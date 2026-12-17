@@ -27,22 +27,6 @@
                         @endforeach
                     </div>
                 </div>
-
-                @if($shared->isNotEmpty())
-                <div>
-                    <h1 class="text-xl font-semibold leading-tight text-center text-gray-800 dark:text-gray-200">Shared with me</h1>
-                    <div class="grid w-full grid-flow-row grid-cols-10 gap-2 mx-2">
-                        @foreach ($shared as $album)
-                            <button class="flex flex-col justify-between p-2 bg-teal-700 border rounded w-fit hover:bg-gray-600" wire:click="$dispatch('openModal', {component: 'modal.manage.shared-details', arguments: {type: 'album', id: '{{ $album->id }}'}})">
-                                <div class="w-full">
-                                    <h1>{{ $album->name }}</h1>
-                                    <h1>Images: {{ $this->imageCount($album->id) }}</h1>
-                                </div>
-                            </button>
-                        @endforeach
-                    </div>
-                </div>
-                @endif
             </x-section>
         </div>
     </div>

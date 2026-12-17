@@ -3,6 +3,7 @@
 namespace App\Jobs\Upload;
 
 use App\Models\Image;
+use App\Models\Traits;
 use App\Models\ImageCategory;
 use App\Models\Upload;
 use App\Models\Upload\UploadErrors;
@@ -79,12 +80,14 @@ class ProcessMultipleImages implements ShouldQueue, ShouldBeUnique, ShouldBeEncr
                 $imageScaled = ImageManager::gd()->read($decryptedImage);
 
                 if($data['category'] !== []) {
-                    $category = ImageCategory::find($data['category']['id']);
+                    // The ids come from a client-editable form: only accept the uploader's own category.
+                    $category = ImageCategory::owned($this->user->id)->findOrFail($data['category']['id']);
                     $categoryService->addImage($this->user, $image, $category);
                 }
 
                 if(isset($data['traits']) && count($data['traits']) > 0) {
                     foreach ($data['traits'] as $trait_id => $trait_value) {
+                        Traits::owned($this->user->id)->findOrFail($trait_id);
                         $imageService->addTrait($image->uuid, $trait_id, $image->owner_id, $trait_value);
                     }
                 }

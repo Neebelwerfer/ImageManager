@@ -16,7 +16,7 @@ class Albums extends Component
 
     public function delete($id){
 
-        $album = Album::find($id);
+        $album = Album::owned(Auth::id())->find($id);
         if(isset($album)) {
             $album->delete();
         }
@@ -24,7 +24,8 @@ class Albums extends Component
 
     public function imageCount($id) : int
     {
-        return Album::find($id)->images()->count();
+        $album = Album::owned(Auth::id())->find($id);
+        return $album === null ? 0 : $album->images()->count();
     }
 
 
@@ -46,8 +47,7 @@ class Albums extends Component
     {
         return view('livewire.manage.albums',
             [
-                'albums' => Album::owned(Auth::user()->id)->paginate(50),
-                'shared' => Album::shared(Auth::user()->id)->where('name', 'like', '%' . $this->name . '%')->paginate(20)
+                'albums' => Album::owned(Auth::user()->id)->paginate(50)
             ]);
     }
 }

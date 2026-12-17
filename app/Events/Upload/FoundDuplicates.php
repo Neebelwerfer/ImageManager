@@ -47,7 +47,7 @@ class FoundDuplicates implements ShouldBroadcast
     public function broadcastOn(): array
     {
         return [
-            new Channel('upload.'. $this->image_uuid),
+            new PrivateChannel('image-upload.'. $this->image_uuid),
         ];
     }
 }

@@ -4,7 +4,7 @@ namespace App\Livewire\Modal\Manage;
 
 use App\Models\Album;
 use App\Models\ImageCategory;
-use App\Models\SharedResources;
+use Illuminate\Support\Facades\Auth;
 use Livewire\Attributes\Computed;
 use Livewire\Attributes\Locked;
 use Livewire\Attributes\On;
@@ -43,12 +43,12 @@ class EditCollection extends ModalComponent
         {
             case 'category':
             case 'categories':
-                $this->collection = ImageCategory::find($collectionId);
+                $this->collection = ImageCategory::owned(Auth::id())->find($collectionId);
                 $this->collectionType = "category";
                 break;
             case 'album':
             case 'albums':
-                $this->collection = Album::find($collectionId);
+                $this->collection = Album::owned(Auth::id())->find($collectionId);
                 $this->collectionType = "album";
                 break;
         }

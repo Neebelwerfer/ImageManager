@@ -19,6 +19,9 @@ class Albums extends Component
 
     public function getImageFromAlbum(Album $album)
     {
+        // Public Livewire methods can be called with any id from the browser.
+        abort_unless($album->owner_id === Auth::id(), 404);
+
         $key = "album-thumbnail-".$album->id;
         $imageUuid = Cache::get($key);
         $image = Image::find($imageUuid);
@@ -39,7 +42,7 @@ class Albums extends Component
     {
         return view('livewire.collection.albums',
             [
-                'albums' => Album::ownedOrShared(Auth::user()->id)->where('name', 'like', '%'.$this->name.'%')->paginate(20),
+                'albums' => Album::owned(Auth::id())->where('name', 'like', '%'.$this->name.'%')->paginate(20),
             ]);
     }
 }

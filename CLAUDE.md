@@ -11,23 +11,22 @@ Postgres (jsonb used), Redis queue, Reverb websockets, Meilisearch (Scout instal
 Dev environment: Laravel Sail (`docker-compose.yml`) / `.devcontainer`. Intervention Image (gd + imagick), `sapientpro/image-comparator` for perceptual-hash duplicate detection.
 
 ## Layout
-- `app/Services/` — domain logic (Image, Category, Album, Tag, Trait, SharedResource). Registered as singletons in `ImageProvider`.
+- `app/Services/` — domain logic (Image, Category, Album, Tag, Trait). Registered as singletons in `ImageProvider`.
 - `app/Livewire/` — UI. `Collection/*` = browsing, `Manage/*` = CRUD pages, `Modal/*` = wire-elements modals, `Upload*` = upload flow.
 - `app/Jobs/Upload/` — upload pipeline: `ProcessUpload` -> `CheckUploadForDuplicates` (chained) -> user resolves in UI -> `ProcessMultipleImages` writes final Image rows + files. `CleanupUpload` cancels.
-- `app/Jobs/ShareCategoryImages`, `StopSharingCategory` — sharing fan-out.
 - `routes/`: `web.php` (+ `upload.php`, `images.php`, `auth.php`); scheduler in `routes/console.php` (hard-deletes soft-deleted images every 10 min, prunes stale uploads).
 - `app/Console/Commands/` — `MakeUser`, `UpdateImages` (one-off storage migration).
 
 ## Data model (database/migrations)
 `images` (uuid pk, owner, category, perceptual hash, soft deletes) · `image_categories` (one per image) · `albums` + `album_images` · `tags` (global, unique name) + `image_tags` (pivot has `personal`) · `traits` (typed custom fields per user) + `image_traits`.
-Sharing: `shared_images`, `shared_collections`, `shared_source`, plus nullable `shared_image` FK columns on `image_tags`, `album_images`, `image_traits`, and `is_shared` flags.
+Sharing: the old per-image model (`shared_images`, `shared_source`, `shared_image` FKs, `is_shared` flags) was dropped in M1 (migration `2026_12_17_000001`). Only `shared_collections` remains, unused until M2 rebuilds album sharing. Until then every image, album, category and trait is owner-only (`Image::ownedBy/visibleTo`, `Album::owned`, 404 for others).
 Upload staging: `uploads` (ulid), `image_uploads`, `upload_errors`.
 
 ## Storage
 All files are encrypted with `Crypt` and stored on the `local` disk, path split by first 4 uuid chars: `images/a/b/c/d/<sha1(uuid)>` (webp, scaled to 1920x1080 max), `.thumbnail` sibling, `originalImages/...` (original bytes), `temp/` during upload.
 
 ## Verification status
-M0 baseline exists on branch `untangle`: Breeze tests (updated) plus feature tests for image file access, upload finalise and delete. Skipped tests name the known bug they wait for (see `.claude/decisions.md`). Sharing and most Livewire pages are untested.
+M0 baseline exists on branch `untangle`: Breeze tests (updated) plus feature tests for image file access, upload finalise and delete. Skipped tests name the known bug they wait for (see `.claude/decisions.md`). M1 added owner-only access tests, tag search, Unsorted filter, upload tamper checks and a page-render smoke test (60 pass). Livewire modals are only partly covered.
 
 ## Conventions
 Follow the user's global rules: say how work is verified before building it; report what passed/failed/not checked; names include units; prefer the simple version.

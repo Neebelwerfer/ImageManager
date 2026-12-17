@@ -70,7 +70,6 @@
                                             <div class="flex flex-col mx-0.5">
                                                 <button class="p-1 bg-gray-700 border rounded border-slate-600 dark:bg-slate-700 hover:bg-gray-400 hover:dark:bg-gray-500">Add To Category</button>
                                                 <button class="p-1 bg-gray-700 border rounded border-slate-600 dark:bg-slate-700 hover:bg-gray-400 hover:dark:bg-gray-500">Add To Album</button>
-                                                <button class="p-1 bg-teal-700 border rounded border-slate-600 hover:bg-teal-400" >Share</button>
                                                 <button class="p-1 bg-red-700 border rounded border-slate-600 hover:bg-red-400" wire:confirm='Are you sure you want to delete selected images?' wire:click='deleteSelected'>Delete</button>
                                             </div>
                                         </x-slot>

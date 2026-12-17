@@ -1,6 +1,6 @@
 # Plan: private-first ImageManager with album sharing
 
-Depth: medium. Status: **approved. M0 built and accepted (reviewer pending); M1 next.**
+Depth: medium. Status: **approved. M0 accepted and committed (efafbff). M1 built and reviewed, waiting for acceptance.**
 Owner: Jakob. Branch for the work: `untangle` (local only).
 
 ## Goal
@@ -35,7 +35,7 @@ Laravel 11 + Livewire 3, Postgres/Redis/Reverb/Meilisearch in Sail. Untested, no
   - M1: drop `shared_images`, `shared_source`, the `shared_image` columns, `is_shared` columns. Keep `image_tags.personal` and the album rows of `shared_collections` until M2 converts them.
   - M2: `shared_collections` becomes albums only: delete category rows; add `album_id` (FK albums, cascade) filled from `resource_id`; drop `type`, `resource_id`, `shared_by_user_id`; `level` in {view, edit}; unique (album_id, shared_with_user_id). `tags` gain `owner_id` and `visibility` (`private`|`sharees`), global unique name replaced by unique (owner_id, name), names stored lowercase.
   - Tag data conversion: one tag per (name, owner of the images using it); visibility `sharees` only if every use by that owner was `personal=false`, else `private`. Tags and traits put on an image by someone other than its owner are dropped (data loss accepted). Existing individual-image shares are dropped (accepted).
-- **Search**: terms are whole tag names, case-insensitive; `-name` excludes. Positive and negative terms match only tags the viewer may see (own tags + `visibility=sharees` tags of images they can see). Traits are never visible to sharees; trait search covers own images only.
+- **Search**: terms match part of a tag name (partial), case-insensitive; `-term` excludes tags whose name contains the term; several positive terms = any of them. Positive and negative terms match only tags the viewer may see (own tags + `visibility=sharees` tags of images they can see). Traits are never visible to sharees; trait search covers own images only.
 - **Sharing rules**: `level` must be view|edit; no sharing with yourself or twice; unknown email shows "User not found" (accepted). A contributor's images leave the album when their share ends. Only images you own can be attached to an album (also your own albums). Tags are no longer auto-pruned (`Tags::prunable` and its schedule removed).
 - **Channels**: `upload.*` and `Image.{uuid}` broadcast channels are authorised (private) or removed.
 
@@ -43,7 +43,7 @@ Laravel 11 + Livewire 3, Postgres/Redis/Reverb/Meilisearch in Sail. Untested, no
 - Share albums only; access derived at query time, nothing copied. Rejected: per-image share rows with sources.
 - Tags per user, one visibility flag per tag, private by default. Rejected: per tag-on-image flag, per-image all-or-nothing, global tags.
 - Categories owner-private. Rejected: shareable categories.
-- Whole-name, case-insensitive tag matching (changes today's substring search). Rejected: keep substring (case sensitive on Postgres, `cat` matches `Catalog`).
+- Partial (substring), case-insensitive tag matching, as before but case-insensitive. Rejected: whole-name only (D2, reversed 2026-12-17 by Jakob: typing `lan` must find `landscape`). Privacy does not depend on the match type: a search only ever sees tags the viewer may see.
 - Remove old sharing outright via guarded new migrations; git history is the archive. Rejected: parking on a branch.
 - Images may be standalone; no forced albums.
 
@@ -78,10 +78,10 @@ Build in the main session (default model). Reviews use opus ("strongest" = opus,
 
 **M1 Owner-only and correct** (U1–U4, U10)
 - T1.1 Remove old sharing (code, views, buttons, per-image tables/columns per Contract). Check: V1, no references remain (grep).
-- T1.2 `ownedBy/visibleTo` scopes (owner-only for now) and `ImageAccess`.
+- T1.2 `ownedBy/visibleTo` scopes (owner-only for now). `ImageAccess` (album levels) moves to T2.2: with owner-only access the scopes are the single rule and a class with one answer would be dead code.
 - T1.3 Fix `getImage/getThumbnail/getTempImage` (404 for non-owner) and `canDeleteImage`. Check V1.
 - T1.4 Owner checks on every Livewire entry point: actions, modal `mount()` (`EditCollection`, `Details`, `CreateRelationClassification`), `ImageShow::mount/delete`, Manage deletes, `Collection::images`. Check V4.
-- T1.5 Rewrite tag search per Contract (whole names, case-insensitive, scoped); remove tag pruning. Check V3.
+- T1.5 Rewrite tag search per Contract (partial, case-insensitive, scoped); remove tag pruning. Check V3.
 - T1.6 Upload security only: ownership validation of category/album/trait ids in `ProcessMultipleImages`; authorise or remove public channels. Check V2. (Dedupe bug, transaction, prune timing and issue #19 are not fixed here: M3 replaces that code. Pull one forward only if the owner needs it sooner.)
 - T1.7 "Unsorted" view. Check V10.
 
@@ -124,9 +124,10 @@ Open questions, to settle before M3 starts:
 ## Decisions and open questions
 - 2026-12-17 Jakob: sharing stays, rebuilt; albums only; metadata belongs to its creator; tags per user with one visibility flag, private by default; categories owner-private; tags not global. Feature branch merged into main (7a1dc8e).
 - 2026-12-17 Jakob: tests in Sail on WSL (Postgres); branch `untangle`, local; sharee sees owner name+email; 404 not 403; no forced albums, Unsorted view instead.
-- 2026-12-17 Jakob: accepted D1 (contributor, album owner and sharees see contributed images; contributor's images leave when share ends), D2 (whole-name case-insensitive tag matching), D3 (sharees never see traits), D4 (tag conversion rules, sharee-added metadata dropped), and loss of existing individual-image shares.
+- 2026-12-17 Jakob: accepted D1 (contributor, album owner and sharees see contributed images; contributor's images leave when share ends), D2 (whole-name case-insensitive tag matching; REVERSED below), D3 (sharees never see traits), D4 (tag conversion rules, sharee-added metadata dropped), and loss of existing individual-image shares.
 - 2026-12-17 Plan review done (1 reviewer, 15 findings, all triaged and merged above).
 - 2026-12-17 Jakob: add milestone M1.5 (visual alignment only) between M1 and M2. Scope kept to alignment so it cannot grow into a redesign.
+- 2026-12-17 Jakob: tag search must allow partial matching. D2 reversed: partial, case-insensitive. Contract, Approach and T1.5 updated. (Process note: D2 was accepted inside a bundle of four decisions; contract changes that alter existing behaviour are now called out on their own.)
 - OPEN (Jakob, before T2.1): run the tag conversion on a copy of the WSL DB.
 - 2026-12-17 Jakob: approved the plan; accepted M0; M0 gets 1 opus reviewer; added M3 (browser-side upload, future) and narrowed T1.6 to security only.
 - OPEN (Jakob, before M3): keep originals or not.

@@ -9,6 +9,4 @@ enum TraitTypes: string
     case Boolean = 'boolean';
     case Text = 'text';
     case Date = 'date';
-    case Time = 'time';
-    case DateTime = 'datetime';
 }

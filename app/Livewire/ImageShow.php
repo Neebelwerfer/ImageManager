@@ -3,9 +3,6 @@
 namespace App\Livewire;
 
 use App\Models\Image;
-use App\Models\SharedCollections;
-use App\Models\SharedImages;
-use App\Models\SharedResources;
 use Illuminate\Support\Facades\Auth;
 use Livewire\Component;
 use Livewire\Attributes\Layout;
@@ -28,21 +25,21 @@ class ImageShow extends Component
             abort(404, 'Image not found');
         }
 
-        $this->image = Image::find($imageUuid);
-        if(!isset($this->image)) {
+        // Assign only after the check: a typed property cannot hold null.
+        $image = Image::visibleTo(Auth::id())->find($imageUuid);
+        if($image === null) {
             abort(404, 'Image not found');
         }
-
-        if(Auth::user()->id != $this->image->owner_id) {
-            if(SharedImages::where('image_uuid', $this->image->uuid)->where('shared_with_user_id', Auth::user()->id)->first() == null) {
-                abort(404, 'Image not found');
-            }
-        }
+        $this->image = $image;
     }
 
     #[On('deleteImage')]
     public function delete()
     {
+        if($this->image->owner_id !== Auth::id()) {
+            abort(404, 'Image not found');
+        }
+
         $this->image->delete();
         return $this->redirect(route('collection'), true);
     }

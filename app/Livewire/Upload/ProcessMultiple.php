@@ -36,7 +36,7 @@ class ProcessMultiple extends Component
     public $images = [];
     public $count = 0;
 
-    #[On('echo:upload.{upload.user_id},.stateUpdated')]
+    #[On('echo-private:upload.{upload.user_id},.stateUpdated')]
     public function stateUpdated($data)
     {
         if($data['ulid'] != $this->upload->ulid) return;
@@ -120,7 +120,8 @@ class ProcessMultiple extends Component
     {
         $image = $this->images[$index];
 
-        $imageUpload = ImageUpload::find($image['uuid']);
+        $imageUpload = ImageUpload::where('user_id', Auth::id())->find($image['uuid']);
+        if($imageUpload === null) return;
         $data = $this->getProcessedData($index);
 
         $this->images[$index]['isDirty'] = false;
@@ -245,7 +246,8 @@ class ProcessMultiple extends Component
         {
             $this->images[$index]['duplicates'] = [];
             $this->imagesSnapshot[$index]['duplicates'] = [];
-            $imageUpload = ImageUpload::find($image['uuid']);
+            $imageUpload = ImageUpload::where('user_id', Auth::id())->find($image['uuid']);
+            if($imageUpload === null) return;
             $imageUpload->duplicates = json_encode([]);
             $imageUpload->save();
         }
@@ -274,8 +276,9 @@ class ProcessMultiple extends Component
             array_splice($this->selectedImages, $index, 1);
             array_splice($this->imagesSnapshot, $index, 1);
 
-            dispatch(function () use($uuid) {
-                ImageUpload::find($uuid)->delete();
+            $userId = Auth::id();
+            dispatch(function () use($uuid, $userId) {
+                ImageUpload::where('user_id', $userId)->find($uuid)?->delete();
             })->afterResponse();
 
             if(count($this->images) == 0)
@@ -349,10 +352,11 @@ class ProcessMultiple extends Component
         {
             $this->uploadCancel();
         } else {
-            dispatch(function () use ($imageToDelete) {
+            $userId = Auth::id();
+            dispatch(function () use ($imageToDelete, $userId) {
                 foreach($imageToDelete as $data)
                 {
-                    ImageUpload::find($data['uuid'])->delete();
+                    ImageUpload::where('user_id', $userId)->find($data['uuid'])?->delete();
                 }
             })->afterResponse();
         }

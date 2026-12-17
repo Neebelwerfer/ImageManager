@@ -7,7 +7,6 @@ use App\Models\Image;
 use App\Models\ImageCategory;
 use App\Models\ImageTraits;
 use App\Models\ImageUpload;
-use App\Models\SharedImages;
 use App\Models\Tags;
 use App\Models\User;
 use Illuminate\Database\Eloquent\ModelNotFoundException;
@@ -33,7 +32,7 @@ class ImageService
 
     public function canDeleteImage(User $user, Image $image) : bool
     {
-        return $image->owner_id = $user->id;
+        return $image->owner_id === $user->id;
     }
 
     public function deleteImage(Image $image)
@@ -41,26 +40,21 @@ class ImageService
         $image->delete();
     }
 
-    public function addTag(User $user, Image $image, Tags $tag, bool $personal, SharedImages $sharedImage = null)
+    public function addTag(User $user, Image $image, Tags $tag, bool $personal)
     {
-        if($sharedImage === null && $image->owner_id != $user->id)
+        if($image->owner_id !== $user->id)
         {
-            $sharedImage = SharedImages::where('image_uuid', $image->uuid)->where('shared_with_user_id', $user->id)->first();
-            if($sharedImage == null)
-            {
-                Log::error('Could not find the shared image data entry', ['image' => $image->uuid, 'user' => $user->id]);
-                throw new ModelNotFoundException('Could not find the shared image data entry');
-            }
+            throw new ModelNotFoundException('Image not found');
         }
 
-        $image->tags()->attach($tag, ['added_by' => $user->id, 'personal' => $personal, 'shared_image' => $sharedImage == null ? null : $sharedImage->id]);
+        $image->tags()->attach($tag, ['added_by' => $user->id, 'personal' => $personal]);
         if(!$personal)
         {
             Broadcast(new ImageTagEdited($user, $image->uuid))->toOthers();
         }
     }
 
-    public function addTrait($uuid, $trait_id, $owner_id, $value, $shared_image_id = null)
+    public function addTrait($uuid, $trait_id, $owner_id, $value)
     {
         ImageTraits::create(
             [
@@ -68,7 +62,6 @@ class ImageService
                 'trait_id' => $trait_id,
                 'owner_id' => $owner_id,
                 'value' => $value,
-                'shared_image' => $shared_image_id
             ]
         );
     }
@@ -95,7 +88,7 @@ class ImageService
 
     public function compareHashes(int $user_id, $newHash, $threshold = 95) : array
     {
-        $images = Image::ownedOrShared($user_id)->select('image_hash', 'uuid')->get();
+        $images = Image::ownedBy($user_id)->select('image_hash', 'uuid')->get();
 
         $hits = [];
 
@@ -121,42 +114,20 @@ class ImageService
         return $this->comparator->convertHashToBinaryString($hash);
     }
 
-    public function isShared(User $sharedTo, $uuid) : bool
-    {
-        return app(SharedResourceService::class)->isImageShared($sharedTo, $uuid, 'image');
-    }
-
-
-    public function share(User $sharedBy, User $sharedTo, string $image_uuid, $accessLevel) : bool
-    {
-        if($sharedTo->id == $sharedBy->id) return true;
-        $image = Image::owned($sharedBy->id)->find($image_uuid);
-        if(isset($image))
-        {
-            if(isset($sharedTo) && !$this->isShared($sharedTo, $image_uuid)) {
-                app(SharedResourceService::class)->ShareImage($sharedBy, $sharedTo, $image_uuid, $accessLevel, 'image');
-                return true;
-            }
-        }
-        return false;
-    }
-
-    public function stopSharing(User $sharedBy, User $sharedTo, $uuid)
-    {
-        app(SharedResourceService::class)->StopSharingImage($sharedBy, $sharedTo, $uuid, 'image');
-    }
-
     public function removeTag(User $user, Image $image, $tagID)
     {
-        $tag = $image->tags()->find($tagID);
-
-        if($image->owner_id == $user->id || $tag->pivot->added_by === $user->id)
+        if($image->owner_id !== $user->id)
         {
-            $image->tags()->detach($tag);
-            if(!$tag->pivot->personal)
-            {
-                Broadcast(new ImageTagEdited($user, $image->uuid))->toOthers();
-            }
+            throw new ModelNotFoundException('Image not found');
+        }
+
+        $tag = $image->tags()->find($tagID);
+        if($tag === null) return;
+
+        $image->tags()->detach($tag);
+        if(!$tag->pivot->personal)
+        {
+            Broadcast(new ImageTagEdited($user, $image->uuid))->toOthers();
         }
     }
 }

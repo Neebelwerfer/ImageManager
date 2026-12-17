@@ -25,10 +25,9 @@ class Details extends ModalComponent
 {
     public Image $image;
 
-    public bool $owned = true;
 
 
-    #[On('echo:Image.{image.uuid},.tagEdited')]
+    #[On('echo-private:Image.{image.uuid},.tagEdited')]
     public function tagEdited()
     {
         unset($this->tags);
@@ -37,7 +36,7 @@ class Details extends ModalComponent
     #[On('categorySelected')]
     public function categorySelected($category)
     {
-        $category = ImageCategory::ownedOrShared(Auth::user()->id)->find($category);
+        $category = ImageCategory::owned(Auth::id())->find($category);
 
         if(isset($category)) {
             app(CategoryService::class)->addImage(Auth::user(), $this->image, $category);
@@ -70,7 +69,7 @@ class Details extends ModalComponent
             return;
         }
 
-        $res = Album::ownedOrShared(Auth::user()->id)->find($album);
+        $res = Album::owned(Auth::id())->find($album);
 
         if(!isset($res)) return;
 
@@ -140,22 +139,17 @@ class Details extends ModalComponent
 
     public function mount(string $imageUuid)
     {
-        $this->image = Image::ownedOrShared(Auth::user()->id)->where('uuid', $imageUuid)->first();
+        $image = Image::ownedBy(Auth::id())->where('uuid', $imageUuid)->first();
 
-        $this->owned = Auth::user()->id == $this->image->owner_id;
-
-        if(!isset($this->image)) {
-            $this->closeModal();
+        if($image === null) {
+            abort(404, 'Image not found');
         }
+
+        $this->image = $image;
     }
 
     public function render()
     {
-        if($this->owned) {
-            return view('livewire.modal.image.details');
-        }
-        else {
-            return view('livewire.modal.image.shared-details');
-        }
+        return view('livewire.modal.image.details');
     }
 }

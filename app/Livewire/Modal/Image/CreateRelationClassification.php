@@ -44,7 +44,7 @@ class CreateRelationClassification extends ModalComponent
 
     public function checkIfExists($name) {
         if($this->type == 'category') {
-            return ImageCategory::where('name', $name)->exists();
+            return ImageCategory::owned(Auth::id())->where('name', $name)->exists();
         } else if ($this->type == 'album') {
             return Album::where('name', $name)->where('owner_id', Auth::user()->id)->exists();
         } else {

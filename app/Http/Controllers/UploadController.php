@@ -52,7 +52,7 @@ class UploadController extends Controller
         }
 
         $ulid = $request->header('ulid');
-        $upload = Upload::find($ulid);
+        $upload = Upload::where('user_id', Auth::id())->find($ulid);
         if(!isset($upload))
         {
             return response('Could not find upload for ulid: ' . $ulid, 404);
@@ -78,7 +78,7 @@ class UploadController extends Controller
         }
 
         $ulid = $request->header('ulid');
-        $upload = Upload::find($ulid);
+        $upload = Upload::where('user_id', Auth::id())->find($ulid);
         if(!isset($upload))
         {
             return response()->noContent();

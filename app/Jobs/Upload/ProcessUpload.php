@@ -8,6 +8,7 @@ use App\Models\User;
 use App\Services\ImageService;
 use Illuminate\Contracts\Queue\ShouldQueue;
 use Illuminate\Foundation\Queue\Queueable;
+use Illuminate\Broadcasting\PrivateChannel;
 use Illuminate\Support\Facades\Broadcast;
 use Illuminate\Support\Facades\Crypt;
 use Illuminate\Support\Facades\DB;
@@ -36,7 +37,7 @@ class ProcessUpload implements ShouldQueue
      */
     public function handle(): void
     {
-        Broadcast::on('upload.' . $this->user->id)->as('newUpload')->with(['ulid' => $this->upload->ulid])->send();
+        Broadcast::on(new PrivateChannel('upload.' . $this->user->id))->as('newUpload')->with(['ulid' => $this->upload->ulid])->send();
 
         $images = $this->upload->images;
         $hashes = [];

@@ -58,11 +58,6 @@ class User extends Authenticatable
         return 'n/a';
     }
 
-    public function shared_resources() : HasMany
-    {
-        return $this->hasMany(SharedResources::class, 'shared_with_user_id', 'id');
-    }
-
     public function images() : HasMany
     {
         return $this->hasMany(Image::class, 'owner_id', 'id');

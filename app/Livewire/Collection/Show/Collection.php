@@ -7,10 +7,8 @@ use App\Component\CollectionView;
 use App\DTO\Traits\SearchTraitDTO;
 use App\Models\Album;
 use App\Models\ImageCategory;
-use App\Models\SharedCollections;
 use App\Models\Tags;
 use App\Models\Traits;
-use App\Support\Shared\AccessLevel;
 use Exception;
 use Illuminate\Support\Facades\Auth;
 use Livewire\Attributes\Computed;
@@ -38,6 +36,7 @@ class Collection extends CollectionView
     public function traitSelected($id)
     {
         $trait = Traits::owned(Auth::user()->id)->find($id);
+        if($trait === null) return;
         $this->searchTraits[$id] = ['name' => $trait->name, 'value' => $trait->default, 'min' => $trait->min, 'max' => $trait->max];//new SearchTraitDTO($trait, $trait->default);
     }
 
@@ -51,7 +50,7 @@ class Collection extends CollectionView
         }
 
         if($collectionType == 'categories') {
-            $res = ImageCategory::ownedOrShared(Auth::user()->id)->find($collectionID);
+            $res = ImageCategory::owned(Auth::id())->find($collectionID);
             if( $res === null) {
                 abort(404, 'Category not found');
             }
@@ -60,7 +59,7 @@ class Collection extends CollectionView
         }
 
         if($collectionType == 'albums') {
-            $res = Album::ownedOrShared(Auth::user()->id)->find($collectionID);
+            $res = Album::owned(Auth::id())->find($collectionID);
             if($res === null) {
                 abort(404, 'album not found');
             }
@@ -94,14 +93,14 @@ class Collection extends CollectionView
     public function images()
     {
         if($this->collectionType == 'categories') {
-            $query = Image::whereHas('category', function ($query) {
+            $query = Image::visibleTo(Auth::id())->whereHas('category', function ($query) {
                 $query->where('category_id', $this->collectionID);
             });
 
             $images = Tags::sortTags($query, $this->tags)->paginate(20);
         }
         else if($this->collectionType == 'albums') {
-            $query = Image::whereHas('albums', function ($query) {
+            $query = Image::visibleTo(Auth::id())->whereHas('albums', function ($query) {
                 $query->where('album_id', $this->collectionID);
             });
 

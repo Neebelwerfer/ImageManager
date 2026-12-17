@@ -17,6 +17,9 @@ class Categories extends Component
 
     public function getImageFromCategory(ImageCategory $category)
     {
+        // Public Livewire methods can be called with any id from the browser.
+        abort_unless($category->owner_id === Auth::id(), 404);
+
         $key = "category-thumbnail-".$category->id;
         $imageUuid = Cache::get($key);
         $image = Image::find($imageUuid);
@@ -36,7 +39,7 @@ class Categories extends Component
     {
         return view('livewire.collection.categories',
             [
-                'categories' => ImageCategory::ownedOrShared(Auth::user()->id)->where('name', 'like', '%' . $this->name . '%')->paginate(20)
+                'categories' => ImageCategory::owned(Auth::id())->where('name', 'like', '%' . $this->name . '%')->paginate(20)
             ]);
     }
 }

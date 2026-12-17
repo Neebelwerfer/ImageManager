@@ -45,15 +45,34 @@ class ImageFileAccessTest extends TestCase
 
     public function test_stranger_cannot_fetch_image(): void
     {
-        $this->markTestSkipped('Known bug #1 (confirmed: stranger gets 200); fixed in T1.3.');
 
         $this->actingAs($this->stranger)->get('/images/' . $this->image->uuid)->assertNotFound();
     }
 
     public function test_stranger_cannot_fetch_thumbnail(): void
     {
-        $this->markTestSkipped('Known bug #1 (confirmed: stranger gets 200); fixed in T1.3.');
 
         $this->actingAs($this->stranger)->get('/thumbnail/' . $this->image->uuid)->assertNotFound();
+    }
+
+    public function test_stranger_cannot_fetch_temp_upload(): void
+    {
+        $upload = \App\Models\Upload::create(['ulid' => (string) \Illuminate\Support\Str::ulid(), 'user_id' => $this->owner->id]);
+        $imageUpload = new \App\Models\ImageUpload([
+            'uuid' => (string) \Illuminate\Support\Str::uuid(),
+            'upload_ulid' => $upload->ulid,
+            'user_id' => $this->owner->id,
+            'extension' => 'png',
+            'hash' => str_repeat('0', 256),
+        ]);
+        $imageUpload->forceFill(['data' => '{}'])->save();
+
+        $this->actingAs($this->stranger)->get('/temp/' . $imageUpload->uuid)->assertNotFound();
+        $this->actingAs($this->stranger)->get('/temp/' . (string) \Illuminate\Support\Str::uuid())->assertNotFound();
+    }
+
+    public function test_unknown_image_is_404_for_everyone(): void
+    {
+        $this->actingAs($this->owner)->get('/images/' . (string) \Illuminate\Support\Str::uuid())->assertNotFound();
     }
 }

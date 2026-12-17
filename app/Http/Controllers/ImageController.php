@@ -45,14 +45,14 @@ class ImageController extends Controller
 
     public function getImage(string $uuid)
     {
-        $image = Image::where('uuid', $uuid)->first();
-
         if (!Auth::hasUser()) {
             return redirect(route('login'));
         }
 
-        if (!isset($image) || Auth::user()->id != $image->owner_id) {
-            redirect()->back();
+        // 404 for "not yours" and "does not exist" alike, so uuids cannot be probed.
+        $image = Image::visibleTo(Auth::id())->where('uuid', $uuid)->first();
+        if (!isset($image)) {
+            abort(404);
         }
 
         try {
@@ -65,14 +65,14 @@ class ImageController extends Controller
 
     public function getThumbnail(string $uuid)
     {
-        $image = Image::where('uuid', $uuid)->first();
-
         if (!Auth::hasUser()) {
             return redirect(route('login'));
         }
 
-        if (!isset($image) || Auth::user()->id != $image->owner_id) {
-            redirect()->back();
+        // 404 for "not yours" and "does not exist" alike, so uuids cannot be probed.
+        $image = Image::visibleTo(Auth::id())->where('uuid', $uuid)->first();
+        if (!isset($image)) {
+            abort(404);
         }
 
         try {
@@ -87,14 +87,13 @@ class ImageController extends Controller
 
     public function getTempImage(string $uuid)
     {
-        $image = ImageUpload::where('uuid', $uuid)->first();
-
         if (!Auth::hasUser()) {
             return redirect(route('login'));
         }
 
-        if (Auth::user()->id != $image->owner_id) {
-            redirect()->back();
+        $image = ImageUpload::where('uuid', $uuid)->where('user_id', Auth::id())->first();
+        if (!isset($image)) {
+            abort(404);
         }
 
         $data = Crypt::decryptString(file_get_contents($image->fullThumbnailPath(), false));

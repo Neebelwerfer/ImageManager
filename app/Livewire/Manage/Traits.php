@@ -19,7 +19,7 @@ class Traits extends Component
 
     public function deleteTrait($id)
     {
-        $trait = TraitsModel::find($id);
+        $trait = TraitsModel::owned(Auth::id())->find($id);
         if(isset($trait)) {
             $trait->delete();
         }

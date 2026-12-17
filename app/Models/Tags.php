@@ -3,16 +3,13 @@
 namespace App\Models;
 
 use Illuminate\Database\Eloquent\Builder;
-use Illuminate\Support\Str;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
-use Illuminate\Database\Eloquent\Prunable;
 use Illuminate\Database\Eloquent\Relations\BelongsToMany;
-use Illuminate\Support\Facades\Auth;
 
 class Tags extends Model
 {
-    use HasFactory, Prunable;
+    use HasFactory;
 
     protected $fillable = [
         'name',
@@ -25,76 +22,46 @@ class Tags extends Model
     }
 
 
+    // Partial, case-insensitive: "lan" finds "Landscape". "dog cat" = has a tag matching dog or cat; "-cat" = has no tag matching cat.
+    // Only AND-ed conditions are added, so the caller's owner/visibility scope cannot be widened.
     public static function sortTags(Builder $query, ?string $tags) : Builder
     {
-        if(empty($tags)) return $query;
+        $positiveTerms = [];
+        $negativeTerms = [];
 
-        $tagList = explode(' ', $tags);
-
-        $negativeTags = [];
-        $positiveTags = [];
-
-        foreach ($tagList as $tag)
+        foreach (preg_split('/\s+/', trim((string) $tags), -1, PREG_SPLIT_NO_EMPTY) as $term)
         {
-            if(Str::contains($tag, '-'))
+            if(str_starts_with($term, '-'))
             {
-                $tag = str::after($tag, '-');
-                array_push($negativeTags, $tag);
+                $name = substr($term, 1);
+                if($name !== '') $negativeTerms[] = $name;
             }
             else
             {
-                array_push($positiveTags, $tag);
+                $positiveTerms[] = $term;
             }
         }
 
-        if(count($negativeTags) > 0)
+        if(count($negativeTerms) > 0)
         {
-            $query->whereDoesntHave('tags', function (Builder $query) use($negativeTags)
-            {
-                $first = true;
-                foreach($negativeTags as $tag)
-                {
-                    if($first)
-                    {
-                        $query->where('name', 'like', '%'.$tag.'%');
-                        $first = false;
-                    }
-                    else
-                    {
-                        $query->orWhere('name', 'like', '%'.$tag.'%');
-                    }
-                }
-            });
+            $query->whereDoesntHave('tags', fn (Builder $q) => self::nameMatchesAny($q, $negativeTerms));
         }
 
-        if(count($positiveTags) > 0)
+        if(count($positiveTerms) > 0)
         {
-            $query->WhereHas('tags', function (Builder $query) use ($positiveTags)
-            {
-                $first = true;
-                foreach ($positiveTags as $tag)
-                {
-                    if($first)
-                    {
-                        $query->where('name', 'like', '%'.$tag.'%');
-                        $first = false;
-                    }
-                    else
-                    {
-                        $query->orWhere('name', 'like', '%'.$tag.'%');
-                    }
-                }
-            });
-        }
-        else {
-            $query->orWhereDoesntHave('tags');
+            $query->whereHas('tags', fn (Builder $q) => self::nameMatchesAny($q, $positiveTerms));
         }
 
         return $query;
     }
 
-    public function prunable()
+    // Grouped so the ORs between terms stay inside the tag subquery. "%" and "_" typed by the user are literal.
+    private static function nameMatchesAny(Builder $query, array $terms) : Builder
     {
-        return $this->whereDoesntHave('images');
+        return $query->where(function (Builder $group) use ($terms) {
+            foreach ($terms as $term) {
+                $group->orWhere('tags.name', 'ilike', '%' . addcslashes($term, '%_\\') . '%');
+            }
+        });
     }
 }

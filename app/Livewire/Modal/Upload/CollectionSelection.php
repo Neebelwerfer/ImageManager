@@ -12,7 +12,7 @@ class CollectionSelection extends Component
     public function getEntries($type)
     {
         if($type == 'category') {
-            $res = ImageCategory::ownedOrShared(Auth::user()->id)->paginate(20);
+            $res = ImageCategory::owned(Auth::id())->paginate(20);
             $data = [];
             foreach ($res as $category) {
                 $data[] = ['name' => $category->name, 'id' => $category->id];

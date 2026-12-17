@@ -27,27 +27,8 @@ class ImageCategory extends Model
         return $this->hasMany(Image::class, 'category_id', 'id');
     }
 
-    public function sharedCollections() : HasMany
-    {
-        return $this->hasMany(SharedCollections::class, 'resource_id', 'id')->where('type', '=', 'category');
-    }
-
     public function scopeOwned($query, $user_id)
     {
         $query->where('owner_id', $user_id);
-    }
-
-    public function scopeShared($query, $user_id)
-    {
-        $query->whereHas('sharedCollections', function ($query) use($user_id) {
-            $query->where('shared_with_user_id', $user_id)->select('resource_id');
-        });
-    }
-
-    public function scopeOwnedOrShared($query, $user_id)
-    {
-        $query->where('owner_id', $user_id)->orwhereHas('sharedCollections', function ($query) use($user_id) {
-            $query->where('shared_with_user_id', $user_id);
-        });
     }
 }

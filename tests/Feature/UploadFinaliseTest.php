@@ -112,4 +112,27 @@ class UploadFinaliseTest extends TestCase
         $this->assertNotNull($image);
         $this->assertTrue($image->albums()->whereKey($album->id)->exists(), 'album attached');
     }
+
+    #[\PHPUnit\Framework\Attributes\DataProvider('tamperedData')]
+    public function test_foreign_ids_fail_only_that_image(string $kind): void
+    {
+        $other = User::factory()->create();
+        $foreign = match ($kind) {
+            'category' => ['category' => ['id' => \App\Models\ImageCategory::factory()->create(['owner_id' => $other->id])->id, 'name' => 'x'], 'albums' => [], 'traits' => []],
+            'album' => ['category' => [], 'albums' => [['name' => 'x', 'id' => Album::factory()->create(['owner_id' => $other->id])->id]], 'traits' => []],
+            'trait' => ['category' => [], 'albums' => [], 'traits' => [\App\Models\Traits::factory()->create(['owner_id' => $other->id])->id => '1']],
+        };
+        $bad = $this->stageImageUpload($foreign + ['tags' => []]);
+        $good = $this->stageImageUpload(['category' => [], 'tags' => [], 'traits' => [], 'albums' => []]);
+
+        (new ProcessMultipleImages($this->user, $this->upload))->handle();
+
+        $this->assertNull(Image::find($bad->uuid), "image with another user's $kind must not be created");
+        $this->assertNotNull(Image::find($good->uuid), 'the other image still finishes');
+    }
+
+    public static function tamperedData(): array
+    {
+        return ['category' => ['category'], 'album' => ['album'], 'trait' => ['trait']];
+    }
 }

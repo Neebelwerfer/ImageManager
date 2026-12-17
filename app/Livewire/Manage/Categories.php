@@ -19,7 +19,7 @@ class Categories extends Component
     public string $name = '';
 
     public function delete($id){
-        $category = ImageCategory::find($id);
+        $category = ImageCategory::owned(Auth::id())->find($id);
         if(isset($category)) {
             $category->delete();
         }
@@ -33,7 +33,7 @@ class Categories extends Component
 
     public function imageCount($id) : int
     {
-        return Image::owned(Auth::user()->id)->where('category_id', $id)->count();
+        return Image::ownedBy(Auth::id())->where('category_id', $id)->count();
     }
 
     public function create()
@@ -55,8 +55,7 @@ class Categories extends Component
     {
         return view('livewire.manage.categories',
             [
-                'categories' => ImageCategory::owned(Auth::user()->id)->where('name', 'like', '%' . $this->name . '%')->paginate(50),
-                'shared' => ImageCategory::shared(Auth::user()->id)->where('name', 'like', '%' . $this->name . '%')->paginate(20)
+                'categories' => ImageCategory::owned(Auth::user()->id)->where('name', 'like', '%' . $this->name . '%')->paginate(50)
             ]);
     }
 }

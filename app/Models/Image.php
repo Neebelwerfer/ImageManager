@@ -51,7 +51,7 @@ class Image extends Model
 
     public function tags() : BelongsToMany
     {
-        return $this->belongsToMany(Tags::class)->withPivot('added_by', 'personal', 'shared_image');
+        return $this->belongsToMany(Tags::class)->withPivot('added_by', 'personal');
     }
 
     public function traits() : HasMany
@@ -66,31 +66,18 @@ class Image extends Model
 
     public function albums() : BelongsToMany
     {
-        return $this->belongsToMany(Album::class, 'album_images', 'image_uuid', 'album_id')->withPivot('added_by', 'shared_image');
+        return $this->belongsToMany(Album::class, 'album_images', 'image_uuid', 'album_id')->withPivot('added_by');
     }
 
-    public function sharedImages() : HasMany
-    {
-        return $this->hasMany(SharedImages::class, 'image_uuid', 'uuid');
-    }
-
-    public function scopeOwned($query, $user_id)
+    public function scopeOwnedBy($query, $user_id)
     {
         $query->where('owner_id', $user_id);
     }
 
-    public function scopeShared($query, $user_id)
+    // Until album sharing (M2) an image is visible to its owner only.
+    public function scopeVisibleTo($query, $user_id)
     {
-        $query->whereHas('sharedImages', function ($query) use ($user_id) {
-            $query->where('shared_with_user_id', $user_id);
-        });
-    }
-
-    public function scopeOwnedOrShared($query, $user_id)
-    {
-        $query->where('owner_id', $user_id)->orwhereHas('sharedImages', function ($query) use($user_id) {
-            $query->where('shared_with_user_id', $user_id)->select('image_uuid');
-        });
+        $query->ownedBy($user_id);
     }
 
     protected static function booted(): void

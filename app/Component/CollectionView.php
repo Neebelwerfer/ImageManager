@@ -2,7 +2,6 @@
 
 namespace App\Component;
 
-use App\Models\SharedResources;
 use App\Models\Tags;
 use Exception;
 use Illuminate\Database\Eloquent\Builder;
