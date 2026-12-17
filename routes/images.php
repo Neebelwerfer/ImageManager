@@ -11,7 +11,6 @@ use App\Livewire\ImageShow;
 use App\Livewire\Manage;
 use App\Livewire\Manage\Albums;
 use App\Livewire\Manage\Categories;
-use App\Livewire\Manage\Tags;
 use App\Livewire\Manage\Traits;
 use App\Livewire\Upload;
 use App\Livewire\Upload\ProcessMultiple;
@@ -23,14 +22,8 @@ Route::middleware(['auth'])->group(function () {
     Route::get('manage', Manage::class)
         ->name('manage');
 
-    Route::get('manage/images', null)
-        ->name('manage.images');
-
     Route::get('manage/categories', Categories::class)
         ->name('manage.categories');
-
-    Route::get('manage/tags', Tags::class)
-        ->name('manage.tags');
 
     Route::get('manage/albums', Albums::class)
         ->name('manage.albums');

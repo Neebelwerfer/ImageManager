@@ -2,9 +2,7 @@
 
 namespace App\Services;
 
-use App\DTO\ImageUploadDTO;
 use App\Events\ImageTagEdited;
-use App\Jobs\Upload\ProcessImage;
 use App\Models\Image;
 use App\Models\ImageCategory;
 use App\Models\ImageTraits;
@@ -73,11 +71,6 @@ class ImageService
                 'shared_image' => $shared_image_id
             ]
         );
-    }
-
-    public function removeCategory(Image $image, ImageCategory $category) {
-        $image->categories()->detach($category);
-        $image->push();
     }
 
     public function storeImageAndThumbnail(ImageInterface $image, string $path, string $name)

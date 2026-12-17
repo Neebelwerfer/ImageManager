@@ -4,10 +4,7 @@ namespace App\Http\Controllers;
 
 use App\Models\Image;
 use App\Models\ImageCategory;
-use App\Models\ImageTag;
 use App\Models\ImageUpload;
-use App\Repository\ImageRepository;
-use App\Repository\TagRepository;
 use App\Services\ImageService;
 use Exception;
 use Illuminate\Http\Request;

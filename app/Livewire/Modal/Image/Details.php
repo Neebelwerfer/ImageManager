@@ -13,7 +13,6 @@ use App\Models\Traits;
 use App\Services\AlbumService;
 use App\Services\CategoryService;
 use App\Services\ImageService;
-use App\Support\Traits\DisplayTrait;
 use Exception;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Broadcast;

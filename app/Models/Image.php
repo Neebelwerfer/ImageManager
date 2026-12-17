@@ -56,7 +56,7 @@ class Image extends Model
 
     public function traits() : HasMany
     {
-        return $this->hasMany(ImageTraits::class)->withPivot('added_by', 'shared_image');
+        return $this->hasMany(ImageTraits::class, 'image_uuid', 'uuid');
     }
 
     public function user() : BelongsTo

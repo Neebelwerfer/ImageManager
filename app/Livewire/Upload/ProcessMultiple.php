@@ -6,7 +6,6 @@ use App\Jobs\Upload\CleanupUpload;
 use App\Jobs\Upload\ProcessMultipleImages;
 use App\Models\ImageUpload;
 use App\Models\Upload;
-use App\Support\Enums\ImageUploadStates;
 use App\Support\Enums\UploadStates;
 use Exception;
 use Illuminate\Support\Facades\Auth;
@@ -312,7 +311,7 @@ class ProcessMultiple extends Component
             if(!$selected) continue;
 
             $image = $this->images[$key];
-            if(isset($image['albums'][$id])) continue;
+            if(in_array($id, array_column($image['albums'] ?? [], 'id'))) continue;
 
             $this->images[$key]['albums'][] = ['name' => $name, 'id' => $id];
             $this->images[$key]['isDirty'] = true;

@@ -23,11 +23,6 @@ class Album extends Model
         return $this->belongsToMany(Image::class, 'album_images', 'album_id', 'image_uuid');
     }
 
-    public function tags() : HasManyThrough
-    {
-        return $this->hasManyThrough(Tags::class, Image::class, 'category_id', 'image_id');
-    }
-
     public function sharedCollections() : HasMany
     {
         return $this->hasMany(SharedCollections::class, 'resource_id', 'id')->where('type', '=', 'album');

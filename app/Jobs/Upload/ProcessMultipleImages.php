@@ -11,7 +11,6 @@ use App\Services\AlbumService;
 use App\Services\CategoryService;
 use App\Services\ImageService;
 use App\Services\TagService;
-use App\Support\Enums\ImageUploadStates;
 use App\Support\Enums\UploadStates;
 use Illuminate\Contracts\Queue\ShouldBeEncrypted;
 use Illuminate\Contracts\Queue\ShouldBeUnique;
@@ -90,10 +89,10 @@ class ProcessMultipleImages implements ShouldQueue, ShouldBeUnique, ShouldBeEncr
                     }
                 }
 
-                foreach($data['tags'] as $id => $data)
+                foreach($data['tags'] as $tagData)
                 {
-                    $tagName = $data['name'];
-                    $personal = $data['personal'];
+                    $tagName = $tagData['name'];
+                    $personal = $tagData['personal'];
                     $tag = $tagService->getOrCreate($tagName);
                     if(isset($tag))
                         $imageService->addTag($this->user, $image, $tag, $personal);
@@ -101,9 +100,10 @@ class ProcessMultipleImages implements ShouldQueue, ShouldBeUnique, ShouldBeEncr
 
                 if(isset($data['albums']))
                 {
-                    foreach($data['albums'] as $albumID => $data)
+                    // Read the id from the entry: the review page stores a plain list, the single-image page keys by id.
+                    foreach($data['albums'] as $albumData)
                     {
-                        $albumService->addImage($this->user, $image, $albumID);
+                        $albumService->addImage($this->user, $image, $albumData['id']);
                     }
                 }
 

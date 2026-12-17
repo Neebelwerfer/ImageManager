@@ -7,7 +7,6 @@ use App\Models\ImageUpload;
 use App\Models\Upload;
 use App\Models\User;
 use App\Services\ImageService;
-use App\Support\Enums\ImageUploadStates;
 use App\Support\Enums\UploadStates;
 use Illuminate\Contracts\Queue\ShouldBeUnique;
 use Illuminate\Contracts\Queue\ShouldQueue;

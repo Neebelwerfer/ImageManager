@@ -5,7 +5,6 @@ namespace App\Livewire\Collection\Show;
 use App\Models\Image;
 use App\Component\CollectionView;
 use App\DTO\Traits\SearchTraitDTO;
-use App\DTO\Traits\TraitDTO;
 use App\Models\Album;
 use App\Models\ImageCategory;
 use App\Models\SharedCollections;

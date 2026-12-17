@@ -3,7 +3,6 @@
 namespace App\Models;
 
 use App\Models\Upload\UploadErrors;
-use App\Support\Enums\ImageUploadStates;
 use App\Support\Enums\UploadStates;
 use Exception;
 use Illuminate\Database\Eloquent\Model;
@@ -61,13 +60,6 @@ class ImageUpload extends Model
     protected function pruning()
     {
         Storage::disk('local')->delete($this->path());
-    }
-
-    public function setState(ImageUploadStates $state)
-    {
-        $this->state = $state->value;
-        $this->save();
-        //Broadcast::on('upload.' . $this->uuid)->as('stateUpdated')->with(['state' => $state])->send();
     }
 
     protected static function booted(): void

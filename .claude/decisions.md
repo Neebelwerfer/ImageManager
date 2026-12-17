@@ -1,0 +1,75 @@
+# Decisions and open items
+
+## Decided
+- 2026-12-17: Priority is fundamentals (upload, view, organise, search, security of file access) before any sharing work. Sharing is frozen.
+
+## Open (owner decides)
+- Is the heavy stack intended to stay (Postgres + Redis + Reverb + Meilisearch + pgAdmin)? Scout/Meilisearch is installed but unused.
+- Should sharing be removed/parked on a branch until the basics are done? It touches 3 extra tables, 3 extra columns and 3 jobs.
+- What is the minimum "done" for v1? (Suggest: upload with duplicate check, browse/grid, tags, categories, albums, text search, delete.)
+
+## Known issues (found by READING code on 2026-12-17; not yet run or confirmed)
+Security / correctness:
+1. `ImageController::getImage/getThumbnail/getTempImage`: `redirect()->back();` is not returned, so the owner check does nothing. Any logged-in user can fetch any image by uuid. `getTempImage` also reads `$image->owner_id` / `->format`, but `ImageUpload` uses `user_id` / `extension`. Shared images would be blocked by the owner check if it worked.
+2. `ImageService::canDeleteImage` uses `=` (assignment) instead of `==`; always true for any user.
+3. `UploadController::uploadImages` wraps `Concurrency::run` in `DB::beginTransaction`; the closures run in other processes, so the transaction does not cover them. Also `uploadStart` returns the ulid in a response header.
+4. `Image::traits()` is `hasMany(...)->withPivot(...)` (pivot is invalid on hasMany); `ImageService::removeCategory` calls `$image->categories()` but the model defines `category()`.
+5. `ProcessMultipleImages`: after the loop uses `$image->owner_id` (undefined if there are no uploads); `json_decode($imageUpload->data)` while the column is jsonb (check casts).
+Hygiene:
+6. Dead/missing imports: `App\Repository\*`, `App\DTO\ImageUploadDTO`, `App\Jobs\Upload\ProcessImage`, `App\Models\ImageTag` do not exist.
+7. Migration `down()` order violates FKs (images dropped before image_traits; image_uploads before upload_errors).
+8. `README.md` is empty; `Command description` placeholder in `UpdateImages`; `UpdateImages` is a one-off migration that should be removed once run.
+9. No tests for any of the app code.
+
+## Suggested next step
+Get the app running locally, then write feature tests for: upload -> duplicate check -> finalise, image access authorisation (fix #1 first), delete.
+
+## More known issues from the UI/model research pass (2026-12-17, read-only, unverified)
+10. Livewire `Manage\Albums/Categories/Traits::delete($id)` look up by id without an owner check; any logged-in user can delete another user's album/category/trait by calling the action. `Collection\Show::images()` also does not itself scope by owner (relies on `mount()` check).
+11. `Tags::sortTags` with only negative tags runs `orWhereDoesntHave('tags')` at the top level: likely returns untagged images of all users. Tokens containing `-` anywhere are treated as negative.
+12. Upload events use a public Reverb channel (`upload.{userId}`); channels.php does not authorise it.
+13. `Manage\Tags` page and `manage/images` route are broken (non-existent classes / null action). `/manage` is a stub.
+14. `TraitTypes` enum has time/datetime but the DB enum on `traits.type` does not.
+15. `ProcessUpload` intra-batch dedupe: `continue` in the inner loop does not skip, so duplicates are deleted but the hash is still recorded.
+16. `Upload`/`ImageUpload` prune 30 min after creation (not last activity): a long edit session can lose files.
+17. Bulk actions in collection views (add to category/album, share) are stubs. `Image::albums()` etc. fine, but `Album::tags()`/`ImageCategory::tags()` use wrong keys (`image_id`).
+18. `User::shared_resources()` references missing `SharedResources`; `OwnerOnly` scope unused.
+
+## Where the research lives
+`.claude/notes/01-domain-and-data.md` (models, storage, upload state machine, sharing) and `.claude/notes/02-ui-and-controls.md` (pages, controls, modals, UI weak spots).
+Not yet reviewed in detail: `resources/js/Images/*` beyond Upload.js, modal views, profile/auth views, Volt login page, `.devcontainer`, `config/*` customisations, `public/svgs`.
+
+## Branch investigation (2026-12-17, remote branches only; no local copies)
+- `origin/HandleMultipleImages` (28 commits, last 2025-03-01): already in main via squash PR #6 (main's tree differs from it in only 6 small files, and main is newer). Obsolete; safe to ignore/delete when the owner decides.
+- `origin/UpdateEditingUploadedImages` (14 commits, 2025-03-03..04, based on current main, not merged): reworks the upload review page (`ProcessMultiple` 284 lines, `ProcessImage` slimmed, own Alpine modal system `Modal.js`/`ModalManagement.js`/`simple-modal`, add-tag modal, collection-selection modal, per-image save/discard, multiselect fixes). Removes `ImageUpload` states (deletes the row instead of Done/Error), removes the per-user hash cache in `compareHashes`, stores category/tags/albums in a new shape in `data` JSON, deletes `.devcontainer/devcontainer.json` and `DuplicateImages`/`TempImage` components. Touches no sharing code. Needs a merge/rebase decision, not yet tested.
+
+## Decisions 2026-12-17 (owner: Jakob)
+- Sharing is to be REMOVED, not parked (git history keeps it). Multi-user accounts stay; every query becomes owner-only.
+- The owner's real data lives in a WSL copy running branch `UpdateEditingUploadedImages` (so that branch is the newest line of work). This repo has no real data; the WSL `.env`/DB is not accessible from here and we do not touch it.
+- Schema changes go in NEW migrations (drop sharing tables/columns), never edits of old ones, so the WSL database can be upgraded safely.
+- Open: merge `UpdateEditingUploadedImages` into main before starting the sharing removal (owner to approve the git operation). Note that branch edited an old upload migration in place (see below), so the WSL schema may differ from a fresh migrate.
+
+## M0 results (2026-12-17, branch `untangle`, not yet committed/accepted)
+Test environment: Sail stack under COMPOSE_PROJECT_NAME=imagemanager-untangle (ports app 8081, db 5433, redis 6380; own volumes `imagemanager-untangle_sail-*`; the real-data volume `imagedb_sail-pgsql` is not attached). Started with `docker compose up -d --no-deps pgsql redis laravel.test`; tests: `docker compose exec -T -u sail laravel.test php artisan test`. `.env` is local and git-ignored. Dependencies installed with composer in WSL (vendor/ is git-ignored). First full run ~30 s.
+Baseline: 25 passed, 9 skipped (each skip names its reason).
+- Confirmed by running: issue #1 (a stranger gets HTTP 200 for another user's /images and /thumbnail).
+- Confirmed by code only: issue #2 (canDeleteImage uses `=`).
+- NEW bug found and fixed: `ProcessMultipleImages` reused `$data` as loop variable, so albums chosen at upload were silently never attached when the image had tags (regression from the merged branch). Test: UploadFinaliseTest.
+- Stale Breeze tests updated (app redirects to `home`, not `dashboard`; navbar not navigation); register/password-reset tests skipped (features disabled). `VerifyEmailController` and the profile form redirected to the non-existent `dashboard` route: fixed.
+- Removed dead imports/methods: missing classes, `ImageUpload::setState`, `ImageService::removeCategory`, `Album::tags`/`ImageCategory::tags`; fixed `Image::traits()`; added `HasFactory` to `Traits`; removed routes `manage/images` and `manage/tags`.
+- Left for later (outside the delete permission): `app/Livewire/Manage/Tags.php` + its view are now unrouted dead code (references missing `ImageTag`); `TraitTypes` enum is unused; sharing-related missing imports (`SharedResources`) go away in M1.
+- Not verified: browser behaviour, Vite build, Reverb, upload via the real XHR path, the upload review page.
+- Issue #19 (found by owner testing, 2026-12-17): on the upload review page the collection-selection modal's "Create category/album" button dispatches `modalOpen {name:'add-tag'}` (copy-paste, `collection-selection.blade.php:39`), and the list does not reload after creating. Unfinished feature from the merged branch. Workaround: create in /manage/categories|albums first. Planned: fix with the upload work in M1 (T1.6) unless the owner asks earlier.
+- Perf (2026-12-17): the Windows bind mount made PHP ~100x slower per file; fixed locally with `docker-compose.override.yml` (git-excluded) mounting vendor, node_modules, storage/framework, bootstrap/cache as Docker volumes. Pages 0.1 s, suite 8.5 s. After a fresh clone: start the stack, `chown` those volumes to `sail`, `composer install`, `npm install`, then restart the container.
+
+## M0 review (1 opus reviewer, 2026-12-17)
+Fixed in M0:
+- #20 Album ids on finalise: the multi-select review page stores albums as a list, the job used the array key as the album id (wrong album or failed upload). Job now reads `$albumData['id']`; the dedupe check in `ProcessMultiple` uses `array_column`. New test `test_finalise_adds_album_from_list_shaped_data`.
+
+Not fixed now (recorded, owner = main session unless noted):
+- #21 `TraitTypes` enum (time, datetime) vs DB enum on `traits.type` lacks them: choosing those types fails on insert. Plan T0.2 listed it; do it early in M1 (new guarded migration or drop the enum cases).
+- #22 `ImageService::canDeleteImage` assigns `$image->owner_id = $user->id` (bug #2) and so also mutates the in-memory model; callers (e.g. `Collection/Images.php:72`) then hold the wrong owner. Fix in T1.3. `ImageDeleteTest` owner test is weak until then (uses `forceDelete`, passes for any user): rewrite to call `deleteImage()` and assert `trashed()` and file state. The `deleting` hook already removes files on soft delete, so soft-deleted images are unrecoverable.
+- #23 Upload review never saves traits (`getProcessedData` writes no `traits` key); the job's traits loop is dead. M3 replaces this.
+- #24 Dead code still naming removed things: `Manage\Tags` (missing `ImageTag`), `layout/navigation.blade.php` and `welcome/navigation.blade.php` use `route('dashboard')`. Delete in M1 T1.1 only if the owner allows (outside granted delete list).
+- #25 `WritesImageFiles` writes to the real `local` disk, not a temp path; `ImageDeleteTest` has no tearDown. Harmless (random uuids).
+- Test gaps: finalise tests do not cover category or traits; owner file-fetch test asserts only status 200.

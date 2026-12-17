@@ -3,8 +3,6 @@
 namespace App\Providers;
 
 use Illuminate\Support\ServiceProvider;
-use App\Repository\ImageRepository;
-use App\Repository\TagRepository;
 use App\Services\AlbumService;
 use App\Services\CategoryService;
 use App\Services\ImageService;

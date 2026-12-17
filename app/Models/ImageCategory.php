@@ -27,11 +27,6 @@ class ImageCategory extends Model
         return $this->hasMany(Image::class, 'category_id', 'id');
     }
 
-    public function tags() : HasManyThrough
-    {
-        return $this->hasManyThrough(Tags::class, Image::class, 'category_id', 'image_id');
-    }
-
     public function sharedCollections() : HasMany
     {
         return $this->hasMany(SharedCollections::class, 'resource_id', 'id')->where('type', '=', 'category');
