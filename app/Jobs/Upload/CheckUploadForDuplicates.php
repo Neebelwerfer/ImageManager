@@ -55,7 +55,7 @@ class CheckUploadForDuplicates implements ShouldQueue, ShouldQueueAfterCommit, S
                 if(count($res) > 0)
                 {
                     $imageUpload->duplicates = json_encode($res);
-                    $imageUpload->setState(ImageUploadStates::FoundDuplicates);
+                    $imageUpload->save();
                 }
             }
         } catch (\Throwable $th) {
