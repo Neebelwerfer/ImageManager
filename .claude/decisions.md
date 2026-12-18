@@ -3,12 +3,13 @@
 ## Decided
 - 2026-12-17: Priority is fundamentals (upload, view, organise, search, security of file access) before any sharing work. Sharing is frozen.
 
-## Open (owner decides)
+## Open (owner decides) — status as of 2026-12-18
+(The sharing questions below were answered: sharing stays, albums only, see the plan. Still open: the stack question and what "done for v1" means.)
 - Is the heavy stack intended to stay (Postgres + Redis + Reverb + Meilisearch + pgAdmin)? Scout/Meilisearch is installed but unused.
 - Should sharing be removed/parked on a branch until the basics are done? It touches 3 extra tables, 3 extra columns and 3 jobs.
 - What is the minimum "done" for v1? (Suggest: upload with duplicate check, browse/grid, tags, categories, albums, text search, delete.)
 
-## Known issues (found by READING code on 2026-12-17; not yet run or confirmed)
+## Known issues (found by READING code on 2026-12-17; later ones were confirmed or fixed in M0-M2, see the milestone sections below)
 Security / correctness:
 1. `ImageController::getImage/getThumbnail/getTempImage`: `redirect()->back();` is not returned, so the owner check does nothing. Any logged-in user can fetch any image by uuid. `getTempImage` also reads `$image->owner_id` / `->format`, but `ImageUpload` uses `user_id` / `extension`. Shared images would be blocked by the owner check if it worked.
 2. `ImageService::canDeleteImage` uses `=` (assignment) instead of `==`; always true for any user.
@@ -153,3 +154,15 @@ Test note: two agents running the suite at once on the same test DB can fail eac
 - Details modal widened to `5xl`. Cause of the narrow modal: Tailwind did not scan the package's width classes, so `xl:max-w-5xl` etc. were missing from the CSS; `tailwind.config.js` now scans the package files.
 - Tag rules (Jakob, 2026-12-18): no spaces, 3 to 50 characters, lowercase; enforced in `TagService` (modal and direct calls). Tags that already exist with shorter names are left alone.
 - Tags are stored lowercase but displayed with a capital first letter (Details, Add Tag suggestions, upload review, manage tags).
+
+## Final whole-result review (2026-12-18; 2 agents: sonnet breaker, opus fit; 1 round)
+No access-control hole found (read of every route, controller, service, job, Livewire component, channel and both 2026_12 migrations).
+**Fixed:** the upload review page still uses the older Alpine tag modal, so tag rules were only enforced at finalise (a 51-character tag made that image fail); the rules now apply when the tag is picked (`ProcessImage::tagSelected`), and the earlier note that "the same modal serves the upload review" was wrong. Existing tags that break the new rules can be reused again (the rules apply to new names only). Tag names reject any whitespace and a leading `-` (a dash means "exclude" in search). The People modal no longer crashes if access disappears while it is open. Stale lines in CLAUDE.md, the plan status and this file corrected.
+**Not changed, owner decides or M3:**
+- DECIDED by Jakob (2026-12-18, contract change): soft delete keeps the files for a 1-day grace period (`Image::SOFT_DELETE_GRACE_DAYS`). Files are removed only on force delete. The scheduler force-deletes images soft-deleted more than 1 day ago (checked hourly). The admin dashboard button stays as a manual purge. No undo button yet: restoring is not in the app. Planned as M4 "Recently deleted view" in `Plan-Sharing.md` (future, needs a short interview). Fixes the unrecoverable-delete part of issue #22.
+- Upload pruning at 30 minutes can remove an upload still under review, and upload endpoints have no size/type/count limits (M3).
+- `CollectionView::delete` has an inverted condition and can read `owner_id` on null (UI refresh only, not a security hole); `ProcessMultipleImages` reads `$image->owner_id` after the loop (undefined for an empty upload); a second upload queued behind a running duplicate scan is dropped (unique job id = user id). All M3 or cleanup.
+- Inviting by email reveals whether an address has an account to anyone who may invite (owner and managers). Accepted: sharing already shows emails.
+- Dead code (`Manage\Tags`, `manage/tags.blade.php`, `layout/navigation.blade.php`, `welcome/navigation.blade.php`) deleted on 2026-12-18 with the owner's OK.
+- Test gaps named by the reviewer, to add when touched: `ImageShow` delete by a sharee, foreign ids into Details `albumSelected`/`categorySelected`, `Manage\Traits::deleteTrait` by a stranger, traits hidden from sharees, duplicate detection (V2), an M2 run-twice migration test.
+**Never checked:** a browser, Reverb/Echo private channels, real uploads, the real data at scale. Issues #7 (migration `down()` order), #8, #17, #25 have no owner yet.

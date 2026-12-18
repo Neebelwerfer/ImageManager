@@ -15,7 +15,7 @@ class ImageDeleteTest extends TestCase
 {
     use RefreshDatabase, WritesImageFiles;
 
-    public function test_owner_may_delete_and_files_are_removed(): void
+    public function test_owner_may_delete_and_files_stay_for_the_grace_period(): void
     {
         $owner = User::factory()->create();
         $image = Image::factory()->create(['owner_id' => $owner->id]);
@@ -25,9 +25,30 @@ class ImageDeleteTest extends TestCase
         $this->assertTrue($service->canDeleteImage($owner, $image));
         $service->deleteImage($image);
 
-        $this->assertTrue($image->fresh() === null || Image::withTrashed()->find($image->uuid)->trashed());
-        $this->assertFalse(Storage::disk('local')->exists($image->getImagePath()));
-        $this->assertFalse(Storage::disk('local')->exists($image->getThumbnailPath()));
+        $this->assertTrue(Image::withTrashed()->find($image->uuid)->trashed());
+        $this->assertTrue(Storage::disk('local')->exists($image->getImagePath()), 'files kept during grace period');
+        $this->assertTrue(Storage::disk('local')->exists($image->getThumbnailPath()));
+    }
+
+    public function test_only_images_past_the_grace_period_are_purged_and_then_files_go(): void
+    {
+        $owner = User::factory()->create();
+        $fresh = Image::factory()->create(['owner_id' => $owner->id]);
+        $old = Image::factory()->create(['owner_id' => $owner->id]);
+        $this->writeImageFiles($fresh);
+        $this->writeImageFiles($old);
+        $fresh->delete();
+        $old->delete();
+        Image::withTrashed()->whereKey($fresh->uuid)->update(['deleted_at' => now()->subDays(Image::SOFT_DELETE_GRACE_DAYS)->addMinutes(5)]);
+        Image::withTrashed()->whereKey($old->uuid)->update(['deleted_at' => now()->subDays(Image::SOFT_DELETE_GRACE_DAYS)->subMinutes(5)]);
+
+        $this->assertSame([$old->uuid], Image::pastGracePeriod()->pluck('uuid')->all());
+        $this->assertSame(1, Image::purgeExpired());
+
+        $this->assertNull(Image::withTrashed()->find($old->uuid));
+        $this->assertFalse(Storage::disk('local')->exists($old->getImagePath()));
+        $this->assertFalse(Storage::disk('local')->exists($old->getThumbnailPath()));
+        $this->assertTrue(Storage::disk('local')->exists($fresh->getImagePath()), 'still inside the grace period');
     }
 
     public function test_stranger_may_not_delete(): void

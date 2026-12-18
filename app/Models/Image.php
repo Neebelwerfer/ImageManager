@@ -18,6 +18,8 @@ class Image extends Model
     use HasUuids;
     use SoftDeletes;
 
+    public const SOFT_DELETE_GRACE_DAYS = 1;
+
     protected $fillable = [
         'category_id',
     ];
@@ -87,12 +89,31 @@ class Image extends Model
             });
         });
     }
+    /** Soft-deleted images whose grace period is over: safe to remove for good. */
+    public function scopePastGracePeriod($query)
+    {
+        return $query->onlyTrashed()->where('deleted_at', '<=', now()->subDays(self::SOFT_DELETE_GRACE_DAYS));
+    }
+
+    /** Removes every image whose grace period is over (rows and files). Returns how many. */
+    public static function purgeExpired(): int
+    {
+        $expired = self::pastGracePeriod()->get();
+        foreach ($expired as $image) {
+            $image->forceDelete();
+        }
+        return $expired->count();
+    }
+
     protected static function booted(): void
     {
         static::deleting(function (Image $image) {
-            Storage::disk('local')->delete($image->getImagePath());
-            Storage::disk('local')->delete($image->getThumbnailPath());
-            Storage::disk('local')->delete($image->getOriginalImagePath());
+            // A soft delete keeps the files for the grace period; only the final delete removes them.
+            if ($image->isForceDeleting()) {
+                Storage::disk('local')->delete($image->getImagePath());
+                Storage::disk('local')->delete($image->getThumbnailPath());
+                Storage::disk('local')->delete($image->getOriginalImagePath());
+            }
             Cache::forget('image-hashes.user-'. $image->owner_id);
         });
     }

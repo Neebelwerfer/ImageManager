@@ -269,4 +269,101 @@ class AlbumSharingScreensTest extends TestCase
         Livewire::actingAs($this->owner)->test(AddTag::class, ['imageUuid' => $this->private->uuid])->set('name', 'beachb')->assertSee('Beachball');
         $this->assertSame(['beach'], $this->private->tags()->pluck('name')->all());
     }
+
+    public function test_name_rules_reject_any_whitespace_and_a_leading_dash(): void
+    {
+        $service = app(TagService::class);
+        foreach (["tab\tbed", "line\nbreak", "nbsp\u{00A0}x", '-cat', 'ab', str_repeat('a', 51)] as $bad) {
+            $this->assertNotNull($service->nameProblem($bad), 'should be refused: ' . json_encode($bad));
+        }
+        foreach (['abc', 'a-b', str_repeat('a', 50), 'Österreich'] as $good) {
+            $this->assertNull($service->nameProblem($good), 'should be accepted: ' . $good);
+        }
+    }
+
+    public function test_an_existing_tag_that_breaks_the_rules_can_still_be_reused(): void
+    {
+        $old = Tags::factory()->create(['name' => 'ok']);
+        $this->assertSame($old->id, app(TagService::class)->getOrCreate('OK')->id);
+        $this->assertSame(1, Tags::count());
+    }
+
+    public function test_people_modal_does_not_crash_when_access_disappears_while_open(): void
+    {
+        $modal = Livewire::actingAs($this->sharee)->test(Participants::class, ['albumId' => $this->album->id]);
+        $this->album->shares()->delete();
+        $modal->call('$refresh')->assertNotFound();
+    }
+
+    public function test_a_sharee_cannot_delete_through_the_image_page_event(): void
+    {
+        Livewire::actingAs($this->sharee)->test(\App\Livewire\ImageShow::class, ['imageUuid' => $this->shared->uuid])
+            ->dispatch('deleteImage')->assertNotFound();
+        $this->assertNotNull(Image::find($this->shared->uuid));
+    }
+
+    public function test_traits_of_the_owner_are_not_shown_to_a_sharee(): void
+    {
+        $trait = \App\Models\Traits::factory()->create(['owner_id' => $this->owner->id, 'name' => 'SECRETTRAIT']);
+        \App\Models\ImageTraits::create(['image_uuid' => $this->shared->uuid, 'trait_id' => $trait->id, 'owner_id' => $this->owner->id, 'value' => '5']);
+
+        Livewire::actingAs($this->sharee)->test(Details::class, ['imageUuid' => $this->shared->uuid])->assertDontSee('SECRETTRAIT');
+    }
+
+    public function test_foreign_album_and_category_ids_into_details_events_change_nothing(): void
+    {
+        $theirs = Album::factory()->create(['owner_id' => $this->stranger->id]);
+        $mine = Image::factory()->create(['owner_id' => $this->owner->id]);
+
+        Livewire::actingAs($this->owner)->test(Details::class, ['imageUuid' => $mine->uuid])
+            ->dispatch('albumSelected', $theirs->id)->dispatch('categorySelected', 999999)->dispatch('categorySelected', -1);
+        $this->assertSame(0, $mine->albums()->count());
+        $this->assertNull($mine->fresh()->category_id);
+
+        // None removes the image's own category.
+        $own = \App\Models\ImageCategory::factory()->create(['owner_id' => $this->owner->id]);
+        $mine->update(['category_id' => $own->id]);
+        Livewire::actingAs($this->owner)->test(Details::class, ['imageUuid' => $mine->uuid])->dispatch('categorySelected', 999999);
+        $this->assertSame($own->id, $mine->fresh()->category_id, 'an unknown id changes nothing');
+        Livewire::actingAs($this->owner)->test(Details::class, ['imageUuid' => $mine->uuid])->dispatch('categorySelected', -1);
+        $this->assertNull($mine->fresh()->category_id);
+    }
+    public function test_a_deleted_image_is_not_served_during_the_grace_period(): void
+    {
+        app(\App\Services\ImageService::class)->deleteImage($this->shared);
+
+        // The files are still on disk for the grace period, so only the soft-delete scope keeps them private.
+        $this->assertTrue(\Illuminate\Support\Facades\Storage::disk('local')->exists($this->shared->getImagePath()));
+        foreach ([$this->owner, $this->sharee] as $user) {
+            $this->actingAs($user)->get('/images/' . $this->shared->uuid)->assertNotFound();
+            $this->actingAs($user)->get('/thumbnail/' . $this->shared->uuid)->assertNotFound();
+        }
+    }
+
+    public function test_participant_actions_fail_cleanly_when_access_ends_while_the_modal_is_open(): void
+    {
+        // A fresh modal per call: after a 404 the test helper has no snapshot left to reuse.
+        $open = fn () => Livewire::actingAs($this->sharee)->test(Participants::class, ['albumId' => $this->album->id]);
+        $leave = $open();
+        $remove = $open();
+        $change = $open();
+        $this->album->shares()->where('shared_with_user_id', $this->sharee->id)->delete();
+
+        $leave->call('leave')->assertNotFound();
+        $remove->call('remove', $this->owner->id)->assertNotFound();
+        $change->call('changeRole', $this->owner->id, 'viewer')->assertNotFound();
+    }
+
+    public function test_add_tag_modal_reuses_an_old_tag_that_breaks_the_rules_but_refuses_a_new_one(): void
+    {
+        Tags::create(['name' => 'ok']);
+        $modal = Livewire::actingAs($this->owner)->test(AddTag::class, ['imageUuid' => $this->private->uuid]);
+
+        $modal->set('name', 'ok')->call('save')->assertHasNoErrors();
+        $this->assertTrue($this->private->tags()->where('name', 'ok')->exists());
+
+        Livewire::actingAs($this->owner)->test(AddTag::class, ['imageUuid' => $this->private->uuid])
+            ->set('name', 'no')->call('save')->assertHasErrors('name');
+        $this->assertFalse(Tags::where('name', 'no')->exists());
+    }
 }

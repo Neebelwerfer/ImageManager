@@ -41,13 +41,13 @@ class Participants extends ModalComponent
     #[Computed()]
     public function canManage(): bool
     {
-        return app(ImageAccess::class)->albumCan(Auth::user(), $this->album, AlbumAbility::ManageParticipants);
+        return $this->album !== null && app(ImageAccess::class)->albumCan(Auth::user(), $this->album, AlbumAbility::ManageParticipants);
     }
 
     #[Computed()]
     public function isOwner(): bool
     {
-        return $this->album->owner_id === Auth::id();
+        return $this->album !== null && $this->album->owner_id === Auth::id();
     }
 
     public function invite()
@@ -73,6 +73,7 @@ class Participants extends ModalComponent
 
     public function changeRole(int $userId, string $role)
     {
+        abort_if($this->album === null, 404); // access ended while the modal was open
         $target = User::find($userId);
         $newRole = AlbumRole::tryFrom($role);
         if($target === null) return;
@@ -85,6 +86,7 @@ class Participants extends ModalComponent
 
     public function remove(int $userId)
     {
+        abort_if($this->album === null, 404);
         $target = User::find($userId);
         if($target === null) return;
 
@@ -93,6 +95,7 @@ class Participants extends ModalComponent
 
     public function leave()
     {
+        abort_if($this->album === null, 404);
         app(AlbumService::class)->removeParticipant(Auth::user(), $this->album, Auth::user());
         $this->redirect(route('collection.album'), true);
     }
@@ -111,6 +114,8 @@ class Participants extends ModalComponent
 
     public function render()
     {
+        abort_if($this->album === null, 404); // access ended while the modal was open
+
         return view('livewire.modal.album.participants', ['roles' => AlbumRole::shareable()]);
     }
 }

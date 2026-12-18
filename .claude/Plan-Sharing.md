@@ -1,6 +1,6 @@
 # Plan: private-first ImageManager with album sharing
 
-Depth: medium. Status: **approved. M0 (efafbff), M1 (edbb486) and M1.5 accepted and committed. M2 next (tag design changed 2026-12-18; the WSL tag-conversion test on a copy is still needed first).**
+Depth: medium. Status: **approved. M0 (efafbff), M1 (edbb486), M1.5 (9c3c8c7) and M2 (438abf2) accepted and committed on `untangle`. Final whole-result review done (see decisions.md). M3 (browser-side upload) needs its own interview before it is approved.**
 Owner: Jakob. Branch for the work: `untangle` (local only).
 
 ## Goal
@@ -59,6 +59,25 @@ Laravel 11 + Livewire 3, Postgres/Redis/Reverb/Meilisearch in Sail. Untested, no
 - C8 Public broadcast channels. -> T1.6.
 - C9 Tests need real encrypted files and Postgres. -> T0.1.
 
+## Unknowns and guesses
+Places where I picked something you did not decide. `guess` = still mine, tell me to change it; `confirmed` = you decided. Add a line whenever a guess is made.
+
+| Item | My guess | Affects | Status |
+|---|---|---|---|
+| Tag length | min 3 (from the plan), **max 50 (mine)** | Add tag modal, upload review | guess (max) |
+| Old tags that break the rules (e.g. `ok`) | stay usable everywhere; rules apply to new names only | AddTag modal, upload review | guess |
+| Tag suggestion count | 8 | tag modal | guess |
+| Details modal width | `5xl` (you asked for "a decent amount wider") | Details modal | guess (exact size) |
+| Grace period before final delete | 1 day | soft delete | confirmed |
+| Purge schedule | checked hourly | scheduler | guess |
+| Admin "delete soft-deleted" button | still deletes at once, ignoring the grace period | admin dashboard | guess |
+| Who can tell an email has an account | owner and managers (error on unknown email) | People modal | guess (you asked for the failure; the reveal is a side effect) |
+| Upload pruning | stale uploads removed after 30 minutes (unchanged) | upload flow, replaced in M3 | guess |
+| Back button on the image page | always goes to the Images list | image page | undecided |
+| Traits | stay private; keep at all? | traits | open (you, later) |
+| Roles | managers may invite managers; only the owner deletes the album; demotion to viewer removes their images; everyone sees every participant | album roles | confirmed |
+| Tag display | first letter capitalised, stored lowercase | all tag views | confirmed |
+
 ## Autonomy
 Demo and acceptance at each milestone. Stop and ask when: a use case or the contract must change; a task is blocked twice; a check cannot pass; something out of bounds would be touched; a git operation not listed under Permissions is needed.
 
@@ -105,6 +124,17 @@ Open questions, to settle before M3 starts:
 - Formats and memory: HEIC/RAW not decodable in browsers; large batches on phones. Needs a server fallback.
 - Server still validates every upload (type, size, ownership); the client is not trusted.
 
+**M4 Recently deleted view (FUTURE; not approved for building until it has a short interview)**
+Why: soft delete keeps files for `Image::SOFT_DELETE_GRACE_DAYS` (1 day) but nothing in the app can restore an image, so the grace period protects nothing yet.
+Idea (Jakob): a "Recently deleted" view listing the owner's soft-deleted images, with restore.
+Open questions, to settle before M4 starts:
+- Restore only, or also "delete now" per image? Owner: Jakob.
+- Show how long each image has left before it is purged? Owner: Jakob.
+- Does a restored image return to its albums, tags and category? (The rows stay during the grace period, so it can; confirm and test, including images in shared albums.) Owner: Jakob.
+- Only the image owner sees and restores their deleted images (no role may). Proposed, to confirm.
+- Fits the same page style as Images/Albums; no new nav concepts beyond one entry.
+- Known traps for M4 (from the opus code review): the admin "delete soft-deleted" button ignores the grace period; traits created while an image was deleted have no rows for it (`CreateTrait` skips deleted images), so a restored image needs them backfilled; never add `withTrashed()` to `Image::visibleTo` (file routes rely on the soft-delete scope).
+
 ## Verification
 - V0 `php artisan test` runs in Sail against a throwaway Postgres DB; baseline green with skipped known-bug tests listed. Fails if the app cannot boot.
 - V1 B requests A's `/images`, `/thumbnail`, `/temp` and gets 404; A gets 200 (U1).
@@ -139,5 +169,7 @@ Open questions, to settle before M3 starts:
 - OPEN (Jakob, later, not blocking M2): decide whether to keep traits at all. Until then traits stay as they are (owner-only, hidden from sharees); no new trait work.
 - 2026-12-18 Jakob: tags become global labels on images, visible to everyone who can see the image; no per-user tags, no visibility flag (supersedes the 2026-12-17 tag-per-user decision and D4's conversion rules). Suggestions come from tags on images the user can see; tag entry becomes an inline text field with suggestions. Trigger: a shared tag the owner removes vanishes for both anyway.
 - 2026-12-18 Jakob: album roles are viewer, contributor, manager (+ owner), as an ability table; contributors remove only images they added; managers may invite other managers; only the owner deletes the album. Replaces view/edit levels.
+
+- 2026-12-18 Jakob (final review close-out): soft delete now keeps files for a 1-day grace period (was: files gone at once); scheduler purges hourly past the window. A "Recently deleted" view with restore is planned as M4 (future). Dead code (`Manage\Tags`, two `navigation.blade.php` views, `manage/tags.blade.php`) deleted. Upload limits wait for M3. Inviting an unknown email already fails.
 
 - 2026-12-18 Jakob (during M2 acceptance): demoting someone to viewer removes the images they added (confirmed). Everyone in an album may see every participant's name and email (confirmed). **Tag entry changed back to a modal:** the Add button next to Tags opens a modal with the text field and suggestions (not an inline field in the details). The Details modal is made clearly wider (5xl).

@@ -46,7 +46,13 @@ class ProcessImage extends Component
     #[On('tagSelected')]
     public function tagSelected($data)
     {
-        $name = $data['name'];
+        // The upload review still uses the older Alpine tag modal: apply the name rules here, not at finalise.
+        $name = \Illuminate\Support\Str::lower(trim((string) ($data['name'] ?? '')));
+        $problem = app(\App\Services\TagService::class)->nameProblem($name);
+        if ($problem !== null && !\App\Models\Tags::where('name', $name)->exists()) {
+            $this->addError('tag', $problem);
+            return;
+        }
         if (isset($this->imageData['tags'][$name])) {
             return;
         }

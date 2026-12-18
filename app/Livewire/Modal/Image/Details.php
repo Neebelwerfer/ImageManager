@@ -26,6 +26,8 @@ use LivewireUI\Modal\ModalComponent;
 
 class Details extends ModalComponent
 {
+    private const NO_CATEGORY_ID = -1; // sent by the None button of the relations modal
+
     public static function modalMaxWidth(): string
     {
         return '5xl';
@@ -46,13 +48,17 @@ class Details extends ModalComponent
     {
         if(!$this->isOwner) return;
 
-        $category = ImageCategory::owned(Auth::id())->find($category);
-
-        if(isset($category)) {
-            app(CategoryService::class)->addImage(Auth::user(), $this->image, $category);
+        // -1 is the "None" button. Any other id that is not one of my categories is ignored.
+        if((int) $category === self::NO_CATEGORY_ID) {
+            if($this->image->category !== null) {
+                app(CategoryService::class)->removeImage(Auth::user(), $this->image);
+            }
+            return;
         }
-        else {
-            app(CategoryService::class)->removeImage(Auth::user(), $this->image);
+
+        $category = ImageCategory::owned(Auth::id())->find($category);
+        if($category !== null) {
+            app(CategoryService::class)->addImage(Auth::user(), $this->image, $category);
         }
     }
 

@@ -11,11 +11,8 @@ Artisan::command('inspire', function () {
 })->purpose('Display an inspiring quote')->hourly();
 
 Schedule::call(function () {
-    $softDeletedImages = Image::onlyTrashed()->get();
-    foreach ($softDeletedImages as $image) {
-        $image->forceDelete();
-    }
-})->everyTenMinutes();
+    Image::purgeExpired();
+})->hourly();
 
 Schedule::command('model:prune')->daily();
 

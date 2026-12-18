@@ -58,6 +58,7 @@
                                         <button class="px-2 border rounded" type="button"
                                             wire:click="$dispatch('modalOpen', {name: 'add-tag'})">+</button>
                                     </div>
+                                    @error('tag') <span class="text-red-500">{{ $message }}</span> @enderror
                                 </div>
                                 <div class="flex flex-col mx-5 mb-4">
                                     <template x-for="tag in imageData['tags']">

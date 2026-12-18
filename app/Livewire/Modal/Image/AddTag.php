@@ -46,14 +46,13 @@ class AddTag extends ModalComponent
     {
         $this->validate();
 
-        $problem = app(TagService::class)->nameProblem($this->name);
-        if($problem !== null)
-        {
-            $this->addError('name', $problem);
+        // Rules apply to new names only; getOrCreate reuses an existing tag even if it predates them.
+        try {
+            $tag = app(TagService::class)->getOrCreate($this->name);
+        } catch (\Exception $e) {
+            $this->addError('name', $e->getMessage());
             return;
         }
-
-        $tag = app(TagService::class)->getOrCreate($this->name);
 
         if($this->imageUuid !== null) {
             $image = Image::ownedBy(Auth::id())->findOrFail($this->imageUuid);

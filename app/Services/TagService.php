@@ -24,7 +24,8 @@ class TagService
     {
         $name = trim($name);
         $length = mb_strlen($name);
-        if(str_contains($name, ' ')) return "Tag can't have a space in the middle";
+        if(preg_match('/\s/u', $name)) return "Tag can't have a space in the middle";
+        if(str_starts_with($name, '-')) return "Tag can't start with a dash (a dash means exclude in search)";
         if($length < self::MIN_NAME_LENGTH_CHARS) return 'Tag needs at least '.self::MIN_NAME_LENGTH_CHARS.' characters';
         if($length > self::MAX_NAME_LENGTH_CHARS) return 'Tag can be at most '.self::MAX_NAME_LENGTH_CHARS.' characters';
         return null;
@@ -49,10 +50,15 @@ class TagService
     public function getOrCreate($name) : Tags
     {
         $name = Str::lower(trim((string) $name));
+        // An existing tag can always be reused, even if it predates the current name rules.
+        $existing = Tags::where('name', $name)->first();
+        if($existing !== null) return $existing;
+
         $problem = $this->nameProblem($name);
         if($problem !== null)
             throw new Exception($problem);
 
-        return Tags::firstOrCreate(['name' => $name]);
+        // createOrFirst: two uploads creating the same new tag at once must not fail on the unique name.
+        return Tags::createOrFirst(['name' => $name]);
     }
 }
