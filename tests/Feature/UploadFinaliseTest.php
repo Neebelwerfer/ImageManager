@@ -82,7 +82,7 @@ class UploadFinaliseTest extends TestCase
         $album = Album::factory()->create(['owner_id' => $this->user->id]);
         $imageUpload = $this->stageImageUpload([
             'category' => [],
-            'tags' => [['name' => 'dog', 'personal' => true]],
+            'tags' => [['name' => 'dog']],
             'traits' => [],
             'albums' => [$album->id => ['name' => $album->name, 'id' => $album->id]],
         ]);

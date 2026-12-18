@@ -49,7 +49,7 @@ class EditRelations extends ModalComponent
             return ImageCategory::owned(Auth::id())->paginate(20);
         }
         else if ($this->type == 'album') {
-            return Album::where('owner_id', Auth::user()->id)->paginate(20);
+            return Album::addableBy(Auth::id())->paginate(20);
         }
     }
 

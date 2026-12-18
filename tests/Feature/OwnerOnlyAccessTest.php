@@ -119,7 +119,7 @@ class OwnerOnlyAccessTest extends TestCase
     public function test_cannot_remove_tag_on_someone_elses_image(): void
     {
         $tag = \App\Models\Tags::factory()->create();
-        $this->image->tags()->attach($tag, ['added_by' => $this->owner->id, 'personal' => true]);
+        $this->image->tags()->attach($tag, ['added_by' => $this->owner->id]);
 
         try {
             app(ImageService::class)->removeTag($this->stranger, $this->image, $tag->id);

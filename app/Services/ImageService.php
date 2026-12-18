@@ -40,18 +40,15 @@ class ImageService
         $image->delete();
     }
 
-    public function addTag(User $user, Image $image, Tags $tag, bool $personal)
+    public function addTag(User $user, Image $image, Tags $tag)
     {
         if($image->owner_id !== $user->id)
         {
             throw new ModelNotFoundException('Image not found');
         }
 
-        $image->tags()->attach($tag, ['added_by' => $user->id, 'personal' => $personal]);
-        if(!$personal)
-        {
-            Broadcast(new ImageTagEdited($user, $image->uuid))->toOthers();
-        }
+        $image->tags()->syncWithoutDetaching([$tag->id => ['added_by' => $user->id]]);
+        Broadcast(new ImageTagEdited($user, $image->uuid))->toOthers();
     }
 
     public function addTrait($uuid, $trait_id, $owner_id, $value)
@@ -125,9 +122,6 @@ class ImageService
         if($tag === null) return;
 
         $image->tags()->detach($tag);
-        if(!$tag->pivot->personal)
-        {
-            Broadcast(new ImageTagEdited($user, $image->uuid))->toOthers();
-        }
+        Broadcast(new ImageTagEdited($user, $image->uuid))->toOthers();
     }
 }

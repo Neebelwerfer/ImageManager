@@ -126,3 +126,30 @@ No phone-width screenshots yet.
 - Tests: 69 passed, 6 skipped. New: modal render tests. Frontend rebuilt (`npm run build` in the container). Not checked: how it looks (no browser); the single-image view, upload review page and manage pages were not touched.
 - (M1.5, after review of screenshots) The single-image page (`/collection/images/{uuid}`) now enlarges the picture on click, same as the collection grid; click or Escape closes. Details modal and top bar accepted by Jakob.
 - (M1.5) Single-image page: Back and Details are now one toolbar row with the shared button style (Back left, Details right).
+
+## WSL copy check (2026-12-18)
+Jakob supplied a dump of the WSL database (`.claude/imagedb-copy.dump`, git-excluded, contains user emails and password hashes; delete after M2). Restored into a throwaway database `realcopy` inside the `imagemanager-untangle` Postgres only (never the real container).
+- Copy had 7 migrations recorded; the only one pending in the repo was `2026_12_17_000001_drop_per_image_sharing`. It ran cleanly on the copy.
+- Schema after the migration vs a fresh migrate: all 133 columns identical, constraints identical apart from how Postgres prints CHECK clauses. No schema drift found on this copy (C3 reduced).
+- Data in the copy is tiny: 2 users, 1 tag, 1 album, 2 categories, 0 images, no shared rows. It cannot exercise the M2 tag/role conversion; V9 (synthetic old-shape data) carries that test.
+
+## M2 album sharing (2026-12-18)
+**Changelog (what changed)**
+- New migration `2026_12_18_000001`: `shared_collections` becomes `album_shares` (album_id FK, role viewer/contributor/manager, one row per album+person). Old view->viewer, edit->contributor; category shares, shares to the owner, repeats and orphans are dropped. Tags that differ by case are merged and lowercased; `image_tags.personal` dropped. Run on the WSL copy and on synthetic old-shape data (V9).
+- Roles: `AlbumRole` (viewer, contributor, manager, owner) map to `AlbumAbility`; code asks for abilities. `ImageAccess` answers role/ability; `AlbumService` does every album action (add/remove image, rename, delete, share, change role, remove, leave) with the ability check. No access = 404, no right = refusal.
+- `Image::visibleTo` now = own images + images in albums I own or am shared into. Image files, Details and the image page follow it.
+- Screens: albums page lists mine and a "Shared with me" section with owner name and email; album page has a "People" modal (invite by email + role, change role, remove, leave); Edit Collection only for those who may rename, Delete only for the owner; "Include shared images" toggle on the Images page (off by default).
+- Details modal: read-only for non-owners (no tag field, no delete, no category/traits); owner types tags in an inline field with suggestions from tags on images they can see. Tags are global lowercase. The add-tag modal remains only in the upload flow, without "Personal?".
+- 100 tests pass, 6 skipped (disabled Breeze features).
+
+**Review (2 agents: sonnet breaker, opus fit; 1 round)** — confirmed and fixed: owner's category name shown to participants; tag-suggestion button built JS from the tag name (fixed with `@js`, and my first fix used the wrong attribute quotes, caught by a test); a viewer could probe which emails have accounts (ability now checked before lookup); stale cached album thumbnail could name an image that left the album; forged role gave a 500; `scopeAddableBy` hard-coded role names; dead `ImageAccess::canSee`; no separate "Shared with me" section; weak/misnamed tests (leave, double share, assertRefused accepting DB errors). Rejected: no minimum tag length (plan says rules as today); contributor removes "own" vs "added" images (identical, only owners add); table name differs from the plan's `shared_collections` (harmless). Shared emails are visible to every participant, as decided (name + email of owner); participants also see each other's emails in the People modal: **open question for Jakob**.
+**Added during build, not in the plan before:** demoting a participant to viewer removes the images they added from the album (same as leaving), because a viewer cannot hold contributions. **For Jakob to confirm.**
+**Not checked:** how it looks in a browser; Reverb/live tag updates for sharees; the old add-tag modal still has only min:1 rules (as before).
+Test note: two agents running the suite at once on the same test DB can fail each other; run suites one at a time.
+
+### M2 acceptance feedback (2026-12-18)
+- Confirmed by Jakob: demotion to viewer removes the images they added; every participant sees every participant's name and email.
+- Tag entry is a modal again (Add next to Tags opens a modal with the text field and suggestions); the inline field is gone. The same modal serves the upload review and hands back `{id, name}` (before it sent only `id`, which that page could not read).
+- Details modal widened to `5xl`. Cause of the narrow modal: Tailwind did not scan the package's width classes, so `xl:max-w-5xl` etc. were missing from the CSS; `tailwind.config.js` now scans the package files.
+- Tag rules (Jakob, 2026-12-18): no spaces, 3 to 50 characters, lowercase; enforced in `TagService` (modal and direct calls). Tags that already exist with shorter names are left alone.
+- Tags are stored lowercase but displayed with a capital first letter (Details, Add Tag suggestions, upload review, manage tags).

@@ -94,11 +94,8 @@ class ProcessMultipleImages implements ShouldQueue, ShouldBeUnique, ShouldBeEncr
 
                 foreach($data['tags'] as $tagData)
                 {
-                    $tagName = $tagData['name'];
-                    $personal = $tagData['personal'];
-                    $tag = $tagService->getOrCreate($tagName);
-                    if(isset($tag))
-                        $imageService->addTag($this->user, $image, $tag, $personal);
+                    $tag = $tagService->getOrCreate($tagData['name']);
+                    $imageService->addTag($this->user, $image, $tag);
                 }
 
                 if(isset($data['albums']))

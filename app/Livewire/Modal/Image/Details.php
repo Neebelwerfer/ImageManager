@@ -12,7 +12,10 @@ use App\Models\Tags;
 use App\Models\Traits;
 use App\Services\AlbumService;
 use App\Services\CategoryService;
+use App\Services\ImageAccess;
 use App\Services\ImageService;
+use App\Support\Enums\AlbumAbility;
+use Illuminate\Auth\Access\AuthorizationException;
 use Exception;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Broadcast;
@@ -23,6 +26,11 @@ use LivewireUI\Modal\ModalComponent;
 
 class Details extends ModalComponent
 {
+    public static function modalMaxWidth(): string
+    {
+        return '5xl';
+    }
+
     public Image $image;
 
 
@@ -36,6 +44,8 @@ class Details extends ModalComponent
     #[On('categorySelected')]
     public function categorySelected($category)
     {
+        if(!$this->isOwner) return;
+
         $category = ImageCategory::owned(Auth::id())->find($category);
 
         if(isset($category)) {
@@ -46,30 +56,24 @@ class Details extends ModalComponent
         }
     }
 
-    #[On('tagSelected')]
-    public function tagSelected($tagData)
+    // The Add Tag modal tells us when it added a tag.
+    #[On('imageTagsChanged')]
+    public function imageTagsChanged()
     {
-        $tag = $tagData['id'];
-
-        $res = Tags::find($tag);
-
-        if(isset($res)) {
-            if($this->image->tags()->find($res->id) != null) {
-                return;
-            }
-
-            app(ImageService::class)->addTag(Auth::user(), $this->image, $res, $tagData['personal']);
-        }
+        unset($this->tags);
     }
 
+    #[Computed()]
+    public function isOwner(): bool
+    {
+        return $this->image->owner_id === Auth::id();
+    }
     #[On('albumSelected')]
     public function albumSelected($album)
     {
-        if(Auth::user()->id != $this->image->owner_id) {
-            return;
-        }
+        if(!$this->isOwner) return;
 
-        $res = Album::owned(Auth::id())->find($album);
+        $res = Album::addableBy(Auth::id())->find($album);
 
         if(!isset($res)) return;
 
@@ -88,20 +92,26 @@ class Details extends ModalComponent
 
     public function removeTag($tagID)
     {
+        if(!$this->isOwner) return; // the button is hidden for others, so this only happens on a forged call
+
         app(ImageService::class)->removeTag(Auth::user(), $this->image, $tagID);
     }
 
     public function removeAlbum(int $albumId)
     {
-        $album = Album::owned(Auth::id())->find($albumId);
+        $album = Album::accessibleBy(Auth::id())->find($albumId);
         if($album === null) return;
 
-        app(AlbumService::class)->removeImage(Auth::user(), $this->image, $album);
+        try {
+            app(AlbumService::class)->removeImage(Auth::user(), $this->image, $album);
+        } catch (AuthorizationException) {
+            // Not allowed to remove it: the button is hidden in this case, so this only happens on a forged call.
+        }
     }
 
     public function deleteImage()
     {
-        if(Auth::user()->id != $this->image->owner_id) {
+        if(!$this->isOwner) {
             return;
         }
         $this->image->delete();
@@ -109,9 +119,17 @@ class Details extends ModalComponent
         $this->dispatch('deleteImage');
     }
 
+    // Albums holding this image that I can see (my own, or shared with me).
     public function getAlbums()
     {
-        return $this->image->albums()->owned(Auth::user()->id)->get();
+        return $this->image->albums()->accessibleBy(Auth::id())->get();
+    }
+
+    public function canRemoveFromAlbum(Album $album): bool
+    {
+        $access = app(ImageAccess::class);
+        return $access->albumCan(Auth::user(), $album, AlbumAbility::RemoveAnyImage)
+            || ($this->isOwner && $access->albumCan(Auth::user(), $album, AlbumAbility::RemoveOwnImages));
     }
 
     public function show()
@@ -123,6 +141,8 @@ class Details extends ModalComponent
     public function traits()
     {
         $res = [];
+        if(!$this->isOwner) return $res; // traits are private to the image owner
+
         $traits = Traits::owned(Auth::user()->id)->get();
 
         foreach($traits as $trait) {
@@ -147,7 +167,7 @@ class Details extends ModalComponent
 
     public function mount(string $imageUuid)
     {
-        $image = Image::ownedBy(Auth::id())->where('uuid', $imageUuid)->first();
+        $image = Image::visibleTo(Auth::id())->where('uuid', $imageUuid)->first();
 
         if($image === null) {
             abort(404, 'Image not found');

@@ -47,12 +47,11 @@ class ProcessImage extends Component
     public function tagSelected($data)
     {
         $name = $data['name'];
-        $personal = $data['personal'];
         if (isset($this->imageData['tags'][$name])) {
             return;
         }
 
-        $this->imageData['tags'][$name] = ['name' => $name, 'personal' => $personal];
+        $this->imageData['tags'][$name] = ['name' => $name];
         $this->imageData['isDirty'] = true;
     }
 

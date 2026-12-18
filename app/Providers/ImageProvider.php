@@ -17,7 +17,7 @@ class ImageProvider extends ServiceProvider
     public function register(): void
     {
         $this->app->singleton(AlbumService::class, function ($app) {
-            return new AlbumService();
+            return new AlbumService($app->make(\App\Services\ImageAccess::class));
         });
 
         $this->app->singleton(CategoryService::class, function ($app) {

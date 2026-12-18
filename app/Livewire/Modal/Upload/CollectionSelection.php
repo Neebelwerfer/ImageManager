@@ -19,7 +19,7 @@ class CollectionSelection extends Component
             }
         }
         else if ($type == 'album') {
-            $res = Album::where('owner_id', Auth::user()->id)->paginate(20);
+            $res = Album::addableBy(Auth::id())->paginate(20);
             $data = [];
             foreach ($res as $album) {
                 $data[] = ['name' => $album->name, 'id' => $album->id];

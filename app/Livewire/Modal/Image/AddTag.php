@@ -2,38 +2,68 @@
 
 namespace App\Livewire\Modal\Image;
 
+use App\Models\Image;
+use App\Services\ImageService;
 use App\Services\TagService;
+use Illuminate\Support\Facades\Auth;
+use Livewire\Attributes\Computed;
+use Livewire\Attributes\Locked;
 use Livewire\Attributes\Validate;
 use LivewireUI\Modal\ModalComponent;
 
+// One text field with suggestions. With an image id it tags that image (owner only); without one (upload review)
+// it hands the chosen tag back to the page that opened it.
 class AddTag extends ModalComponent
 {
     #[Validate('required|min:1')]
     public $name;
 
-    public bool $personal = false;
+    #[Locked]
+    public ?string $imageUuid = null;
 
-    protected TagService $tagService;
+    public function mount(?string $imageUuid = null)
+    {
+        if($imageUuid !== null) {
+            abort_unless(Image::ownedBy(Auth::id())->whereKey($imageUuid)->exists(), 404);
+        }
+        $this->imageUuid = $imageUuid;
+    }
+
+    #[Computed()]
+    public function suggestions(): array
+    {
+        $image = $this->imageUuid === null ? null : Image::ownedBy(Auth::id())->find($this->imageUuid);
+        return app(TagService::class)->suggest(Auth::user(), (string) $this->name, $image);
+    }
+
+    public function pick(string $name)
+    {
+        $this->name = $name;
+        $this->save();
+    }
 
     public function save()
     {
         $this->validate();
 
-        if(str_contains(trim($this->name), ' '))
+        $problem = app(TagService::class)->nameProblem($this->name);
+        if($problem !== null)
         {
-            $this->addError('name', "Tag can't have space in the middle");
+            $this->addError('name', $problem);
             return;
         }
 
+        $tag = app(TagService::class)->getOrCreate($this->name);
 
-        $tag = $this->tagService->getOrCreate($this->name);
-        $this->dispatch('tagSelected', ['id' => $tag->id, 'personal' => $this->personal]);
+        if($this->imageUuid !== null) {
+            $image = Image::ownedBy(Auth::id())->findOrFail($this->imageUuid);
+            app(ImageService::class)->addTag(Auth::user(), $image, $tag);
+            $this->dispatch('imageTagsChanged');
+        } else {
+            $this->dispatch('tagSelected', ['id' => $tag->id, 'name' => $tag->name]);
+        }
+
         $this->closeModal();
-    }
-
-    public function boot()
-    {
-        $this->tagService = app(TagService::class);
     }
 
     public function render()

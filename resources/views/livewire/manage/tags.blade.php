@@ -14,7 +14,7 @@
             @foreach ($tags as $tag)
                 <div class="flex flex-row justify-between p-2 bg-gray-800 border rounded w-fit">
                     <div class="w-full">
-                        <h1>{{ $tag->name }}</h1>
+                        <h1>{{ \Illuminate\Support\Str::ucfirst($tag->name) }}</h1>
                         <h1>Images: {{ $tag->images->count() }}</h1>
                     </div>
                     <button class="px-2 ml-2 bg-red-700 border" wire:click='delete({{ $tag->id }})' wire:confirm="Are you sure you want to delete this tag?">Delete</button>

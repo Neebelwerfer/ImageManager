@@ -6,21 +6,24 @@
     <x-slot name="content">
         <div class="flex flex-col">
             <label for="name" class="">Name</label>
-            <input type="text" class="text-black form-control" wire:model="name" placeholder="Name..."/>
+            <input type="text" id="name" class="text-black form-control" wire:model.live.debounce.200ms="name" placeholder="Type a tag..." autocomplete="off" autofocus/>
         </div>
 
         @error('name')
             <span class="text-red-500">{{ $message }}</span>
         @enderror
 
-        <div>
-            <label for="personal" class="">Personal?</label>
-            <input type="checkbox" class="text-black form-control" wire:model="personal"/>
-        </div>
+        @if(count($this->suggestions))
+            <div class="flex flex-wrap gap-1 pt-2">
+                @foreach($this->suggestions as $suggestion)
+                    <button type="button" class="px-2 border border-gray-500 rounded bg-slate-500/75 hover:bg-slate-600" wire:click="pick(@js($suggestion))">{{ \Illuminate\Support\Str::ucfirst($suggestion) }}</button>
+                @endforeach
+            </div>
+        @endif
     </x-slot>
 
     <x-slot name="buttons">
-        <button class="p-1 mt-4 bg-green-600 border rounded btn dark:bg-green-700 hover:bg-gray-400 hover:dark:bg-gray-500" type="submit">Add</button>
-        <button class="p-1 mt-4 bg-red-700 border rounded btn dark:bg-red-700 hover:bg-gray-400 hover:dark:bg-gray-500" type="button" wire:click="closeModal">Cancel</button>
+        <x-button variant="success" type="submit">Add</x-button>
+        <x-button type="button" wire:click="closeModal">Cancel</x-button>
     </x-slot>
 </x-modal>

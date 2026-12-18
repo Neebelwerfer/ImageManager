@@ -7,6 +7,7 @@
                         <label>Tags</label>
                         <input class="text-black" type="text" wire:model='tags'>
                         <label class="flex items-center gap-1"><input type="checkbox" wire:model='unsorted'> Unsorted only (not in any album)</label>
+                        <label class="flex items-center gap-1"><input type="checkbox" wire:model='includeShared'> Include shared images</label>
                     </div>
                     <div class="flex self-end">
                         <x-button class="h-fit !mt-0" type="submit">Search</x-button>

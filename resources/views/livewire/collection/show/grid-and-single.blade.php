@@ -19,7 +19,14 @@
                     x-on:click="gridView = false" :class="!gridView ? 'bg-slate-400 dark:bg-gray-500' : ' bg-slate-600 dark:bg-gray-700'">Single</button>
             </div>
             {{ $this->images->links() }}
-            <x-button class="px-2 mt-2 h-fit" type="button" x-show="gridView" wire:click="$dispatch('openModal', {component: 'modal.manage.edit-collection', arguments: {'collectionId': '{{ $collectionID }}', 'collectionType': '{{ $collectionType }}'} })">Edit Collection</x-button>
+            <div class="flex flex-row gap-2" x-show="gridView">
+                @if($collectionType === 'categories' || $this->albumRole?->can(\App\Support\Enums\AlbumAbility::Rename))
+                <x-button class="px-2 mt-2 h-fit" type="button" wire:click="$dispatch('openModal', {component: 'modal.manage.edit-collection', arguments: {'collectionId': '{{ $collectionID }}', 'collectionType': '{{ $collectionType }}'} })">Edit Collection</x-button>
+                @endif
+                @if($collectionType === 'albums')
+                    <x-button class="px-2 mt-2 h-fit" type="button" wire:click="$dispatch('openModal', {component: 'modal.album.participants', arguments: {'albumId': {{ (int) $collectionID }} } })">People</x-button>
+                @endif
+            </div>
 
             @if(count($this->images) > 0)
             <div class="mt-2 mr-4" :class="gridView ? 'hidden' : ''">

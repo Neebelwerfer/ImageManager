@@ -10,10 +10,6 @@
         </div>
         <span class="text-red-500" x-text="error"></span>
 
-        <div class="flex items-center gap-2 pb-2">
-            <input type="checkbox" id="personal" class="w-4 h-4 text-black form-control"/>
-            <label for="personal" class="">Personal?</label>
-        </div>
     </x-slot>
 
     <x-slot name="buttons">
@@ -25,7 +21,6 @@
 <script>
     function addTag() {
         const input = document.getElementById('input');
-        const personal = document.getElementById('personal');
 
         return {
             error: '',
@@ -42,7 +37,6 @@
 
             validate() {
                 const value = input.value.trim();
-                console.log(personal.value);
                 if(value == '')
                 {
                     this.error = 'Tag cannot be empty';
@@ -60,7 +54,7 @@
                     this.error = 'Tag must contain more than 2 letter';
                     return;
                 }
-                Livewire.dispatch('tag' + this.eventName(), {data: {name: value, personal: personal.value}});
+                Livewire.dispatch('tag' + this.eventName(), {data: {name: value}});
                 this.closeModal();
             }
         }

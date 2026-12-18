@@ -6,6 +6,8 @@ use App\Models\Image;
 use App\Component\CollectionView;
 use App\DTO\Traits\SearchTraitDTO;
 use App\Models\Album;
+use App\Services\ImageAccess;
+use App\Support\Enums\AlbumRole;
 use App\Models\ImageCategory;
 use App\Models\Tags;
 use App\Models\Traits;
@@ -59,7 +61,7 @@ class Collection extends CollectionView
         }
 
         if($collectionType == 'albums') {
-            $res = Album::owned(Auth::id())->find($collectionID);
+            $res = Album::accessibleBy(Auth::id())->find($collectionID);
             if($res === null) {
                 abort(404, 'album not found');
             }
@@ -68,6 +70,16 @@ class Collection extends CollectionView
         }
 
         $this->updateImages();
+    }
+
+    // What the current user may do in this album; empty for categories (always owner-only).
+    #[Computed()]
+    public function albumRole(): ?AlbumRole
+    {
+        if($this->collectionType !== 'albums') return null;
+
+        $album = Album::find($this->collectionID);
+        return $album === null ? null : app(ImageAccess::class)->albumRole(Auth::user(), $album);
     }
 
     public function goBack()
@@ -93,7 +105,7 @@ class Collection extends CollectionView
     public function images()
     {
         if($this->collectionType == 'categories') {
-            $query = Image::visibleTo(Auth::id())->whereHas('category', function ($query) {
+            $query = Image::ownedBy(Auth::id())->whereHas('category', function ($query) {
                 $query->where('category_id', $this->collectionID);
             });
 

@@ -7,17 +7,21 @@
                 <ol class="flex-1 space-y-1 min-w-56">
                     <li class="flex items-center gap-2 pb-1 font-semibold border-b border-black">
                         <span>
-                            @isset($image->category)
+                            @if(!$this->isOwner)
+                                {{-- categories are private to the image owner --}}
+                            @elseif(isset($image->category))
                                 Category: {{ $image->category->name }}
                             @else
                                 No Category
-                            @endisset
+                            @endif
                         </span>
+                        @if($this->isOwner)
                         <x-button class="!mt-0 !py-0 !px-2 text-sm" wire:click="$dispatch('openModal', {component: 'modal.upload.edit-relations', arguments: {type: 'category', noneOption: true }})">Edit</x-button>
+                        @endif
                     </li>
                     <li>Width x Height: {{ $image->width }}x{{ $image->height }}</li>
                     <li>Format: .{{ $image->format }}</li>
-                    <li>Uploaded By: {{ $image->user->name }}</li>
+                    <li>Uploaded By: {{ $image->user->name }}@unless($this->isOwner) ({{ $image->user->email }})@endunless</li>
                     @foreach ($this->traits as $trait)
                         <li class="flex items-center gap-2">
                             <span>{{ $trait->display() }}</span>
@@ -31,13 +35,17 @@
                 <div class="min-w-0">
                     <div class="flex items-center gap-2 pb-1 border-b border-black">
                         <h1 class="font-semibold">Tags</h1>
-                        <x-button class="!mt-0 !py-0 !px-2 text-sm" wire:click="$dispatch('openModal', {component: 'modal.image.add-tag'})">Add</x-button>
+                        @if($this->isOwner)
+                        <x-button class="!mt-0 !py-0 !px-2 text-sm" wire:click="$dispatch('openModal', {component: 'modal.image.add-tag', arguments: {imageUuid: '{{ $image->uuid }}'}})">Add</x-button>
+                        @endif
                     </div>
                     <div class="flex flex-wrap content-start gap-1 pt-2 overflow-y-auto max-h-28">
                         @foreach ($this->tags as $tag)
                             <span class="inline-flex items-center gap-1 pl-2 pr-1 border border-gray-500 rounded bg-slate-500/75">
-                                {{ $tag->name }}
+                                {{ \Illuminate\Support\Str::ucfirst($tag->name) }}
+                                @if($this->isOwner)
                                 <button class="px-1 rounded hover:bg-slate-600" title="Remove tag" wire:click="removeTag({{ $tag->id }})">&times;</button>
+                                @endif
                             </span>
                         @endforeach
                     </div>
@@ -46,13 +54,17 @@
                 <div class="min-w-0">
                     <div class="flex items-center gap-2 pb-1 border-b border-black">
                         <h1 class="font-semibold">Albums</h1>
+                        @if($this->isOwner)
                         <x-button class="!mt-0 !py-0 !px-2 text-sm" wire:click="$dispatch('openModal', {component: 'modal.upload.edit-relations', arguments: ['album']})">Edit</x-button>
+                        @endif
                     </div>
                     <div class="flex flex-wrap content-start gap-1 pt-2 overflow-y-auto max-h-28">
                         @foreach ($this->getAlbums() as $album)
                             <span class="inline-flex items-center gap-1 pl-2 pr-1 border border-gray-500 rounded bg-slate-500/75">
                                 {{ $album->name }}
+                                @if($this->canRemoveFromAlbum($album))
                                 <button class="px-1 rounded hover:bg-slate-600" title="Remove from album" wire:click="removeAlbum({{ $album->id }})">&times;</button>
+                                @endif
                             </span>
                         @endforeach
                     </div>
@@ -67,7 +79,9 @@
                 <x-button wire:click="closeModal">Close</x-button>
                 <x-button wire:confirm='This will redirect you to the image' wire:click="show">Show Image</x-button>
             </div>
+            @if($this->isOwner)
             <x-button variant="danger" wire:confirm="Are your sure you want to delete this image?" wire:click="deleteImage">Delete</x-button>
+            @endif
         </div>
     </x-slot>
 

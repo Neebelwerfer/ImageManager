@@ -51,7 +51,7 @@ class Image extends Model
 
     public function tags() : BelongsToMany
     {
-        return $this->belongsToMany(Tags::class)->withPivot('added_by', 'personal');
+        return $this->belongsToMany(Tags::class)->withPivot('added_by');
     }
 
     public function traits() : HasMany
@@ -74,12 +74,19 @@ class Image extends Model
         $query->where('owner_id', $user_id);
     }
 
-    // Until album sharing (M2) an image is visible to its owner only.
+    // Visible = mine, or in an album I own, or in an album shared with me (any role).
     public function scopeVisibleTo($query, $user_id)
     {
-        $query->ownedBy($user_id);
+        $query->where(function ($q) use ($user_id) {
+            $q->where('images.owner_id', $user_id)->orWhereExists(function ($sub) use ($user_id) {
+                $sub->selectRaw('1')->from('album_images')
+                    ->join('albums', 'albums.id', '=', 'album_images.album_id')
+                    ->whereColumn('album_images.image_uuid', 'images.uuid')
+                    ->where(fn ($w) => $w->where('albums.owner_id', $user_id)
+                        ->orWhereIn('albums.id', AlbumShare::select('album_id')->where('shared_with_user_id', $user_id)));
+            });
+        });
     }
-
     protected static function booted(): void
     {
         static::deleting(function (Image $image) {

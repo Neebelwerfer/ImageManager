@@ -28,6 +28,10 @@ class Images extends Component
     #[Url('unsorted', except: false)]
     public bool $unsorted = false;
 
+    // Shared images (in albums shared with me) only show when asked for (U7).
+    #[Url('shared', except: false)]
+    public bool $includeShared = false;
+
     public $showOptions = false;
     public $collection;
 
@@ -87,7 +91,7 @@ class Images extends Component
     #[Computed()]
     public function images()
     {
-        $query = Image::visibleTo(Auth::id());
+        $query = $this->includeShared ? Image::visibleTo(Auth::id()) : Image::ownedBy(Auth::id());
         if($this->unsorted) {
             $query->whereDoesntHave('albums');
         }

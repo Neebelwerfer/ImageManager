@@ -23,12 +23,12 @@ class ModalsRenderTest extends TestCase
         $user = User::factory()->create();
         $image = Image::factory()->create(['owner_id' => $user->id]);
         $tag = Tags::factory()->create(['name' => 'zainab']);
-        $image->tags()->attach($tag, ['added_by' => $user->id, 'personal' => false]);
+        $image->tags()->attach($tag, ['added_by' => $user->id]);
         $album = Album::factory()->create(['owner_id' => $user->id, 'name' => 'Prag']);
         $album->images()->attach($image, ['added_by' => $user->id]);
 
         $modal = Livewire::actingAs($user)->test(Details::class, ['imageUuid' => $image->uuid])
-            ->assertSee('zainab')
+            ->assertSee('Zainab')
             ->assertSee('Prag');
 
         $modal->call('removeAlbum', $album->id);

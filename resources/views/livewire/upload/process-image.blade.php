@@ -62,7 +62,7 @@
                                 <div class="flex flex-col mx-5 mb-4">
                                     <template x-for="tag in imageData['tags']">
                                         <div class="inline-flex justify-between w-20 gap-2 border rounded">
-                                            <h1 x-text="tag.name"></h1>
+                                            <h1 x-text="tag.name.charAt(0).toUpperCase() + tag.name.slice(1)"></h1>
                                             <button class="w-5 border border-red-600 rounded hover:bg-red-400 bg-red-600/80 h-fit" type="button" x-on:click="removeID('tags', tag.name)">X</button>
                                         </div>
                                     </template>

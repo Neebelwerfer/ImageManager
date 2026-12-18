@@ -2,38 +2,57 @@
 
 namespace App\Services;
 
+use App\Models\Image;
 use App\Models\Tags;
+use App\Models\User;
 use Exception;
 use Illuminate\Support\Str;
 
 class TagService
 {
-    public function __construct() {
-        //
-    }
-
     public function find($id) : ?Tags
     {
         return Tags::find($id);
     }
 
-    public function getOrCreate($name) : Tags
+    private const SUGGESTION_LIMIT = 8;
+    public const MIN_NAME_LENGTH_CHARS = 3;
+    public const MAX_NAME_LENGTH_CHARS = 50;
+
+    // The one rule set for a new tag name; null means the name is fine.
+    public function nameProblem(string $name): ?string
     {
-        if($name === "")
-            throw new Exception('Tag name is invalid');
+        $name = trim($name);
+        $length = mb_strlen($name);
+        if(str_contains($name, ' ')) return "Tag can't have a space in the middle";
+        if($length < self::MIN_NAME_LENGTH_CHARS) return 'Tag needs at least '.self::MIN_NAME_LENGTH_CHARS.' characters';
+        if($length > self::MAX_NAME_LENGTH_CHARS) return 'Tag can be at most '.self::MAX_NAME_LENGTH_CHARS.' characters';
+        return null;
+    }
 
-        $name = Str::apa(Str::trim($name));
-        $tag = Tags::where('name', $name)->first();
+    // Suggestions come from tags on images this user can see (own images and images in albums shared with them).
+    public function suggest(User $user, string $term, ?Image $skipTagsOf = null): array
+    {
+        $term = trim($term);
+        if($term === '') return [];
 
-        if(isset($tag)) {
-            return $tag;
+        $escaped = str_replace(['\\', '%', '_'], ['\\\\', '\\%', '\\_'], $term);
+        $query = Tags::whereHas('images', fn ($q) => $q->visibleTo($user->id))->where('name', 'ilike', '%'.$escaped.'%');
+        if($skipTagsOf !== null) {
+            $query->whereNotIn('id', $skipTagsOf->tags()->select('tags.id'));
         }
 
-        $tag = Tags::create([
-            'name' => $name,
-        ]);
+        return $query->orderBy('name')->limit(self::SUGGESTION_LIMIT)->pluck('name')->all();
+    }
 
-        return $tag;
+    // Tags are global lowercase labels: "Dog" and "dog" are one tag.
+    public function getOrCreate($name) : Tags
+    {
+        $name = Str::lower(trim((string) $name));
+        $problem = $this->nameProblem($name);
+        if($problem !== null)
+            throw new Exception($problem);
+
+        return Tags::firstOrCreate(['name' => $name]);
     }
 }
-

@@ -28,7 +28,7 @@ class TagSearchTest extends TestCase
         $image = Image::factory()->create(['owner_id' => $owner->id]);
         foreach ($tagNames as $name) {
             $tag = Tags::firstOrCreate(['name' => $name]);
-            $image->tags()->attach($tag, ['added_by' => $owner->id, 'personal' => false]);
+            $image->tags()->attach($tag, ['added_by' => $owner->id]);
         }
         return $image;
     }

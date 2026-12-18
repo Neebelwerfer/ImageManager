@@ -22,8 +22,8 @@ class DropPerImageSharingMigrationTest extends TestCase
         $image = Image::factory()->create(['owner_id' => $owner->id]);
         $ownTag = Tags::factory()->create();
         $shareeTag = Tags::factory()->create();
-        $image->tags()->attach($ownTag, ['added_by' => $owner->id, 'personal' => false]);
-        $image->tags()->attach($shareeTag, ['added_by' => $sharee->id, 'personal' => true]);
+        $image->tags()->attach($ownTag, ['added_by' => $owner->id]);
+        $image->tags()->attach($shareeTag, ['added_by' => $sharee->id]);
 
         // Old shape: the schema after the 2025_01_19 migration, with is_shared flags and a shared_images table.
         Schema::create('shared_images', function ($table) {

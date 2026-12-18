@@ -3,6 +3,7 @@
 namespace App\Livewire\Modal\Manage;
 
 use App\Models\Album;
+use App\Services\AlbumService;
 use App\Models\ImageCategory;
 use Illuminate\Support\Facades\Auth;
 use Livewire\Attributes\Computed;
@@ -24,14 +25,22 @@ class EditCollection extends ModalComponent
 
     public function save()
     {
-        $this->collection->update(['name' => $this->name]);
+        if($this->collectionType === 'album') {
+            app(AlbumService::class)->rename(Auth::user(), $this->collection, $this->name);
+        } else {
+            $this->collection->update(['name' => $this->name]);
+        }
         $this->dispatch('collectionEdited', $this->name);
         $this->closeModal();
     }
 
     public function delete()
     {
-        $this->collection->delete();
+        if($this->collectionType === 'album') {
+            app(AlbumService::class)->delete(Auth::user(), $this->collection);
+        } else {
+            $this->collection->delete();
+        }
         $this->dispatch('collectionDeleted', $this->name);
         $this->closeModal();
     }
@@ -48,12 +57,14 @@ class EditCollection extends ModalComponent
                 break;
             case 'album':
             case 'albums':
-                $this->collection = Album::owned(Auth::id())->find($collectionId);
+                $this->collection = Album::accessibleBy(Auth::id())->find($collectionId);
                 $this->collectionType = "album";
                 break;
         }
         if(!isset($this->collection))
             $this->closeModal();
+        else
+            $this->name = $this->collection->name;
     }
 
     public function render()

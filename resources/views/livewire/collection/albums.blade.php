@@ -23,10 +23,14 @@
             </div>
         @else
             @foreach ($albums as $album)
+                @if($album->owner_id !== Auth::id() && !($sharedHeadingShown ?? false))
+                    @php($sharedHeadingShown = true)
+                    <h2 class="col-span-5 text-lg font-semibold text-gray-800 dark:text-gray-200">Shared with me</h2>
+                @endif
                 <x-grid.image-card :image="$this->getImageFromAlbum($album)" owned="{{ $album->owner_id == Auth::user()->id }}" route="{{ route('collection.type.show', [ 'albums', $album->id]) }}">
                     <div class="absolute inset-0 flex items-end">
                         <div class="flex justify-center w-full border-t border-gray-700 bg-slate-800/80">
-                        {{ $album->name }}
+                        {{ $album->name }}@if($album->owner_id !== Auth::id()) <span class="ml-1 text-xs text-teal-300">· shared by {{ $album->owner->name }} ({{ $album->owner->email }})</span>@endif
                         </div>
                     </div>
                 </x-grid.image-card>
