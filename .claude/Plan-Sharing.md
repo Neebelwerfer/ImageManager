@@ -1,6 +1,6 @@
 # Plan: private-first ImageManager with album sharing
 
-Depth: medium. Status: **approved. M0 (efafbff), M1 (edbb486), M1.5 (9c3c8c7) and M2 (438abf2) accepted and committed on `untangle`. Final whole-result review done (see decisions.md). M3 (browser-side upload) needs its own interview before it is approved.**
+Depth: medium. Status: **approved. M0 (efafbff), M1 (edbb486), M1.5 (9c3c8c7) and M2 (438abf2) accepted and committed on `untangle`. Final whole-result review done (see decisions.md). M3 (browser-side upload) is interviewed, written below and APPROVED for building by Jakob (2026-12-19). M4 still needs a short interview.**
 Owner: Jakob. Branch for the work: `untangle` (local only).
 
 ## Goal
@@ -25,6 +25,11 @@ ImageManager is a self-hosted image library for a few people. By default every i
 - **U10 Unsorted view.** I can list my images that are in no album (a query, not an album). Images may stay standalone.
 - **U11 Aligned views.** Pages and modals look tidy at desktop width: things line up, spacing is consistent, nothing overflows. Phone width is not a goal. Failure: a page has overlapping, clipped or misaligned elements, or a fix changes behaviour.
 
+- **U13 Upload many (M3).** On one page I add many images; the browser decodes each, makes its hash and a thumbnail, and shows a card. I select one or many and set category, tags and albums with one toolbar. I click Upload; the browser makes the scaled copy and sends the images, at most 3 at a time, each card showing its own progress, green when done, red when failed. Failure: a file the browser cannot read shows "This file type is not supported" and is never sent; one failed image does not stop the others.
+- **U14 Duplicates (M3).** An image that looks like one in my library or another one in the list is flagged yellow when it is added, with a link to the existing image. It stays in the list and uploads unless I remove it; "Remove duplicates" clears them all. Failure: the hash list contains another user's image, or a duplicate is silently dropped.
+- **U15 Retry and interruption (M3).** A failed image shows its reason and a Retry button; retrying never creates a second copy. If I leave the page with unsent images the browser warns me; unsent images are lost, sent ones stay. Failure: a retry after a lost response makes two images; a failure leaves a row or files behind.
+- **U16 The server does not trust the browser (M3).** A request with the wrong file type, wrong dimensions, too large a file, a bad hash, someone else's category or album, a rule-breaking tag, or no login is refused and creates nothing. Failure: any such request creates an image or a file.
+
 ## Context (code after merge, main @ 7a1dc8e)
 Laravel 11 + Livewire 3, Postgres/Redis/Reverb/Meilisearch in Sail. Untested, no runnable baseline yet; only the Breeze tests exist and only `UserFactory`. Old sharing: `shared_images`, `shared_source`, `shared_collections` (type, resource_id), `is_shared` flags, `shared_image` FK columns on image_tags/album_images/image_traits, jobs `ShareCategoryImages`/`StopSharingCategory`, `SharedResourceService`, sharing modals, `ownedOrShared` scopes. Tags are global with a unique name; `image_tags.personal` is per image. Details: `.claude/notes/`, known issues: `.claude/decisions.md`.
 
@@ -38,7 +43,14 @@ Laravel 11 + Livewire 3, Postgres/Redis/Reverb/Meilisearch in Sail. Untested, no
   - Tag data conversion: lowercase and merge tags that differ only by case (repoint their `image_tags` rows, skip duplicates); drop `image_tags.personal`. No per-user split. Sharee-added tags and traits were already deleted by the M1 migration. Existing individual-image shares are dropped (accepted).
 - **Search**: terms match part of a tag name (partial), case-insensitive; `-term` excludes tags whose name contains the term; several positive terms = any of them. Positive and negative terms match tags on images the viewer can see (own images, plus images in albums shared with them). Traits are never visible to sharees; trait search covers own images only.
 - **Sharing rules**: `role` must be viewer|contributor|manager; no sharing with yourself or twice; unknown email shows "User not found" (accepted). A participant's images leave the album when their share ends or they leave (their images stay theirs). Only images you own can be attached to an album. Only the image owner adds or removes tags on an image. Tags are no longer auto-pruned (`Tags::prunable` and its schedule removed).
-- **Channels**: `upload.*` and `Image.{uuid}` broadcast channels are authorised (private) or removed.
+- **Channels**: `upload.*` and `Image.{uuid}` broadcast channels are authorised (private) or removed. (M3 removes the `upload.*` channel with the old pipeline.)
+- **Upload (M3)**, design in `.claude/notes/04-upload-new-structure.md`:
+  - No staging on the server. One request per image: `POST media/upload` (multipart: `original`, `scaled`, `thumbnail`, `id`, `hash`, `category`, `tags`, `albums`). `GET media/hashes` returns uuid and hash of the user's OWN images only.
+  - `id` is a UUID v4 made by the browser and becomes the image uuid. Same id from the same owner (soft-deleted included) = already done, answer success, create nothing. An id that belongs to someone else = generic refusal.
+  - Server checks: logged in; file type from bytes (original any known image type; scaled and thumbnail webp); caps original 40 MB, scaled 8 MB, thumbnail 512 KB; width, height, format read from the files; scaled fits 1920x1080 or 1080x1920; thumbnail within 256; hash is 256 characters of 0 and 1; category and traits the user's own; tags via `TagService`; albums via `AlbumService`. No pixel decoding. One transaction; on any error no row and no files remain.
+  - Stored result is unchanged (image row, scaled webp, thumbnail, original, all encrypted, same paths); the user's hash cache is cleared.
+  - Traits are not part of the upload. Not checked: that the scaled copy is made from the original (accepted).
+  - Removed in M3: `UploadController` start/complete/cancel, the four upload jobs and two upload events, models `Upload`/`ImageUpload`/`UploadErrors` and their tables, `UploadStates`, the upload prune schedule, the Livewire review components and their views, `Upload.js`, `x-grid.upload-card`.
 
 ## Approach (hard-to-reverse decisions)
 - Share albums only; access derived at query time, nothing copied. Rejected: per-image share rows with sources.
@@ -47,6 +59,8 @@ Laravel 11 + Livewire 3, Postgres/Redis/Reverb/Meilisearch in Sail. Untested, no
 - Partial (substring), case-insensitive tag matching, as before but case-insensitive. Rejected: whole-name only (D2, reversed 2026-12-17 by Jakob: typing `lan` must find `landscape`). Privacy does not depend on the match type: a search only ever sees tags the viewer may see.
 - Remove old sharing outright via guarded new migrations; git history is the archive. Rejected: parking on a branch.
 - Images may be standalone; no forced albums.
+- Upload (M3): the browser does the work, the server only validates and stores; no staging. Rejected: keeping staging tables and jobs with a lighter pipeline (the complexity is the problem); server-side conversion fallback for HEIC/RAW (brings back the heavy server path); a JavaScript HEIC decoder (big dependency); server-made ids (a lost response makes retries create copies); checking duplicates on the server (the hash list is the owner's own, so the client may compare); saving drafts across a reload (more storage rules than it earns).
+- Upload timing: hash and thumbnail at add (cards show the thumbnail, duplicates are flagged before Upload); scaled copy one image at a time right before sending (memory). Rejected: everything at add (holds every scaled copy in memory); everything at Upload click (duplicates only known after clicking).
 
 ## Concerns
 - C1 Nothing runnable or tested. -> T0.1, V0.
@@ -58,6 +72,13 @@ Laravel 11 + Livewire 3, Postgres/Redis/Reverb/Meilisearch in Sail. Untested, no
 - C7 Livewire entry points trust client ids (modal mounts, event listeners, public arrays). -> T1.4, V4, V5.
 - C8 Public broadcast channels. -> T1.6.
 - C9 Tests need real encrypted files and Postgres. -> T0.1.
+- C10 (M3) The browser hash may not agree with the PHP hashes already stored. -> T3.1 experiment first; if it fails, stop and decide (new hash = re-hash the library). Owner: Jakob.
+- C11 (M3) Browser output may differ from today's server output (rotation, colours, quality). -> T3.3 side-by-side check with the owner.
+- C12 (M3) Big batches freeze or crash the tab. -> one image at a time, release memory; test a big batch (about 300) in T3.6.
+- C13 (M3) The server trusts the browser. -> T3.2 validation and tests, V13.
+- C14 (M3) A retry or failure leaves two copies or leftover files. -> browser-made id, one transaction, cleanup, V14.
+- C15 (M3) Browser code cannot be tested by me in a browser. -> pure logic tested with Node's test runner; the owner runs the real browser check (V15). Accepted risk.
+- C16 (M3) Removing the old pipeline breaks something that still uses it. -> T3.7 reference search, `route:list`, full suite.
 
 ## Unknowns and guesses
 Places where I picked something you did not decide. `guess` = still mine, tell me to change it; `confirmed` = you decided. Add a line whenever a guess is made.
@@ -75,6 +96,13 @@ Places where I picked something you did not decide. `guess` = still mine, tell m
 | Upload pruning | stale uploads removed after 30 minutes (unchanged) | upload flow, replaced in M3 | guess |
 | Back button on the image page | always goes to the Images list | image page | undecided |
 | Traits | stay private; keep at all? | traits | open (you, later) |
+| Upload size caps (M3) | original 40 MB, scaled 8 MB, thumbnail 512 KB (named constants) | upload endpoint, Sail PHP/web limits | guess |
+| Parallel uploads (M3) | at most 3 at a time; tune later | upload queue | guess (Jakob: fine, conservative) |
+| Images per upload page (M3) | no cap; test about 300, add one only if the tab struggles | upload page | guess |
+| Hash list freshness (M3) | fetched when the page opens; a duplicate uploaded in another tab meanwhile is not seen | duplicate flags | guess |
+| Duplicate threshold (M3) | 95, as today | duplicate flags | guess (unchanged) |
+| Unreadable files (M3) | refused with "This file type is not supported"; HEIC/RAW may become their own milestone | upload page | confirmed |
+| Download of originals | separate later milestone (originals are kept; no route or button exists today) | image page | confirmed (later) |
 | Roles | managers may invite managers; only the owner deletes the album; demotion to viewer removes their images; everyone sees every participant | album roles | confirmed |
 | Tag display | first letter capitalised, stored lowercase | all tag views | confirmed |
 
@@ -86,9 +114,11 @@ Exemptions beyond `~/.claude/CLAUDE.md`:
 - Create branch `untangle` and commit to it after each accepted milestone (no push, no merge to main without asking).
 - Delete files this plan removes: the old sharing models, services, jobs, modals, views, enums, `SharedWithList`, `Support/Shared/*`, and `Tags::prunable`. Nothing else.
 - Run `php artisan migrate` and tests only against a throwaway test DB in Sail with its own COMPOSE_PROJECT_NAME, never against the owner's WSL data.
+- M3 only, at task T3.7 (not earlier): delete the old upload files listed under Contract "Removed in M3", and add a guarded migration that drops `uploads`, `image_uploads` and `upload_errors`. Nothing else. Commit to `untangle` after each accepted M3 task group (still no push, no merge to `main`).
+- M3 only: the owner's real photos for T3.1 are read from a folder the owner names; they are never copied into the repo or committed.
 
 ## Model usage
-Build in the main session (default model). Reviews use opus ("strongest" = opus, see `~/.claude/CLAUDE.md`): 1 reviewer for M0 and M1, none for M1.5 (visual only; the owner's eye is the check), 2 (breaker + fit) for M2 because access control is security critical; 1 review-fix round per milestone; final whole-result review with 2 agents. The setup is confirmed with the owner before each launch. Plan review is done (1 agent, 15 findings, all handled).
+Build in the main session (default model). Reviews use opus ("strongest" = opus, see `~/.claude/CLAUDE.md`): 1 reviewer for M0 and M1, none for M1.5 (visual only; the owner's eye is the check), 2 (breaker + fit) for M2 because access control is security critical; 1 review-fix round per milestone; final whole-result review with 2 agents. The setup is confirmed with the owner before each launch. Per milestone (agreed with Jakob, changeable before it starts): M3: careful (cold review by the default model on the diff only, then breaker and fit reviewers on opus in parallel, then 1 opus agent fixes confirmed findings, 1 review-fix round); M4: to be agreed. Plan review is done (1 agent, 15 findings, all handled).
 
 ## Tasks
 **M0 Runnable baseline** (C1, C5, C9)
@@ -116,13 +146,16 @@ Build in the main session (default model). Reviews use opus ("strongest" = opus,
 - T2.3 Tags on shared images: sharees see and search all tags of images they can see; adding/removing tags stays owner-only. One tag modal (text field with suggestions, reused by the upload flow) (tags on images the user can see; typing a new name creates it; rules: no spaces, 3 to 50 characters (named constants in `TagService`), stored lowercase) replaces the old add-tag modal's name field and its "Personal?" box; the "Personal?" checkbox is removed there (the upload review keeps its old modal until M3, without the checkbox). `TagService::getOrCreate` lowercases. Check V8, V12.
 - T2.4 Role actions: contributors add own images and remove images they added; managers remove any image, rename, manage participants; owner-only album delete; remove a participant's images from the album when their share ends or they leave. Check V6.
 
-**M3 Browser-side upload (FUTURE, after M2; not approved for building until it has its own interview)**
-Idea (Jakob): do most data setup and the downscale in the browser, so the server need not be fast and uploads are more robust. Would remove staging tables, job chains, polling, Reverb upload events and the 30-minute prune, and replace the review page (which also fixes issue #19).
-Open questions, to settle before M3 starts:
-- Keep original files? (If yes, the browser must upload both, or the server keeps only the scaled copy.) Owner: Jakob.
-- Duplicate check: reimplement the 16x16 perceptual hash in JS, change the hash and re-hash the library, or check after upload and reject? Owner: Jakob.
-- Formats and memory: HEIC/RAW not decodable in browsers; large batches on phones. Needs a server fallback.
-- Server still validates every upload (type, size, ownership); the client is not trusted.
+**M3 Browser-side upload** (U13-U16; C10-C16; interviewed 2026-12-19; written, approved 2026-12-19). Review level: careful. Build style: guided, T3.1, T3.3, T3.4 and T3.5 are done together with Jakob (explain, show options, he decides, then build). Design: `.claude/notes/04-upload-new-structure.md`; current structure: `.claude/notes/03-upload-current-structure.md`. Tasks are re-evaluated as we go.
+- T3.1 Hash experiment (together). Write the browser hash and compare it with the PHP hash on about 20 of the owner's real photos (read-only from a folder the owner names). Check: scores agree within the 95 threshold (V16). If not: stop and ask.
+- T3.2 Server endpoint. `POST media/upload` (one image) and `GET media/hashes` (own images only), validation per Contract, one transaction, cleanup on failure, named constants for the caps; raise Sail PHP/web server size limits. Server tests. Check V13, V14, V17.
+- T3.3 Image processing in the browser (together). Decode, hash and 256px thumbnail at add; scaled copy right before upload; unsupported file gives "This file type is not supported". Check: processed samples are accepted by the endpoint; side-by-side look at the output (C11).
+- T3.4 Upload queue (together). At most 3 at once, per-image progress, retry, failures do not stop others, leave-page warning, unsent images lost. Check: Node tests of the queue logic.
+- T3.5 The upload page (together). The agreed sketch: add area, selection (Ctrl/Shift), one toolbar for category/tag/album/remove using the existing modals, library-style cards, duplicate flags and "Remove duplicates", progress, green/red, Retry, summary. Check: real browser run (V15).
+- T3.6 Switch over. Point the `upload` route at the new page; run the real browser check with about 300 images. Check V15.
+- T3.7 Remove the old path (deletion exemption, see Permissions) and drop the three staging tables with a guarded migration. Check: no references remain, `route:list` works, full suite green (V18).
+- T3.8 Docs: `CLAUDE.md`, `decisions.md`, notes, the Unknowns table.
+Not in M3: traits in upload, HEIC/RAW support, downloading originals, saving drafts across reloads, resumable single-file uploads, anything on the image page, Images list, sharing rules, login or admin.
 
 **M4 Recently deleted view (FUTURE; not approved for building until it has a short interview)**
 Why: soft delete keeps files for `Image::SOFT_DELETE_GRACE_DAYS` (1 day) but nothing in the app can restore an image, so the grace period protects nothing yet.
@@ -149,6 +182,12 @@ Open questions, to settle before M4 starts:
 - V9 Migration: migrate to just before the M2 migrations, seed old-shape data (tags differing only by case, personal flags, category and album share rows, sharee-added tags), run the rest, assert the Contract's conversion rules. Does not cover WSL drift (C3).
 - V10 Unsorted view lists only my images in no album (U10).
 - V11 Every page and modal listed in T1.8 re-walked at desktop width: no overlap or clipping; `git diff` of M1.5 shows only view/CSS/layout files and no PHP logic; test suite still green (U11). Judged by eye by the owner; not automated.
+- V13 (M3) The endpoint refuses, and creates nothing for: no login, a text file named `.jpg`, scaled or thumbnail not webp, over-size files, scaled or thumbnail dimensions too big, a hash that is not 256 zeros and ones, someone else's category or album, a rule-breaking tag (U16).
+- V14 (M3) A valid request creates exactly one image with its three files, tags, category and albums; the same id again creates nothing and answers success; another owner's id is refused generically; a deliberate failure leaves no row and no files (U15).
+- V15 (M3) Real browser run by the owner with me: about 30 images including an unreadable file (a HEIC if available), a corrupt file and a duplicate; upload; network cut mid-way and Retry; closing the tab warns; then about 300 images for memory. Not automated (U13, U14, U15).
+- V16 (M3) Hash experiment: on about 20 real photos the browser hash and the PHP hash score within the 95 threshold; result written into decisions.md (C10).
+- V17 (M3) `GET media/hashes` returns only the caller's own images (U14, U1).
+- V18 (M3) After removal: no reference to the removed classes, routes, tables or events; `route:list` works; full suite green (C16). Queue logic passes its Node tests (U13).
 - Manual per milestone: owner clicks through upload, browse, album create, tag, share and view as a second user in another browser profile.
 - Hidden checks: none (builder is the main session).
 - Not checked: Reverb at runtime, large uploads, hash-comparison performance, browser compatibility, the real WSL data.
@@ -173,3 +212,21 @@ Open questions, to settle before M4 starts:
 - 2026-12-18 Jakob (final review close-out): soft delete now keeps files for a 1-day grace period (was: files gone at once); scheduler purges hourly past the window. A "Recently deleted" view with restore is planned as M4 (future). Dead code (`Manage\Tags`, two `navigation.blade.php` views, `manage/tags.blade.php`) deleted. Upload limits wait for M3. Inviting an unknown email already fails.
 
 - 2026-12-18 Jakob (during M2 acceptance): demoting someone to viewer removes the images they added (confirmed). Everyone in an album may see every participant's name and email (confirmed). **Tag entry changed back to a modal:** the Add button next to Tags opens a modal with the text field and suggestions (not an inline field in the details). The Details modal is made clearly wider (5xl).
+
+- 2026-12-19 Jakob (M3 interview, goal): move image processing to the browser because (1) server-side processing of many images is slow and the job chain is complex, (2) client processing allows smarter multi-image upload, (2.1) a smaller server suffices. Known downside: the client must process every image correctly and with the right strategy. M3 review level proposed: careful (not yet confirmed).
+- 2026-12-19 Jakob (M3 interview, flow): 1 open Upload Images; 2 add 1..many images to a list; 3 every image starts with an orange border (needs attention; today orange = edited-not-saved, red = duplicate); 4 select an image and Save/Approve; 5 multiselect works for approve and for tags, albums and categories; 6 when all are approved, Upload sends them. Alternative to decide: images approved by default and the user just clicks Upload. Thumbnails made at Upload click (list is then locked, no add/remove), not at add time (Jakob's lean). A progress bar shows during upload. Open: send in batches or one at a time.
+- 2026-12-19 Jakob (M3 interview): CHANGED: images are always treated as ready, no orange 'needs attention' state; the user decides when to click Upload. Progress is shown per image card (a bar on the card), border green when uploaded and red when failed, no single big bar. Sending: leaning to one image per request with a cap on parallel requests (cap number open). Open: what happens when the user closes the page or something else interrupts the upload.
+- 2026-12-19 Jakob (M3 interview): interruption = warn before leaving while images are unsent; unsent images are lost, sent ones stay (no browser-side storage of drafts).
+- 2026-12-19 Jakob (M3 interview): duplicates: the browser computes the hash (no point faking it, saves uploading); the server is not the authority. To prove before building on it: JS hash vs PHP hash on the same real images must agree within the 95 percent threshold (spike, early in M3). Uploads send three files per image: original, scaled copy, thumbnail (so the original can be downloaded later). Finding: originals are stored today but no route or button can download them; download would be a new feature.
+- 2026-12-19 Jakob (M3 interview): originals are kept (answers the old OPEN question). Download of the original is a separate later milestone (M5 candidate), not in M3.
+- 2026-12-19 Jakob (M3 interview): agreed: failed image = red card with reason and Retry, successes stay; at most 3 uploads at once (tunable later). Wants a more collaborative build of M3 to gain intimate knowledge of how upload works (mode to be chosen).
+- 2026-12-19 Jakob (M3 interview): build style: first an overview of the CURRENT upload structure, then design the NEW structure together, then talk implementation (no building before the design is agreed).
+- 2026-12-19 Jakob (M3 design): no server-side staging. The client carries the work; the server only checks that each request is proper, then creates the final image. Overview of the current structure is in .claude/notes/03-upload-current-structure.md.
+- 2026-12-19 Jakob (M3 design): one request per image carrying original, scaled copy, thumbnail, hash and metadata (category, tags, albums; no traits). Server validates from the files themselves (type from bytes, width/height/format read from the files, size caps per file, scaled fits 1920x1080 box, thumbnail within 256, hash is 256 chars of 0/1) and reuses the finalise rules for category/tag/album. Image id: made by the browser (UUID v4, server checks format); same id from same owner = already done (retry safe, check includes soft-deleted); id of another owner = generic refusal. Accepted: server cannot prove the scaled copy matches the original.
+- 2026-12-19 Jakob (M3 design): duplicates are detected when images are ADDED to the list (against the library hashes and the other images in the list), so a duplicate card is flagged and linked to the existing image before the user presses Upload and can be removed first. Consequence: hashing happens at add-time; the thumbnail/scaled-copy timing is being re-decided.
+- 2026-12-19 Jakob (M3 design): at add-time the browser makes the hash and the 256px thumbnail (cards show the thumbnail); the scaled copy is made one image at a time right before its upload and then released (memory).
+- 2026-12-19 Jakob (M3 design): the upload page is one page replacing /upload and /upload/{ulid}: add area, one toolbar acting on the selection (1 or many; replaces the big per-image editor), cards, per-card progress, green/red result, Retry for failed, summary at the end. Duplicate cards are flagged (yellow) with a link to the existing image, stay in the list and upload unless removed; a Remove duplicates button. Cards copy the look of the library card (256x300, border, shadow, blue when selected, <x-grid> wrapper, existing multiselect) but show the browser-made thumbnail; old upload-image-card is removed.
+- 2026-12-19 Jakob (M3 design): files the browser cannot read (HEIC, RAW, corrupt) are refused on the card with the message 'This file type is not supported'; no server fallback, no browser HEIC decoder (may return as its own milestone).
+- 2026-12-19 Jakob (M3 design): removal order agreed (new endpoint, then browser pieces together, then switch route, last remove the old path with a deletion exemption and a guarded drop migration). Limits agreed: original 40 MB, scaled copy 8 MB, thumbnail 512 KB, 3 parallel uploads; scaled copy and thumbnail must be webp (checked from bytes). No cap on images per page (guess; test with ~300 images, add one only if the tab struggles).
+- 2026-12-19 Jakob (M3 plan written): M3 interviewed and written into the plan: use cases U13-U16, upload contract, concerns C10-C16, unknowns, permissions (delete exemption only at T3.7), careful review, guided build for T3.1/T3.3/T3.4/T3.5, checks V13-V18, tasks T3.1-T3.8 (to be re-evaluated as we go). Not approved for building until Jakob says so. 'Keep originals' answered: yes; download of originals is a later milestone.
+- 2026-12-19 Jakob: approved M3 for building, starting with T3.1; plan and notes 03/04 committed to untangle.
