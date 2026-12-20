@@ -166,3 +166,16 @@ No access-control hole found (read of every route, controller, service, job, Liv
 - Dead code (`Manage\Tags`, `manage/tags.blade.php`, `layout/navigation.blade.php`, `welcome/navigation.blade.php`) deleted on 2026-12-18 with the owner's OK.
 - Test gaps named by the reviewer, to add when touched: `ImageShow` delete by a sharee, foreign ids into Details `albumSelected`/`categorySelected`, `Manage\Traits::deleteTrait` by a stranger, traits hidden from sharees, duplicate detection (V2), an M2 run-twice migration test.
 **Never checked:** a browser, Reverb/Echo private channels, real uploads, the real data at scale. Issues #7 (migration `down()` order), #8, #17, #25 have no owner yet.
+
+## 2026-12-20 M3 T3.1 hash experiment (28 real photos, 24 same-art copies; Firefox and Chrome; Sail PHP 8.3, GD 2.3.3)
+Scratch scripts and results lived in the session scratchpad (not in the repo); photos only read from `.claude/Images` (git-excluded).
+- **SHA-256 (Exact):** browser value equals PHP `hash_file` for 28 of 28 files. Needs a secure context (localhost was).
+- **Browser hash vs the stored PHP hash, same photo: not usable.** Even the best browser variant median 95%, 14 of 28 photos below 95, worst 79 to 85. Cause: different shrink filters (browser canvas vs GD), 4000px straight down to 16x16.
+- **Today's PHP hash on full-size originals misses same-art copies:** PHP vs PHP, 6 of 24 copies below 95 (lowest 93.0). Its corner blend (50% of the top-left 16x16 original pixels) adds resolution-dependent noise.
+- **Rotation:** Firefox ignored `imageOrientation: 'none'` and handed over upright pictures for all 12 photos with a rotation tag. Code must not depend on browser rotation behaviour. Default handling (`from-image`) gave upright thumbnails in Firefox and Chrome.
+- **Winner: hash the 256px thumbnail on the SERVER with a clean 16x16 average hash (no corner blend).** Browser thumbnail vs server (Imagick) thumbnail, same photo: min 95.7, median 99.6, 0 of 28 below 95. Same art in other resolutions (thumbnail vs thumbnail): 0 of 24 below 95 (min 95.7 to 96.1) for stepwise browser thumbnails and for server thumbnails. Firefox vs Chrome thumbnails of the same photo: min 96.5, median 99.6. Cross-browser same art: min 96.5.
+- **The project's current hash call on thumbnails is worse** (4 of 24 below 95 even on server thumbnails): the corner blend matters.
+- **False alarms at default 95:** none among 378 pairs of different photos. Closest different pair 93.4 (a near-identical scene, `104757/104813`). Margins are small on both sides (same art >= 95.7, look-alike <= 93.4), so the percentage must stay user-settable.
+- **Thumbnail cost:** browser webp (quality 0.8) about 9 KB median (server Imagick version 58 KB); made in a median 13 ms (Firefox) / 33 ms (Chrome), max 125 ms. Stepwise halving is slightly better than one jump and smaller in Firefox.
+- **Limits of this test:** 28 JPEGs from one phone (plus one panorama), 6 originals resized (half, quarter, eighth, heavy JPEG compression). Not tested: crops, edits, PNG/WebP/HEIC sources, Safari, very large libraries.
+- **Data note:** `images.image_hash` is `text NOT NULL`; existing rows hold the old (corner blend, full-size) hashes. A new hash type must not be compared with them.
