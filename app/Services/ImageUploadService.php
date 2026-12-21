@@ -133,7 +133,7 @@ class ImageUploadService
             } catch (\Exception $e) {
                 throw ValidationException::withMessages(['tags' => "Tag '$name': " . $e->getMessage()]);
             }
-            $this->images->addTag($user, $image, $tag);
+            $this->images->addTag($user, $image, $tag, announce: false);
         }
 
         foreach ($data->albumIds as $albumId) {

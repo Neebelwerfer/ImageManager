@@ -40,7 +40,8 @@ class ImageService
         $image->delete();
     }
 
-    public function addTag(User $user, Image $image, Tags $tag)
+    /** $announce false: a brand-new image has no viewers to tell, and a down websocket server must not fail the caller. */
+    public function addTag(User $user, Image $image, Tags $tag, bool $announce = true)
     {
         if($image->owner_id !== $user->id)
         {
@@ -48,7 +49,9 @@ class ImageService
         }
 
         $image->tags()->syncWithoutDetaching([$tag->id => ['added_by' => $user->id]]);
-        Broadcast(new ImageTagEdited($user, $image->uuid))->toOthers();
+        if($announce) {
+            Broadcast(new ImageTagEdited($user, $image->uuid))->toOthers();
+        }
     }
 
     public function addTrait($uuid, $trait_id, $owner_id, $value)

@@ -244,6 +244,17 @@ class UploadImageEndpointTest extends TestCase
         $this->assertSame($thumbnailBytes, $this->decrypted($image->getThumbnailPath()));
     }
 
+    public function test_an_unreachable_websocket_server_does_not_fail_an_upload_with_tags(): void
+    {
+        // Found in the real browser run: Reverb was down and the tag broadcast made every tagged upload a 500.
+        config(['broadcasting.default' => 'reverb', 'broadcasting.connections.reverb.options.host' => '127.0.0.1', 'broadcasting.connections.reverb.options.port' => 1, 'broadcasting.connections.reverb.options.scheme' => 'http']);
+        $payload = $this->payload(3, ['tags' => ['sunny']]);
+
+        $this->send($payload)->assertStatus(201);
+
+        $this->assertSame(['sunny'], Image::findOrFail($payload['id'])->tags()->pluck('name')->all());
+    }
+
     public function test_dimensions_are_the_upright_size_of_the_original(): void
     {
         $photo = $this->photo(3, 640, 480);

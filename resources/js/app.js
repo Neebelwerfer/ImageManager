@@ -4,6 +4,7 @@ import { Livewire, Alpine } from '../../vendor/livewire/livewire/dist/livewire.e
 import collectionShow from './Images/collectionShow';
 import MultiSelect from './Images/MultiSelect';
 import Upload from './Images/Upload';
+import UploadPage from './Images/UploadPage';
 import Modal from './Images/Modal';
 import ModalManagement from './Images/ModalManagement';
 
@@ -21,6 +22,7 @@ document.addEventListener('livewire:init', () => {
     Alpine.data('collectionShow', collectionShow);
     Alpine.data('multiSelect', MultiSelect);
     Alpine.data('upload', Upload)
+    Alpine.data('uploadPage', UploadPage)
     Alpine.data('modal', Modal)
 });
 
