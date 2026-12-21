@@ -1,6 +1,10 @@
-# Upload: the new structure (design agreed in the M3 interview, 2026-12-19; duplicates revised 2026-12-21)
+# Upload: the structure now (designed in the M3 interview 2026-12-19, duplicates revised 2026-12-21, built and the old pipeline removed 2026-12-22)
 
-Compare with `03-upload-current-structure.md`. Nothing here is built yet. The plan (`Plan-Sharing.md`, U13-U16 and Contract) is the authority where this file differs.
+This is what exists. `03-upload-current-structure.md` describes the pipeline it replaced. The plan (`Plan-Sharing.md`, U13-U16 and Contract) is the authority where this file differs.
+
+**Files:** page `app/Livewire/UploadImages.php` + `resources/views/livewire/upload-images.blade.php`; JS `resources/js/Images/{ImageProcessor,UploadQueue,UploadPage}.js`; server `app/Http/Controllers/ImageUploadController.php`, `app/Http/Requests/StoreUploadedImageRequest.php`, `app/Services/{ImageUploadService,DuplicateFinder,ImageHasher}.php`, `app/Support/{UploadLimits,UploadedImageData}.php`, `app/Support/Enums/DuplicateMode.php`, `config/upload.php`; tests `tests/Feature/{UploadImageEndpointTest,UploadPageTest,UploadConfigTest,ImageDuplicateHashesMigrationTest,DropOldUploadTablesMigrationTest}.php`, `tests/Unit/ImageHasherTest.php`, `tests/Js/*.test.js`.
+
+**Differences from the first design, all agreed:** the URL is `POST upload/image` (not `media/upload`); the 409 answer also carries `matches`, every hit best first, not capped; there is no edit mode, the page selects on click; the duplicate card opens a review modal with thumbnails of every match; Upload settings sit behind a cogwheel on the Upload button.
 
 ## The flow in one picture
 
@@ -13,14 +17,14 @@ ADD images (click or drop, any number)
     - cannot decode -> red card "This file type is not supported", never uploaded
   card = thumbnail from the browser, library look (256x300, <x-grid>)
 
-EDIT (select one or many; ONE toolbar for both)
+EDIT (click cards to select one or many; ONE bar for both)
   Set category / Add tag / Add to album / Remove  -> existing modals, values kept in the page
 SETTING next to Upload:  Duplicate check = Off | Exact | Confidence [95]%   (default Confidence 95)
 
 UPLOAD click -> list locks (no add or remove)
   queue, 3 requests at once by default (UPLOAD_CONCURRENCY), one image per request:
     make the scaled webp copy (max 1920x1080 or 1080x1920), then send
-    POST media/upload (multipart): original, scaled, thumbnail, id (UUID v4 made by the browser),
+    POST upload/image (multipart): original, scaled, thumbnail, id (UUID v4 made by the browser),
                                    category id, tag names, album ids, dup_mode, dup_percent, force
                                                                    ---------->
                                                                     validate (below)
@@ -58,14 +62,16 @@ END: summary "10 uploaded, 1 failed, 2 duplicates skipped", link to Images
 
 | | Kept | Changed | Removed |
 |---|---|---|---|
-| Server | `ImageService` storage helpers, `TagService`, `CategoryService`, `AlbumService`, image file routes and access rules | new `media/upload` (one image, with the duplicate check); new clean hash function | `UploadController` start/complete/cancel, 4 jobs, `ImageProcessed` and `FoundDuplicates` events, `Upload`/`ImageUpload`/`UploadErrors` models and tables, `UploadStates`, prune schedule for uploads, `upload.*` channel |
+| Server | `TagService`, `CategoryService`, `AlbumService`, image file routes and access rules | new `upload/image` (one image, with the duplicate check); new clean hash function (`ImageHasher`); the dead `ImageService` storage/hash helpers were removed too | `UploadController` start/complete/cancel, 4 jobs, `ImageProcessed` and `FoundDuplicates` events, `Upload`/`ImageUpload`/`UploadErrors` models and tables, `UploadStates`, prune schedule for uploads, `upload.*` channel |
 | Browser | existing tag, album and category modals, multiselect behaviour, `<x-grid>` | `Upload.js` is replaced by processing + queue modules | Livewire `ProcessMultiple` and `ProcessImage`, 3 blades, `upload-image-card` |
 | Behaviour | image rules, duplicate threshold default 95 | duplicates are caught by the server during the upload, with Skip / Upload anyway; edits happen before upload, not saved to the server twice | the orange "edited" state, Save / Save All / Discard, per-image editor with Previous / Next, the pre-upload duplicate review |
+
+(The Removed column was carried out in T3.7.)
 
 ## Risks we know about (see the plan's Concerns for the full list)
 1. The hash is measured only on 28 JPEGs from one phone; crops, other formats and Safari are untested; margins are thin (copies at least 95.7, closest look-alike 93.4), so the percentage stays editable.
 2. Browser thumbnails may differ from today's server thumbnails (colour, sharpness, 9 KB vs 58 KB); to be looked at in T3.3.
 3. Big batches: memory and freezing; mitigated by processing one image at a time.
 4. HEIC/RAW refused for now.
-5. Nobody has tested this in a browser yet; browser code has no automated tests except pure logic.
+5. Browser code is tested only as pure logic (Node) plus manual runs: Claude drove the page in headless Chrome and the owner ran 14 and 120 real photos. Firefox, Safari, phones and light mode are unchecked.
 6. A duplicate's files are sent before the server refuses it (accepted; a pre-announce step could be added later).

@@ -1,4 +1,8 @@
-# Upload: the current structure (read 2026-12-19, branch `untangle` @ 6979a43)
+# Upload: the structure BEFORE M3 (history; removed in M3 T3.7 on 2026-12-22, see `04-upload-new-structure.md` for what exists now)
+
+> Everything described below was deleted. Kept as a record of why M3 was done; file names and routes here no longer exist.
+
+(Originally: read 2026-12-19, branch `untangle` @ 6979a43)
 
 Purpose: shared picture of how upload works today, so the M3 design can be talked through before any building. Read-only research; nothing here changes code.
 
