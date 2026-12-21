@@ -1,0 +1,165 @@
+<?php
+
+namespace App\Services;
+
+use App\Models\Image;
+use App\Models\ImageCategory;
+use App\Models\User;
+use App\Support\Enums\DuplicateMode;
+use App\Support\UploadedImageData;
+use Illuminate\Auth\Access\AuthorizationException;
+use Illuminate\Database\Eloquent\ModelNotFoundException;
+use Illuminate\Http\UploadedFile;
+use Illuminate\Support\Facades\Cache;
+use Illuminate\Support\Facades\Crypt;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Storage;
+use Illuminate\Validation\ValidationException;
+use RuntimeException;
+use Throwable;
+
+/**
+ * Stores one browser-made image in a single transaction (plan M3, "Upload"). Nothing is staged: the image row,
+ * its tags, category and albums and the three encrypted files all exist afterwards, or none of them do.
+ * The browser sends no hashes; every hash is computed here from the files received.
+ */
+class ImageUploadService
+{
+    public function __construct(
+        private readonly ImageHasher $hasher,
+        private readonly DuplicateFinder $duplicates,
+        private readonly ImageService $images,
+        private readonly TagService $tags,
+        private readonly CategoryService $categories,
+        private readonly AlbumService $albums,
+    ) {
+    }
+
+    /**
+     * @return array{status: 'created'|'already_done', uuid: string}|array{status: 'duplicate', mode: string, score: float, uuid: string}
+     * @throws ValidationException for an id that is not usable, or tags, a category or albums the user may not use
+     */
+    public function store(User $user, UploadedImageData $data): array
+    {
+        $writtenPaths = [];
+
+        try {
+            return DB::transaction(function () use ($user, $data, &$writtenPaths) {
+                // One user's uploads take turns here, so two look-alikes in one batch cannot both pass the duplicate check.
+                DB::select('select pg_advisory_xact_lock(?)', [$user->id]);
+
+                $existing = Image::withTrashed()->find($data->id);
+                if ($existing !== null) {
+                    if ($existing->owner_id !== $user->id) {
+                        // Same answer as for a badly formed id: do not reveal that someone else has this id.
+                        throw ValidationException::withMessages(['id' => 'This id can not be used.']);
+                    }
+                    return ['status' => 'already_done', 'uuid' => $existing->uuid];
+                }
+
+                $originalSha256 = hash_file('sha256', $data->original->getRealPath());
+                $thumbnailBytes = file_get_contents($data->thumbnail->getRealPath());
+                $visualHash = $this->hasher->visualHash($thumbnailBytes);
+
+                if (!$data->force && $data->duplicateMode !== DuplicateMode::Off) {
+                    $match = $this->duplicates->find($user, $data->duplicateMode, $data->duplicatePercent, $originalSha256, $visualHash);
+                    if ($match !== null) {
+                        return ['status' => 'duplicate', 'mode' => $data->duplicateMode->value, 'score' => round($match['score'], 1), 'uuid' => $match['uuid']];
+                    }
+                }
+
+                [$widthPx, $heightPx, $mime] = $this->inspectOriginal($data->original);
+                $image = new Image();
+                $image->forceFill([
+                    'uuid' => $data->id,
+                    'owner_id' => $user->id,
+                    'width' => $widthPx,
+                    'height' => $heightPx,
+                    'format' => explode('/', $mime)[1],
+                    'image_hash' => $visualHash,
+                    'original_sha256' => $originalSha256,
+                ])->save();
+
+                $this->attachMetadata($user, $image, $data);
+                $this->writeFiles($image, $data, $thumbnailBytes, $writtenPaths);
+
+                Cache::forget('image-hashes.user-' . $user->id);
+                return ['status' => 'created', 'uuid' => $image->uuid];
+            });
+        } catch (Throwable $e) {
+            // Remove only what this request wrote: the id may belong to an existing image whose files must stay.
+            foreach ($writtenPaths as $path) {
+                try {
+                    Storage::disk('local')->delete($path);
+                } catch (Throwable) {
+                    // Keep the original error; a leftover file is better than hiding why the upload failed.
+                }
+            }
+            throw $e;
+        }
+    }
+
+    /**
+     * Width and height as the picture looks when held the right way up (phones store portraits sideways with a tag),
+     * and its type, read from the bytes.
+     * @return array{0: int, 1: int, 2: string}
+     */
+    private function inspectOriginal(UploadedFile $original): array
+    {
+        $info = getimagesize($original->getRealPath());
+        [$widthPx, $heightPx, $mime] = [$info[0], $info[1], $info['mime']];
+        $orientation = 1;
+        if ($mime === 'image/jpeg') {
+            $exif = @exif_read_data($original->getRealPath());
+            $orientation = (int) ($exif['Orientation'] ?? 1);
+        }
+        return in_array($orientation, [5, 6, 7, 8], true) ? [$heightPx, $widthPx, $mime] : [$widthPx, $heightPx, $mime];
+    }
+
+    private function attachMetadata(User $user, Image $image, UploadedImageData $data): void
+    {
+        try {
+            if ($data->categoryId !== null) {
+                $this->categories->addImage($user, $image, ImageCategory::findOrFail($data->categoryId));
+            }
+        } catch (ModelNotFoundException) {
+            throw ValidationException::withMessages(['category' => 'That category can not be used.']);
+        }
+
+        foreach ($data->tagNames as $name) {
+            try {
+                $tag = $this->tags->getOrCreate($name);
+            } catch (\Exception $e) {
+                throw ValidationException::withMessages(['tags' => "Tag '$name': " . $e->getMessage()]);
+            }
+            $this->images->addTag($user, $image, $tag);
+        }
+
+        foreach ($data->albumIds as $albumId) {
+            try {
+                $this->albums->addImage($user, $image, (int) $albumId);
+            } catch (ModelNotFoundException | AuthorizationException) {
+                throw ValidationException::withMessages(['albums' => 'You can not add images to that album.']);
+            }
+        }
+    }
+
+    /** Scaled copy, thumbnail, then the original (largest last), each encrypted like every stored image file. */
+    private function writeFiles(Image $image, UploadedImageData $data, string $thumbnailBytes, array &$writtenPaths): void
+    {
+        $disk = Storage::disk('local');
+        $files = [
+            [$image->getImagePath(), fn () => file_get_contents($data->scaled->getRealPath())],
+            [$image->getThumbnailPath(), fn () => $thumbnailBytes],
+            [$image->getOriginalImagePath(), fn () => file_get_contents($data->original->getRealPath())],
+        ];
+
+        foreach ($files as [$path, $readBytes]) {
+            $disk->makeDirectory(dirname($path));
+            if ($disk->put($path, Crypt::encryptString($readBytes())) === false) {
+                throw new RuntimeException("Could not write $path");
+            }
+            $writtenPaths[] = $path;
+        }
+    }
+}

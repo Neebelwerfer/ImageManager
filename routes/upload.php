@@ -1,5 +1,6 @@
 <?php
 
+use App\Http\Controllers\ImageUploadController;
 use App\Http\Controllers\UploadController;
 use App\Livewire\Upload;
 use App\Livewire\Upload\ProcessMultiple;
@@ -18,6 +19,10 @@ Route::middleware(['auth'])->group(function () {
 
     Route::post('media/upload/start',  [UploadController::class, 'uploadStart'])
         ->name('media.upload.start');
+
+    // M3: one browser-made image per request. The routes above are the old pipeline, removed in T3.7.
+    Route::post('upload/image', [ImageUploadController::class, 'store'])
+        ->name('upload.image.store');
 
     Route::post('media/upload/cancel',  [UploadController::class, 'uploadCancel'])
         ->name('media.upload.cancel');

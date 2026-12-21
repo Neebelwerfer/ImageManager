@@ -17,7 +17,8 @@ class AlbumRolesMigrationTest extends TestCase
 
     public function test_conversion_of_old_shape_data(): void
     {
-        $this->artisan('migrate:rollback', ['--step' => 1, '--force' => true])->assertExitCode(0);
+        // By name, not "the last one": later migrations (M3) come after this one.
+        $this->artisan('migrate:rollback', ['--path' => 'database/migrations/2026_12_18_000001_album_roles_and_global_tags.php', '--force' => true])->assertExitCode(0);
         $this->assertTrue(Schema::hasTable('shared_collections'));
         $this->assertTrue(Schema::hasColumn('image_tags', 'personal'));
 
