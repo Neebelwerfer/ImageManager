@@ -384,19 +384,55 @@ class UploadImageEndpointTest extends TestCase
         $twelveBitsOff = str_repeat('1', 12) . str_repeat('0', 244);   // 244 of 256 equal = 95.3
         $thirteenBitsOff = str_repeat('1', 13) . str_repeat('0', 243); // 243 of 256 equal = 94.9
 
-        $this->assertSame($stored->uuid, $finder->find($this->user, 'confidence', 95, 'sha', $twelveBitsOff)['uuid']);
-        $this->assertNull($finder->find($this->user, 'confidence', 95, 'sha', $thirteenBitsOff));
-        $this->assertSame($stored->uuid, $finder->find($this->user, 'confidence', 94, 'sha', $thirteenBitsOff)['uuid']);
-        $this->assertNull($finder->find($this->user, 'off', 50, 'sha', str_repeat('0', 256)));
+        $this->assertSame([$stored->uuid], array_column($finder->find($this->user, 'confidence', 95, 'sha', $twelveBitsOff), 'uuid'));
+        $this->assertSame([], $finder->find($this->user, 'confidence', 95, 'sha', $thirteenBitsOff));
+        $this->assertSame([$stored->uuid], array_column($finder->find($this->user, 'confidence', 94, 'sha', $thirteenBitsOff), 'uuid'));
+        $this->assertSame([], $finder->find($this->user, 'off', 50, 'sha', str_repeat('0', 256)));
     }
 
-    public function test_the_closest_match_is_returned(): void
+    public function test_every_match_is_returned_best_first_and_below_the_threshold_is_left_out(): void
     {
         $far = Image::factory()->create(['owner_id' => $this->user->id, 'image_hash' => str_repeat('1', 5) . str_repeat('0', 251)]);
+        $best = Image::factory()->create(['owner_id' => $this->user->id, 'image_hash' => str_repeat('0', 256)]);
         $near = Image::factory()->create(['owner_id' => $this->user->id, 'image_hash' => str_repeat('1', 2) . str_repeat('0', 254)]);
+        $tooFar = Image::factory()->create(['owner_id' => $this->user->id, 'image_hash' => str_repeat('1', 40) . str_repeat('0', 216)]);
 
-        $match = app(DuplicateFinder::class)->find($this->user, 'confidence', 90, 'sha', str_repeat('0', 256));
+        $matches = app(DuplicateFinder::class)->find($this->user, 'confidence', 90, 'sha', str_repeat('0', 256));
 
-        $this->assertSame($near->uuid, $match['uuid']);
+        $this->assertSame([$best->uuid, $near->uuid, $far->uuid], array_column($matches, 'uuid'));
+        $this->assertSame([100.0, true], [$matches[0]['score'], $matches[0]['score'] > $matches[1]['score'] && $matches[1]['score'] > $matches[2]['score']]);
+    }
+
+    public function test_the_409_answer_lists_all_matches_best_first_with_the_best_as_existing(): void
+    {
+        $exact = $this->payload(5, ['dup_mode' => 'off']);
+        $this->send($exact)->assertStatus(201);
+        $copy = $this->payload(5, ['dup_mode' => 'off'], 300);
+        $this->send($copy)->assertStatus(201);
+        $extra = $this->payload(5, ['dup_mode' => 'off'], 500);
+        $this->send($extra)->assertStatus(201);
+
+        $response = $this->send($this->payload(5, ['dup_mode' => 'confidence', 'dup_percent' => 95]))->assertStatus(409);
+
+        $matches = $response->json('matches');
+        $this->assertCount(3, $matches);
+        $this->assertSame($matches[0]['uuid'], $response->json('existing.uuid'));
+        $this->assertSame($matches[0]['score'], $response->json('score'));
+        $scores = array_column($matches, 'score');
+        $sorted = $scores;
+        rsort($sorted);
+        $this->assertSame($sorted, $scores);
+    }
+
+    public function test_exact_lists_every_image_with_the_same_bytes(): void
+    {
+        foreach ([1, 2] as $_) {
+            $this->send($this->payload(5))->assertStatus(201);
+        }
+
+        $response = $this->send($this->payload(5, ['dup_mode' => 'exact']))->assertStatus(409);
+
+        $this->assertCount(2, $response->json('matches'));
+        $this->assertSame([100, 100], array_column($response->json('matches'), 'score'));
     }
 }

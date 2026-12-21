@@ -19,8 +19,9 @@ class ImageUploadController extends Controller
             'duplicate' => response()->json([
                 'status' => 'duplicate',
                 'mode' => $result['mode'],
-                'score' => $result['score'],
-                'existing' => ['uuid' => $result['uuid']],
+                'score' => $result['matches'][0]['score'],
+                'existing' => ['uuid' => $result['matches'][0]['uuid']],
+                'matches' => $result['matches'],
             ], 409),
         };
     }

@@ -18,7 +18,7 @@ EDIT (select one or many; ONE toolbar for both)
 SETTING next to Upload:  Duplicate check = Off | Exact | Confidence [95]%   (default Confidence 95)
 
 UPLOAD click -> list locks (no add or remove)
-  queue, at most 3 requests at once, one image per request:
+  queue, 3 requests at once by default (UPLOAD_CONCURRENCY), one image per request:
     make the scaled webp copy (max 1920x1080 or 1080x1920), then send
     POST media/upload (multipart): original, scaled, thumbnail, id (UUID v4 made by the browser),
                                    category id, tag names, album ids, dup_mode, dup_percent, force
@@ -33,7 +33,7 @@ UPLOAD click -> list locks (no add or remove)
                                                                         image row, relations, three
                                                                         encrypted files, hashes
                                                                       - match, no force: store NOTHING,
-                                                                        answer 409 + existing image + score
+                                                                        answer 409 + best match + all matches + score
                   <---------- 200 (also when this user's id already exists = retry safe)
                               or 409 duplicate, or a refusal with a reason
   card: progress bar while sending; green = done; red + reason + Retry = failed;

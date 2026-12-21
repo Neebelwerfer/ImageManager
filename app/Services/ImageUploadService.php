@@ -36,7 +36,7 @@ class ImageUploadService
     }
 
     /**
-     * @return array{status: 'created'|'already_done', uuid: string}|array{status: 'duplicate', mode: string, score: float, uuid: string}
+     * @return array{status: 'created'|'already_done', uuid: string}|array{status: 'duplicate', mode: string, matches: array<int, array{uuid: string, score: float}>}
      * @throws ValidationException for an id that is not usable, or tags, a category or albums the user may not use
      */
     public function store(User $user, UploadedImageData $data): array
@@ -62,9 +62,10 @@ class ImageUploadService
                 $visualHash = $this->hasher->visualHash($thumbnailBytes);
 
                 if (!$data->force && $data->duplicateMode !== DuplicateMode::Off) {
-                    $match = $this->duplicates->find($user, $data->duplicateMode, $data->duplicatePercent, $originalSha256, $visualHash);
-                    if ($match !== null) {
-                        return ['status' => 'duplicate', 'mode' => $data->duplicateMode->value, 'score' => round($match['score'], 1), 'uuid' => $match['uuid']];
+                    $matches = $this->duplicates->find($user, $data->duplicateMode, $data->duplicatePercent, $originalSha256, $visualHash);
+                    if ($matches !== []) {
+                        $matches = array_map(fn (array $match) => ['uuid' => $match['uuid'], 'score' => round($match['score'], 1)], $matches);
+                        return ['status' => 'duplicate', 'mode' => $data->duplicateMode->value, 'matches' => $matches];
                     }
                 }
 
