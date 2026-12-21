@@ -51,7 +51,7 @@
                 @endforeach
             </div> --}}
 
-            <div class="flex flex-col justify-center w-7/12 justify-items-center">
+            <div class="flex flex-col justify-center w-10/12 justify-items-center">
                 <x-grid>
                     <x-slot name="header">
                         <div>

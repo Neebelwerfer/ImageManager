@@ -1,5 +1,5 @@
 <div class="flex justify-center w-full h-full">
-    <x-grid class="w-7/12">
+    <x-grid class="w-10/12">
         <x-slot name="header">
             <div class="flex flex-row justify-between gap-2 ml-2">
                 <div class="flex flex-col">

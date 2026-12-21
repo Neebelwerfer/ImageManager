@@ -1,5 +1,5 @@
 <div class="flex justify-center w-full h-full" x-data="multiSelect($wire.entangle('selectedImages'))">
-    <x-grid class="w-7/12">
+    <x-grid class="w-10/12">
         <x-slot name="header">
             <div>
                 <form class="flex flex-row justify-between mx-3" wire:submit.prevent="filter">
