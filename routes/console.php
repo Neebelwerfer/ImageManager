@@ -1,7 +1,6 @@
 <?php
 
 use App\Models\Image;
-use App\Models\ImageUpload;
 use Illuminate\Foundation\Inspiring;
 use Illuminate\Support\Facades\Artisan;
 use Illuminate\Support\Facades\Schedule;
@@ -15,7 +14,3 @@ Schedule::call(function () {
 })->hourly();
 
 Schedule::command('model:prune')->daily();
-
-Schedule::command('model:prune', [
-    '--model' => ImageUpload::class
-])->everyFifteenMinutes();

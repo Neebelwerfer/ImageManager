@@ -16,7 +16,8 @@ class ImageDuplicateHashesMigrationTest extends TestCase
 
     public function test_old_hashes_are_cleared_once_and_new_ones_survive_a_rerun(): void
     {
-        $this->artisan('migrate:rollback', ['--step' => 1, '--force' => true])->assertExitCode(0);
+        // By name, not "the last one": later migrations come after this one.
+        $this->artisan('migrate:rollback', ['--path' => 'database/migrations/2026_12_21_000001_image_duplicate_hashes.php', '--force' => true])->assertExitCode(0);
         $this->assertFalse(Schema::hasColumn('images', 'original_sha256'));
         $owner = User::factory()->create();
         $old = Image::factory()->create(['owner_id' => $owner->id, 'image_hash' => str_repeat('1', 256)]);

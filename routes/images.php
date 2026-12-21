@@ -1,7 +1,6 @@
 <?php
 
 use App\Http\Controllers\ImageController;
-use App\Http\Controllers\UploadController;
 use App\Livewire\Collection;
 use App\Livewire\Collection\Albums as CollectionAlbums;
 use App\Livewire\Collection\Categories as CollectionCategories;
@@ -12,9 +11,6 @@ use App\Livewire\Manage;
 use App\Livewire\Manage\Albums;
 use App\Livewire\Manage\Categories;
 use App\Livewire\Manage\Traits;
-use App\Livewire\Upload;
-use App\Livewire\Upload\ProcessMultiple;
-use App\Livewire\Upload\ProcessUpload;
 use Illuminate\Foundation\Http\Middleware\VerifyCsrfToken;
 use Illuminate\Support\Facades\Route;
 
@@ -33,7 +29,6 @@ Route::middleware(['auth'])->group(function () {
 
     Route::get('images/{image}', [ImageController::class, 'getImage']);
     Route::get('thumbnail/{thumbnail}', [ImageController::class, 'getThumbnail']);
-    Route::get('temp/{imageUuid}', [ImageController::class, 'getTempImage']);
 
     Route::get('collection/images/{imageUuid}', ImageShow::class)
         ->name('image.show');

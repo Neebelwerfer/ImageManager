@@ -6,7 +6,7 @@ use App\Http\Requests\StoreUploadedImageRequest;
 use App\Services\ImageUploadService;
 use Illuminate\Http\JsonResponse;
 
-/** Receives one browser-made image (M3). The old pipeline in UploadController stays until the switch-over. */
+/** Receives one browser-made image per request (M3). The old staging pipeline no longer exists. */
 class ImageUploadController extends Controller
 {
     public function store(StoreUploadedImageRequest $request, ImageUploadService $uploads): JsonResponse

@@ -4,7 +4,6 @@ namespace App\Http\Controllers;
 
 use App\Models\Image;
 use App\Models\ImageCategory;
-use App\Models\ImageUpload;
 use App\Services\ImageService;
 use Exception;
 use Illuminate\Http\Request;
@@ -83,20 +82,5 @@ class ImageController extends Controller
         } catch (Exception $e) {
             return response()->noContent('404', ['m' => $e->getMessage()]);
         }
-    }
-
-    public function getTempImage(string $uuid)
-    {
-        if (!Auth::hasUser()) {
-            return redirect(route('login'));
-        }
-
-        $image = ImageUpload::where('uuid', $uuid)->where('user_id', Auth::id())->first();
-        if (!isset($image)) {
-            abort(404);
-        }
-
-        $data = Crypt::decryptString(file_get_contents($image->fullThumbnailPath(), false));
-        return response()->make($data, 200, ['Content-Type' => 'image/' . $image->format . ';base64']);
     }
 }

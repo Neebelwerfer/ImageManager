@@ -59,11 +59,6 @@ $logout = function (Logout $logout) {
                 <!-- Theme Dropdown -->
                 <div class="sm:flex sm:items-center sm:ms-6">
 
-                    @auth
-                    <livewire:component.upload-status />
-                    @endauth
-
-
                     <x-dropdown align="right" width="14">
                         <x-slot name="trigger">
                             <button

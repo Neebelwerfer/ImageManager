@@ -8,7 +8,7 @@ use InvalidArgumentException;
 /**
  * The visual hash behind the Confidence duplicate check: shrink the picture to a 16x16 grid, turn each cell
  * grey, and write 1 where the cell is brighter than the (rounded down) average, else 0. 256 characters.
- * Deliberately not ImageService::createImageHash: that one also blends in the original's top-left corner,
+ * Deliberately not the hash the old upload pipeline made (removed in M3): that one also blended in the original's top-left corner,
  * which scored worse in the 2026-12-20 experiment (decisions.md). Made by PHP from the thumbnail so every
  * stored hash comes from the same program.
  */

@@ -27,11 +27,14 @@ class UploadPageTest extends TestCase
             ->assertSee('concurrency: 5', false);
     }
 
-    public function test_upload_url_serves_the_new_page_and_the_old_routes_are_unchanged(): void
+    public function test_upload_url_serves_the_new_page_and_the_old_pipeline_routes_are_gone(): void
     {
         $this->assertSame('/upload', route('upload', [], false));
         $this->assertSame('/upload/image', route('upload.image.store', [], false));
-        $this->assertSame('/upload/abc', route('upload.multiple', ['ulid' => 'abc'], false));
         $this->assertSame(\App\Livewire\UploadImages::class, \Illuminate\Support\Facades\Route::getRoutes()->getByName('upload')->getAction('controller'));
+        foreach (['upload.multiple', 'media.upload', 'media.upload.start', 'media.upload.complete', 'media.upload.cancel'] as $name) {
+            $this->assertFalse(\Illuminate\Support\Facades\Route::has($name), "$name should be gone");
+        }
+        $this->actingAs(User::factory()->create())->get('/temp/' . \Illuminate\Support\Str::uuid())->assertNotFound();
     }
 }

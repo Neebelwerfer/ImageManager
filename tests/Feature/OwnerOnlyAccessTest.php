@@ -10,7 +10,6 @@ use App\Livewire\Modal\Manage\EditCollection;
 use App\Models\Album;
 use App\Models\Image;
 use App\Models\ImageCategory;
-use App\Models\Upload;
 use App\Models\User;
 use App\Services\AlbumService;
 use App\Services\ImageService;
@@ -96,22 +95,12 @@ class OwnerOnlyAccessTest extends TestCase
         }
     }
 
-    public function test_stranger_cannot_complete_or_cancel_anothers_upload(): void
-    {
-        $upload = Upload::create(['ulid' => (string) Str::ulid(), 'user_id' => $this->owner->id]);
-
-        $this->actingAs($this->stranger)->post('/media/upload/complete', [], ['ulid' => $upload->ulid])->assertNotFound();
-        $this->actingAs($this->stranger)->post('/media/upload/cancel', [], ['ulid' => $upload->ulid]);
-        $this->assertNotNull(Upload::find($upload->ulid), 'stranger cancel must not remove the upload');
-    }
-
     public function test_private_channel_rules(): void
     {
         $broadcaster = app(\Illuminate\Contracts\Broadcasting\Factory::class)->connection();
         $callbacks = (function () { return $this->channels; })->call($broadcaster);
 
-        $this->assertTrue($callbacks['upload.{userId}']($this->owner, (string) $this->owner->id));
-        $this->assertFalse($callbacks['upload.{userId}']($this->stranger, (string) $this->owner->id));
+        $this->assertArrayNotHasKey('upload.{userId}', $callbacks, 'the old upload channel is gone');
         $this->assertTrue($callbacks['Image.{uuid}']($this->owner, $this->image->uuid));
         $this->assertFalse($callbacks['Image.{uuid}']($this->stranger, $this->image->uuid));
     }
