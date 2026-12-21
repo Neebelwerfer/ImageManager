@@ -19,18 +19,35 @@ export default (name) => ({
     },
 
     init() {
-        document.addEventListener('modalOpen', (event) => {
+        // Kept so destroy() can remove them. Without that, every in-app visit (wire:navigate) to a page with this
+        // modal left another live copy answering the same event: one click opened it several times, one close
+        // undid only one, and the dimmed backdrop stayed.
+        this.onModalOpen = (event) => {
             if(event.detail.name === this.name)
             {
                 this.open(event.detail.context);
             }
-        })
+        };
 
-        document.addEventListener('modalClose', (event) => {
-            if(event.detail.name === this.name)
+        this.onModalClose = (event) => {
+            if(event.detail.name === this.name && this.isOpen)
             {
-                this.close();
+                this.closeModal();
             }
-        })
+        };
+
+        document.addEventListener('modalOpen', this.onModalOpen);
+        document.addEventListener('modalClose', this.onModalClose);
+    },
+
+    // Alpine calls this when the page is removed. A modal that is still open gives its place back.
+    destroy() {
+        document.removeEventListener('modalOpen', this.onModalOpen);
+        document.removeEventListener('modalClose', this.onModalClose);
+        if(this.isOpen)
+        {
+            Alpine.store('modalManagement').closeActiveModal();
+            this.isOpen = false;
+        }
     }
 });

@@ -1,0 +1,47 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import ModalFactory from '../../resources/js/Images/Modal.js';
+import ModalManagement from '../../resources/js/Images/ModalManagement.js';
+
+/** A document that remembers its listeners, like the real one, so a copy of a modal that is never cleaned up still answers. */
+function fakePage() {
+    const listeners = new Map();
+    globalThis.document = {
+        addEventListener: (name, fn) => listeners.set(name, [...(listeners.get(name) ?? []), fn]),
+        removeEventListener: (name, fn) => listeners.set(name, (listeners.get(name) ?? []).filter((f) => f !== fn)),
+    };
+    ModalManagement.currentLevel = -1;
+    ModalManagement.modals = [];
+    globalThis.Alpine = { store: () => ModalManagement };
+    return { fire: (name, detail) => (listeners.get(name) ?? []).slice().forEach((fn) => fn({ detail })) };
+}
+
+const mount = (name) => { const m = ModalFactory(name); m.init(); return m; };
+
+test('opening a modal once raises the level once, and one close brings the backdrop level back', () => {
+    const page = fakePage();
+    const modal = mount('collection-selection');
+    page.fire('modalOpen', { name: 'collection-selection', context: {} });
+    assert.equal(ModalManagement.currentLevel, 0);
+    modal.closeModal();
+    assert.equal(ModalManagement.currentLevel, -1);
+});
+
+test('a copy of the modal left from an earlier visit (destroyed by Alpine) no longer answers', () => {
+    const page = fakePage();
+    const oldVisit = mount('collection-selection');
+    oldVisit.destroy(); // Alpine calls this when wire:navigate removes the page
+    const thisVisit = mount('collection-selection');
+    page.fire('modalOpen', { name: 'collection-selection', context: {} });
+    assert.equal(ModalManagement.currentLevel, 0, 'only the current copy opened');
+    thisVisit.closeModal();
+    assert.equal(ModalManagement.currentLevel, -1);
+});
+
+test('destroying a modal that is open lets go of its place so the backdrop does not stay', () => {
+    const page = fakePage();
+    const modal = mount('collection-selection');
+    page.fire('modalOpen', { name: 'collection-selection', context: {} });
+    modal.destroy();
+    assert.equal(ModalManagement.currentLevel, -1);
+});

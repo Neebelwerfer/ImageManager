@@ -13,23 +13,25 @@ class UploadPageTest extends TestCase
 
     public function test_guests_are_sent_to_login(): void
     {
-        $this->get(route('upload.browser'))->assertRedirect(route('login'));
+        $this->get(route('upload'))->assertRedirect(route('login'));
     }
 
     public function test_page_renders_with_endpoint_and_concurrency(): void
     {
         config(['upload.concurrency' => 5]);
 
-        $this->actingAs(User::factory()->create())->get(route('upload.browser'))
+        $this->actingAs(User::factory()->create())->get(route('upload'))
             ->assertOk()
             ->assertSee('uploadPage(', false)
             ->assertSee(str_replace('/', '\\/', route('upload.image.store')), false)
             ->assertSee('concurrency: 5', false);
     }
 
-    public function test_new_page_does_not_shadow_the_old_one(): void
+    public function test_upload_url_serves_the_new_page_and_the_old_routes_are_unchanged(): void
     {
-        $this->assertSame('/upload/new', route('upload.browser', [], false));
         $this->assertSame('/upload', route('upload', [], false));
+        $this->assertSame('/upload/image', route('upload.image.store', [], false));
+        $this->assertSame('/upload/abc', route('upload.multiple', ['ulid' => 'abc'], false));
+        $this->assertSame(\App\Livewire\UploadImages::class, \Illuminate\Support\Facades\Route::getRoutes()->getByName('upload')->getAction('controller'));
     }
 }

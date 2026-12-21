@@ -9,12 +9,9 @@ use Illuminate\Foundation\Http\Middleware\VerifyCsrfToken;
 use Illuminate\Support\Facades\Route;
 
 Route::middleware(['auth'])->group(function () {
-    Route::get('upload', Upload::class)
+    // M3: the browser-side upload page. The old Upload component is removed in T3.7.
+    Route::get('upload', UploadImages::class)
         ->name('upload');
-
-    // M3 page. Replaces `upload` in T3.6. Must stay above upload/{ulid}, which would match "new".
-    Route::get('upload/new', UploadImages::class)
-        ->name('upload.browser');
 
     Route::get('upload/{ulid}', ProcessMultiple::class)
         ->name('upload.multiple');
