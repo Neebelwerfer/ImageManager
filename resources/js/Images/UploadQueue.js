@@ -1,0 +1,161 @@
+// Upload queue for the browser-side upload (M3 T3.4). No browser code in here: the page hands in a `send`
+// function, so Node tests can drive the queue with a fake.
+//
+// send(item) resolves to one of:
+//   { kind: 'ok' }                      created, or the server already had this id
+//   { kind: 'duplicate', matches }      409, matches = [{uuid, score}] best first
+//   { kind: 'invalid', message }        422, resending gives the same answer
+//   { kind: 'auth', message }           401/419, the whole queue pauses
+//   { kind: 'error', message }          network or server failure, Retry is manual
+// A rejected promise counts as { kind: 'error' }.
+
+export const DEFAULT_CONCURRENCY = 3;
+
+export const State = Object.freeze({
+    Waiting: 'waiting',
+    Sending: 'sending',
+    Done: 'done',
+    Failed: 'failed',
+    Duplicate: 'duplicate',
+    Skipped: 'skipped',
+});
+
+/** Turns an HTTP answer into the result shape above. */
+export function resultFromResponse(status, body) {
+    if (status === 200 || status === 201) return { kind: 'ok' };
+    if (status === 409) return { kind: 'duplicate', matches: body?.matches ?? [] };
+    if (status === 422) {
+        const first = body?.errors ? Object.values(body.errors).flat()[0] : null;
+        return { kind: 'invalid', message: first ?? body?.message ?? 'The server refused this image' };
+    }
+    if (status === 401 || status === 419) return { kind: 'auth', message: 'You were logged out. Log in again, then continue.' };
+    return { kind: 'error', message: `The server answered ${status}` };
+}
+
+export class UploadQueue {
+    constructor({ send, concurrency = DEFAULT_CONCURRENCY, onChange = () => {} }) {
+        this.send = send;
+        this.concurrency = Math.max(1, Math.floor(concurrency) || DEFAULT_CONCURRENCY);
+        this.onChange = onChange;
+        this.items = new Map();
+        this.running = false;
+        this.pausedForLogin = false;
+        this.activeCount = 0;
+    }
+
+    /** Item: { id, ...anything the sender needs }. The queue adds state, error, matches, force. */
+    add(newItems) {
+        for (const item of newItems) {
+            this.items.set(item.id, { ...item, state: State.Waiting, error: null, matches: [], force: false });
+        }
+        this.#changed();
+    }
+
+    remove(id) {
+        if (this.running) return; // the list is locked once Upload is pressed
+        this.items.delete(id);
+        this.#changed();
+    }
+
+    start() {
+        this.running = true;
+        this.pausedForLogin = false;
+        this.#fill();
+    }
+
+    /** After a 401/419 pause: carry on with what is left. Cards that hit the login wall are waiting again. */
+    resume() {
+        this.start();
+    }
+
+    retry(id) {
+        const item = this.items.get(id);
+        if (item?.state !== State.Failed) return;
+        this.#requeue(item, false);
+    }
+
+    /** Duplicate card: send it again with force. */
+    uploadAnyway(id) {
+        const item = this.items.get(id);
+        if (item?.state !== State.Duplicate) return;
+        this.#requeue(item, true);
+    }
+
+    skip(id) {
+        const item = this.items.get(id);
+        if (item?.state !== State.Duplicate) return;
+        item.state = State.Skipped;
+        this.#changed();
+    }
+
+    skipAllDuplicates() {
+        for (const item of this.items.values()) {
+            if (item.state === State.Duplicate) item.state = State.Skipped;
+        }
+        this.#changed();
+    }
+
+    /** Images the leave-page warning is about: not yet stored and not deliberately skipped. */
+    unsentCount() {
+        return [...this.items.values()].filter((i) => [State.Waiting, State.Sending, State.Failed, State.Duplicate].includes(i.state)).length;
+    }
+
+    summary() {
+        const counts = Object.fromEntries(Object.values(State).map((s) => [s, 0]));
+        for (const item of this.items.values()) counts[item.state]++;
+        return counts;
+    }
+
+    /** True when nothing is waiting or sending (failed and duplicate cards may still need the user). */
+    isIdle() {
+        return this.activeCount === 0 && ![...this.items.values()].some((i) => i.state === State.Waiting);
+    }
+
+    #requeue(item, force) {
+        item.state = State.Waiting;
+        item.error = null;
+        item.force = force;
+        this.#changed();
+        if (this.running) this.#fill();
+    }
+
+    #fill() {
+        while (this.running && !this.pausedForLogin && this.activeCount < this.concurrency) {
+            const next = [...this.items.values()].find((i) => i.state === State.Waiting);
+            if (!next) break;
+            this.#sendOne(next);
+        }
+    }
+
+    async #sendOne(item) {
+        item.state = State.Sending;
+        this.activeCount++;
+        this.#changed();
+
+        let result;
+        try {
+            result = await this.send(item);
+        } catch (e) {
+            result = { kind: 'error', message: e?.message || 'The upload failed' };
+        }
+
+        this.activeCount--;
+        switch (result.kind) {
+            case 'ok': item.state = State.Done; break;
+            case 'duplicate': item.state = State.Duplicate; item.matches = result.matches ?? []; break;
+            case 'auth':
+                // Not the image's fault: back to waiting, and stop starting new sends until the user logs in again.
+                item.state = State.Waiting;
+                this.pausedForLogin = true;
+                this.authMessage = result.message;
+                break;
+            default: item.state = State.Failed; item.error = result.message ?? 'The upload failed';
+        }
+        this.#changed();
+        this.#fill();
+    }
+
+    #changed() {
+        this.onChange(this);
+    }
+}

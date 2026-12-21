@@ -4,7 +4,7 @@
     "scripts": {
         "dev": "vite",
         "build": "vite build",
-        "test:js": "node --test tests/Js/ImageProcessor.test.js"
+        "test:js": "node --test tests/Js/ImageProcessor.test.js tests/Js/UploadQueue.test.js"
     },
     "devDependencies": {
         "@tailwindcss/forms": "^0.5.2",
