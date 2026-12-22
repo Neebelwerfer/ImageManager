@@ -254,6 +254,43 @@ Unknowns and guesses (M6): filter and sort by rating are NOT in M6 (my reading o
 Out of scope (noted): sorting or filtering by rating, ratings on cards, bulk rating, an "average by folder", half stars, showing who rated what, exporting trait values.
 Permissions: as M5, plus: deleting the Traits files listed in the Contract is allowed (Jakob approved the removal on 2026-12-22); the migration drops tables only in the throwaway Sail DB here. No push or merge.
 
+**M7 Light mode and phone layout** (U29-U33; interviewed 2026-12-22; written, waiting for Jakob's approval). Review level: to be chosen by Jakob (see the your-call list).
+Why (Jakob): light mode only exists as "no dark class", so its colours are Tailwind defaults; and the site is unusable on a phone. Both are fixed before the app is deployed on the Raspberry Pi (M8).
+- **U29 Proper light mode.** Light mode has its own palette (below), not leftovers. Dark mode looks as today. Everyone who never picked a theme gets dark; the menu still offers Light, Dark and System.
+- **U30 Phone shell.** Below 768 px wide the top bar has a menu button that opens the main navigation (Collection, Manage, Upload, theme, account) as a drawer. The fixed left bar and tree are hidden. Wider screens keep today's desktop layout.
+- **U31 Folders on a phone.** Folder pages show the breadcrumb (it scrolls sideways when long; tapping a parent goes up) and a "Folders" button that opens the same tree as the folder picker, with the filter box and "Shared with me"; tapping a name opens that folder. The Folders page shows its cards in one column.
+- **U32 Browse and view on a phone.** The Images page, the Folders page and a folder page: toolbars wrap and nothing overflows sideways; the grid shows two cards per row (one on very narrow screens); the paging bar fits. Single view, zoom (tap to open, tap to close, arrows replaced by swipe or on-screen buttons), and the Details modal (tags, folders, rating) work with a thumb: full-width modal, tap targets of at least 44 px.
+- **U33 Upload from a phone.** The upload page works from the phone's gallery: file picker, cards two per row, toolbar wrapping, the pickers and settings modals fit the screen.
+Decisions (Jakob, 2026-12-22): light palette as proposed and corrected after he has seen it; dark is the default theme; phone layout below 768 px (`md`); folder browsing on a phone through a "Folders" modal (the folder picker in navigate mode) plus the breadcrumb, the hamburger carries only the main menu; required on a phone: browsing, single view with Details, upload, navigation; the Manage, admin, Recently deleted and login pages only need to not overlap or cut off.
+Palette (proposal, change after seeing it): page `#f4f4f2`; panels `#ffffff` with a thin grey border and a very light shadow; header and footer `#e7e7e4`; text `#1e2330`, muted text `#5b6270`; accent the current indigo, a shade deeper where white text sits on it; buttons white with a grey border, indigo for the main action, red for destructive. Dark values stay as they are today.
+Contract:
+- Colours are named once (page, panel, raised, border, text, muted, accent, danger) as CSS variables switched by the `dark` class and exposed as Tailwind colours; views use the names instead of separate light and dark values. Views are converted by area (layouts, components, pages, modals); anything left with a hard-coded light or dark pair is listed in the decisions file.
+- Theme: no stored choice means dark (`resources/js/darkmode.js` and the inline script in the layouts); "System" stays selectable and then follows the device.
+- One breakpoint: `md` (768 px). Below it the phone layout; at and above it, the desktop layout as of M6.
+- The folder picker component gets a mode: choose (today, reports `folder-picked`) or open (links to the folder). The phone "Folders" modal uses open mode; the picker logic in `FolderPicker.js` stays one implementation.
+- Tap targets of the main controls (menu button, paging, stars, toolbar buttons, folder rows) are at least 44 px high on a phone.
+- Unchanged: all rules, access, data, routes and tests of M0 to M6; the desktop layout (checked by position and overflow measurements at 1400 px).
+Checks:
+- V37 (U29) a Node test computes the contrast ratio of every text/background pair of the palette in both modes: at least 4.5 to 1 for text, 3 to 1 for borders and large text.
+- V38 (U29) with an empty browser storage the page is dark; choosing Light survives a reload; System follows the emulated device scheme.
+- V39 (U30-U33) headless Chrome at 390x844 and 768x1024 with touch emulation, in light and in dark: for every required page the document is never wider than the screen (no sideways scroll), nothing important is clipped (key controls inside the viewport), the menu drawer opens and closes, the Folders modal opens and tapping a folder navigates, a modal fits the screen height and scrolls inside.
+- V40 (U32) measured tap targets: the listed controls are at least 44 px high on a phone.
+- V41 (U33) on a phone-sized page the upload page accepts a file, shows its card, opens the folder picker and uploads; the result lands in the chosen folder (synthetic images only).
+- V42 desktop at 1400x900 unchanged: no horizontal overflow, left bar and tree present, toolbars in the same rows as before (position measurements); full PHP and Node suites green.
+- Visual checks use synthetic images and empty throwaway folders, never Jakob's photos; screenshots with photos are not taken. Jakob looks at light mode and a phone himself and sends corrections (the palette and spacing are tuned in a second iteration).
+Tasks:
+- T7.1 Colour names, light palette, dark default, theme script; convert layouts and shared components. Tests V37, V38.
+- T7.2 Phone shell: menu button and drawer, hidden left bar, breadcrumb scroll, picker modes and the "Folders" modal.
+- T7.3 Phone pages: Images, Folders, folder page, single view and zoom, Details modal, modals in general, tap targets.
+- T7.4 Phone upload page: toolbar, cards, modals, file picker.
+- T7.5 Convert the remaining views to the colour names; browser checks V39-V42, docs, full suite.
+Unknowns and guesses (M7): the palette values above are a first try; System stays as a third choice; "two cards per row" on phones; zoom on a phone uses a swipe or on-screen buttons instead of arrow keys (pinch to zoom is not built); the browser-side image processing may be slow or run out of memory with many large photos on a phone (only checked with a few synthetic images; real phone limits are Jakob's check); tablets in landscape get the desktop layout.
+Out of scope (noted): pinch zoom, an installable app (PWA), offline use, a separate phone design for the Manage and admin pages, changing any rule or data.
+Permissions: as M5; no dependency changes; no file deletions expected.
+
+**M8 Deploy on the Raspberry Pi 5 (FUTURE; not approved)**
+Jakob wants the site running on his Raspberry Pi 5 as the final milestone. Needs its own interview first: how it is installed (Docker or plain), which services stay (Postgres, Redis, queue worker, scheduler, Reverb, Meilisearch or not), where files and backups live, how it is reached (home network only, or the internet with HTTPS), updates, and moving the WSL data over (copy first: M6 drops the Traits tables). Merging `untangle` into `main` and pushing is part of getting there. Owner: Jakob.
+
 ## Verification
 - V0 `php artisan test` runs in Sail against a throwaway Postgres DB; baseline green with skipped known-bug tests listed. Fails if the app cannot boot.
 - V1 B requests A's `/images`, `/thumbnail`, `/temp` and gets 404; A gets 200 (U1).
