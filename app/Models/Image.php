@@ -9,6 +9,8 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\BelongsToMany;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Database\Eloquent\SoftDeletes;
+use Illuminate\Support\Facades\Cache;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Storage;
 
 class Image extends Model
@@ -88,20 +90,54 @@ class Image extends Model
             });
         });
     }
+    /** Soft-deleted and still inside the grace period: the ones the owner can still restore. */
+    public function scopeRestorable($query)
+    {
+        return $query->onlyTrashed()->where('deleted_at', '>', now()->subDays(self::SOFT_DELETE_GRACE_DAYS));
+    }
+
+    /** When the purge may remove this soft-deleted image for good. */
+    public function purgeableAt(): \Illuminate\Support\Carbon
+    {
+        return $this->deleted_at->copy()->addDays(self::SOFT_DELETE_GRACE_DAYS);
+    }
+
     /** Soft-deleted images whose grace period is over: safe to remove for good. */
     public function scopePastGracePeriod($query)
     {
         return $query->onlyTrashed()->where('deleted_at', '<=', now()->subDays(self::SOFT_DELETE_GRACE_DAYS));
     }
 
+    /**
+     * Removes one soft-deleted image for good (rows and files), but only if it is STILL deleted once its row is locked
+     * (and, when asked, still past the grace period). A restore that ran in between wins: removing a restored image
+     * would destroy a live picture. Returns whether it was removed.
+     */
+    public static function forceDeleteIfStillDeleted(string $uuid, bool $pastGracePeriodOnly = false): bool
+    {
+        return DB::transaction(function () use ($uuid, $pastGracePeriodOnly) {
+            $query = $pastGracePeriodOnly ? static::pastGracePeriod() : static::onlyTrashed();
+            $image = $query->whereKey($uuid)->lockForUpdate()->first();
+            if ($image === null) {
+                return false;
+            }
+            $image->forceDelete();
+
+            return true;
+        });
+    }
+
     /** Removes every image whose grace period is over (rows and files). Returns how many. */
     public static function purgeExpired(): int
     {
-        $expired = self::pastGracePeriod()->get();
-        foreach ($expired as $image) {
-            $image->forceDelete();
+        $removedCount = 0;
+        foreach (self::pastGracePeriod()->pluck('uuid') as $uuid) {
+            if (self::forceDeleteIfStillDeleted($uuid, pastGracePeriodOnly: true)) {
+                $removedCount++;
+            }
         }
-        return $expired->count();
+
+        return $removedCount;
     }
 
     protected static function booted(): void
@@ -112,6 +148,8 @@ class Image extends Model
                 Storage::disk('local')->delete($image->getImagePath());
                 Storage::disk('local')->delete($image->getThumbnailPath());
                 Storage::disk('local')->delete($image->getOriginalImagePath());
+                // The thumbnail route caches the decoded picture for an hour; it must not outlive the image (or serve a reused id).
+                Cache::forget('thumbnail-' . $image->uuid);
             }
         });
     }

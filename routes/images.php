@@ -4,6 +4,7 @@ use App\Http\Controllers\ImageController;
 use App\Livewire\Collection;
 use App\Livewire\Collection\Albums as CollectionAlbums;
 use App\Livewire\Collection\Categories as CollectionCategories;
+use App\Livewire\Collection\Deleted as CollectionDeleted;
 use App\Livewire\Collection\Images;
 use App\Livewire\Collection\Show\Collection as ShowCollection;
 use App\Livewire\ImageShow;
@@ -29,6 +30,8 @@ Route::middleware(['auth'])->group(function () {
 
     Route::get('images/{image}', [ImageController::class, 'getImage']);
     Route::get('thumbnail/{thumbnail}', [ImageController::class, 'getThumbnail']);
+    Route::get('deleted-thumbnail/{uuid}', [ImageController::class, 'getDeletedThumbnail'])
+        ->name('deleted.thumbnail');
 
     Route::get('collection/images/{imageUuid}', ImageShow::class)
         ->name('image.show');
@@ -41,6 +44,10 @@ Route::middleware(['auth'])->group(function () {
 
     Route::get('collection/albums', CollectionAlbums::class)
         ->name('collection.album');
+
+    // Before the catch-all below, or "deleted" would be read as a collection type.
+    Route::get('collection/deleted', CollectionDeleted::class)
+        ->name('collection.deleted');
 
     Route::get('collection/{collectionType}/{collectionID?}', ShowCollection::class)
         ->name('collection.type.show');

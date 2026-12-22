@@ -207,3 +207,18 @@ Jakob accepted M3 after the careful review (1 cold Sonnet review, Opus breaker a
 - Removed the unused `sapientpro/image-comparator` package and the unused `storage/app/temp` folder (throwaway stack only; on the real install it can be emptied by hand).
 - Fixed the `Cannot redefine property: $persist` error on the home page: it lacked `@livewireScriptConfig` (and the modal host), so Livewire injected a second Alpine. It now matches the app layout.
 - Plan: added M5 Collections (groups of albums, needs its own interview) and M6 Traits (decide whether to keep them) as future milestones, not approved.
+
+## 2026-12-22 M4 Recently deleted view (built; review and acceptance still to do)
+- Interview answers (Jakob): Restore and Delete now per selection (no Empty all); show time left; restore without album links the owner may no longer use (named in a note); button on the Images page; admin "delete soft-deleted" button stays as it is (it ignores the grace period and removes every user's deleted images: a known risk for other users' restorable images). Review level: 1 Opus breaker, 1 fix round.
+- Built: `DeletedImageService`, `Livewire\Collection\Deleted`, route `collection.deleted` (placed before the catch-all collection route), owner-only `deleted.thumbnail` route, `Image::restorable()` and `purgeableAt()`.
+- Found while testing: a malformed id sent to the restore or delete action reached Postgres and would have been a 500; the service now ignores anything that is not a UUID (test).
+- Time-left text: minutes up to 60, then whole hours rounded down from the minutes left (rounding to the nearest hour promised 24 h for an image deleted 27 minutes ago).
+- Checked in headless Chrome with 3 synthetic images (removed afterwards): delete through the Details modal, list with real thumbnails, Restore, Delete now with confirm, Images-page button. The console errors "show is not defined" / "Could not find Livewire component" appear in the existing Details-modal delete step, not on the new page (not changed).
+- Not checked: phones, light mode, Firefox and Safari; paging beyond 50 in a browser; two tabs restoring the same image at once.
+- Note for Jakob: a photo of yours (3000x4000) was soft-deleted at 00:05 on 2026-12-22 in the test stack; it is listed on the new page and will be purged after 1 day unless restored. I did not touch it.
+
+### M4 review round 1 (1 Opus breaker; fixes by the lead, no fix agent needed)
+Checked and sound: no other user, sharee or guest can see, restore, delete or detect someone else's deleted image; a deleted image is invisible on every normal route; restore cannot get around the album rules.
+Fixed: an emptied page past page 1 showed "Nothing deleted recently." while images remained (stale cached list); a restore in one tab could be undone by Delete now / the purge / the admin button in another (rows are now locked and re-checked before removal); the cached thumbnail outlived Delete now; two tabs restoring the same image could hit a trait-row unique key; time-left text rounded up; more than 1000 ids in an action are ignored; weak tests replaced (frozen clock for the grace limit, page step-back, cache).
+Decided (Jakob): a deleted album gives no note (its links are gone); changing page clears the selection.
+Checked in headless Chrome with 105 throwaway rows (removed): Select all, page change clears the selection, Select all on page 2 restores exactly page 2's 50 images, notice shows. Admin button unchanged in effect; it now skips an image restored while it runs.

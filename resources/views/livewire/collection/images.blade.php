@@ -11,6 +11,7 @@
                     </div>
                     <div class="flex self-end">
                         <x-button class="h-fit !mt-0" type="submit">Search</x-button>
+                        <a href="{{ route('collection.deleted') }}" wire:navigate class="p-1 ml-3 border rounded h-fit hover:bg-gray-400 hover:dark:bg-gray-500" data-testid="recently-deleted-link">Recently deleted</a>
                         <button class="p-1 mx-3 border rounded btn hover:bg-gray-400 hover:dark:bg-gray-500" type="button" x-on:click="changeSelectMode" :class="$wire.editMode ? 'bg-gray-500' : 'bg-gray-700'">Edit</button>
                     </div>
                 </form>

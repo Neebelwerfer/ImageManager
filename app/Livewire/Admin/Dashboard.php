@@ -63,9 +63,9 @@ class Dashboard extends Component
     }
 
     public function deleteSoftDeletedImages(){
-        $softDeletedImages = Image::onlyTrashed()->get();
-        foreach ($softDeletedImages as $image) {
-            $image->forceDelete();
+        foreach (Image::onlyTrashed()->pluck('uuid') as $uuid) {
+            // Skips an image its owner restored while this loop was running.
+            Image::forceDeleteIfStillDeleted($uuid);
         }
     }
 
