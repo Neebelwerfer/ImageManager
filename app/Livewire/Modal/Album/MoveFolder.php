@@ -60,8 +60,9 @@ class MoveFolder extends ModalComponent
             return $this->addError('move', $e->getMessage());
         }
 
-        $this->dispatch('folderChanged');
-        $this->closeModal();
+        // Open the folder again from its new place: that closes this modal and the Manage folder one under it, and
+        // redraws the breadcrumb, which sits outside the page component and cannot be refreshed by Livewire alone.
+        $this->redirect(route('collection.type.show', ['albums', $folder->id]), navigate: true);
     }
 
     public function render()

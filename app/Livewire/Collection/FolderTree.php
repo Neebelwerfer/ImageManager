@@ -3,8 +3,9 @@
 namespace App\Livewire\Collection;
 
 use App\Models\Album;
-use App\Services\ImageAccess;
+use App\Models\AlbumShare;
 use App\Support\Enums\AlbumAbility;
+use App\Support\Enums\AlbumRole;
 use Illuminate\Support\Facades\Auth;
 use Livewire\Attributes\Computed;
 use Livewire\Attributes\Locked;
@@ -26,6 +27,10 @@ class FolderTree extends Component
     #[Locked]
     public bool $visible = false;
 
+    /** Folders to show open although they are not on the path to the open folder: the ones a subfolder was just added to. */
+    #[Locked]
+    public array $alsoOpenIds = [];
+
     /** What the user typed in the folder page's search box (set by that page). */
     public string $search = '';
 
@@ -44,8 +49,12 @@ class FolderTree extends Component
     }
 
     #[On('folderChanged')]
-    public function folderChanged()
+    public function folderChanged(?int $parentId = null)
     {
+        // The parent of a new subfolder opens so the new folder is in view. Only ids of folders the user can reach are ever drawn.
+        if ($parentId !== null && !in_array($parentId, $this->alsoOpenIds, true)) {
+            $this->alsoOpenIds[] = $parentId;
+        }
         unset($this->nodes);
     }
 
@@ -66,7 +75,7 @@ class FolderTree extends Component
 
     /**
      * Root nodes (own first, then shared, each by name) with their children nested.
-     * A node: id, name, count (images filed directly in it), mine, open (path to the current folder), matched, children.
+     * A node: id, name, mine, open (path to the current folder), current, matched, canAdd (may create a subfolder here), children.
      * @return array<int, array>
      */
     #[Computed()]
@@ -74,8 +83,10 @@ class FolderTree extends Component
     {
         if (!$this->visible) return [];
 
-        $rows = Album::accessibleBy(Auth::id())->withCount('images')->get(['albums.id', 'albums.name', 'albums.parent_id', 'albums.root_id', 'albums.owner_id']);
+        $rows = Album::accessibleBy(Auth::id())->get(['albums.id', 'albums.name', 'albums.parent_id', 'albums.root_id', 'albums.owner_id']);
         $byId = $rows->keyBy('id');
+        // The role on a root decides, for every folder of its tree, whether a subfolder may be created there.
+        $roleByRootId = AlbumShare::where('shared_with_user_id', Auth::id())->get()->mapWithKeys(fn ($share) => [$share->album_id => $share->role instanceof AlbumRole ? $share->role : AlbumRole::tryFrom((string) $share->role)]);
         $childrenOf = $rows->groupBy(fn ($row) => $row->parent_id ?? 0);
 
         // The path from the current folder up to its root stays open.
@@ -108,19 +119,20 @@ class FolderTree extends Component
             $keepIds += $openIds;
         }
 
-        $build = function ($row) use (&$build, $childrenOf, $openIds, $matchedIds, $keepIds, $terms) {
+        $build = function ($row, int $level) use (&$build, $childrenOf, $openIds, $matchedIds, $keepIds, $terms, $roleByRootId) {
             $children = [];
             foreach ($childrenOf->get($row->id, collect())->sortBy(fn ($child) => mb_strtolower($child->name)) as $child) {
                 if ($keepIds !== null && !isset($keepIds[$child->id])) continue;
-                $children[] = $build($child);
+                $children[] = $build($child, $level + 1);
             }
 
             return [
                 'id' => $row->id,
                 'name' => $row->name,
-                'count' => $row->images_count,
                 'mine' => $row->owner_id === Auth::id(),
-                'open' => isset($openIds[$row->id]) || ($terms !== [] && $children !== []),
+                // Owner and managers shape the tree; a folder on the deepest level cannot get a subfolder.
+                'canAdd' => ($row->owner_id === Auth::id() || ($roleByRootId->get($row->root_id)?->can(AlbumAbility::ManageFolders) ?? false)) && $level + 1 < Album::MAX_DEPTH_LEVELS,
+                'open' => isset($openIds[$row->id]) || in_array($row->id, $this->alsoOpenIds, true) || ($terms !== [] && $children !== []),
                 'current' => $row->id === $this->currentId,
                 'matched' => isset($matchedIds[$row->id]),
                 'children' => $children,
@@ -130,7 +142,7 @@ class FolderTree extends Component
         $roots = $childrenOf->get(0, collect())->filter(fn ($root) => $keepIds === null || isset($keepIds[$root->id]));
         $roots = $roots->sortBy(fn ($root) => [$root->owner_id === Auth::id() ? 0 : 1, mb_strtolower($root->name)])->values();
 
-        return $roots->map(fn ($root) => $build($root))->all();
+        return $roots->map(fn ($root) => $build($root, 0))->all();
     }
 
     /** @return int[] ids of every folder below $folderId (all levels) */
@@ -161,23 +173,6 @@ class FolderTree extends Component
         }
 
         return $ids;
-    }
-
-    /** "New folder" creates in the open folder when the user may shape the tree, and a new top-level folder on the Folders page. */
-    #[Computed()]
-    public function mayCreate(): bool
-    {
-        if ($this->currentId === null) return true;
-
-        $album = Album::accessibleBy(Auth::id())->find($this->currentId);
-
-        return $album !== null && app(ImageAccess::class)->albumCan(Auth::user(), $album, AlbumAbility::ManageFolders);
-    }
-
-    #[Computed()]
-    public function currentName(): ?string
-    {
-        return $this->currentId === null ? null : Album::accessibleBy(Auth::id())->whereKey($this->currentId)->value('name');
     }
 
     public function render()

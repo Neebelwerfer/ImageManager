@@ -20,22 +20,15 @@
     @endif
 
     <div class="relative flex flex-col h-full" x-data="multiSelect($wire.entangle('selectedImages'))">
-        {{-- Row 1 is about the images (view, search, select); row 2 about the folder or category. Same buttons in grid and single mode. --}}
+        {{-- Row 1: how to look (back, grid or single, Details). Row 2: the folder or category. Search and selecting sit right above the grid. --}}
         <div class="flex flex-row flex-wrap items-end gap-3 px-4 pt-2" data-testid="toolbar-images">
             <x-tool-button wire:click="goBack()" data-testid="back-button">Back</x-tool-button>
             <div class="flex flex-row">
                 <x-tool-button id="Grid" class="rounded-r-none" x-on:click="gridView = true" x-bind:class="gridView ? '!bg-slate-400 dark:!bg-gray-500' : ''">Grid</x-tool-button>
                 <x-tool-button id="Single" class="rounded-l-none" x-on:click="gridView = false" x-bind:class="!gridView ? '!bg-slate-400 dark:!bg-gray-500' : ''">Single</x-tool-button>
             </div>
-            <form class="flex flex-row items-end flex-1 gap-2" style="min-width: 16rem" wire:submit.prevent="filter">
-                <div class="flex flex-col flex-1">
-                    <label class="text-xs opacity-80">{{ $collectionType === 'albums' ? 'Search this folder and below' : 'Tags' }}</label>
-                    <input class="h-8 text-black" type="text" wire:model='tags' data-testid="folder-search">
-                </div>
-                <x-tool-button type="submit">Search</x-tool-button>
-            </form>
-            {{-- One slot, one size: Select images in the grid, Details in single mode. --}}
-            <x-tool-button x-show="gridView" x-on:click="changeSelectMode" x-bind:class="$wire.editMode ? '!bg-gray-500' : ''" data-testid="select-images">Select images</x-tool-button>
+            <div class="flex-1"></div>
+            {{-- Details sits at the right of this row in single mode; the search and selecting live right above the grid. --}}
             @if(count($this->images) > 0)
                 <x-tool-button x-show="!gridView" x-cloak wire:click="$dispatch('openModal', {component: 'modal.image.details', arguments: {imageUuid: '{{ $this->images[$count]->uuid }}', source: '{{ $collectionType }}'}})" data-testid="details-button">Details</x-tool-button>
             @endif
@@ -43,21 +36,25 @@
 
         <div class="flex flex-row flex-wrap items-center gap-2 px-4 pt-2 pb-2" data-testid="toolbar-collection">
             <span class="text-sm opacity-70">{{ $collectionType === 'albums' ? 'Folder' : 'Category' }}</span>
-            @if($collectionType === 'categories' || $this->albumRole?->can(\App\Support\Enums\AlbumAbility::Rename))
-                <x-tool-button data-testid="edit-folder" wire:click="$dispatch('openModal', {component: 'modal.manage.edit-collection', arguments: {'collectionId': '{{ $collectionID }}', 'collectionType': '{{ $collectionType }}'} })">{{ $collectionType === 'albums' ? 'Edit folder' : 'Edit category' }}</x-tool-button>
-            @endif
-            @if($collectionType === 'albums')
-                @if($this->album && !$this->album->isRoot() && $this->may(\App\Support\Enums\AlbumAbility::ManageFolders))
-                    <x-tool-button data-testid="move-folder" wire:click="$dispatch('openModal', {component: 'modal.album.move-folder', arguments: {'folderId': {{ (int) $collectionID }} } })">Move to...</x-tool-button>
-                @endif
-                <x-tool-button data-testid="people-button" wire:click="$dispatch('openModal', {component: 'modal.album.participants', arguments: {'albumId': {{ (int) $collectionID }} } })">People</x-tool-button>
-            @endif
-        </div>
+            {{-- Everyone with access can open it: rename, move and delete only for those who may; the people (and Leave) for all. --}}
+            @if($collectionType === 'categories')
+                <x-tool-button data-testid="edit-folder" wire:click="$dispatch('openModal', {component: 'modal.manage.edit-collection', arguments: {'collectionId': '{{ $collectionID }}', 'collectionType': 'categories'} })">Edit category</x-tool-button>
+            @else
+                <x-tool-button data-testid="edit-folder" wire:click="$dispatch('openModal', {component: 'modal.manage.edit-collection', arguments: {'collectionId': '{{ $collectionID }}', 'collectionType': 'albums'} })">Manage folder</x-tool-button>
+            @endif        </div>
         <div x-show="gridView" class="flex justify-center">
             <div class="flex flex-col justify-center w-10/12 justify-items-center">
                 <x-grid>
                     <x-slot name="header">
                         <div>
+                            <form class="flex flex-row items-end gap-2 mx-3" wire:submit.prevent="filter" data-testid="toolbar-grid">
+                                <div class="flex flex-col flex-1">
+                                    <label class="text-xs opacity-80">{{ $collectionType === 'albums' ? 'Search this folder and below' : 'Tags' }}</label>
+                                    <input class="h-8 text-black" type="text" wire:model='tags' data-testid="folder-search">
+                                </div>
+                                <x-tool-button type="submit">Search</x-tool-button>
+                                <x-tool-button x-on:click="changeSelectMode" x-bind:class="$wire.editMode ? '!bg-gray-500' : ''" data-testid="select-images">Select images</x-tool-button>
+                            </form>
                             <template x-if="$wire.editMode">
                                 <div class="flex flex-row ml-3">
                                     <x-button class="h-fit" x-on:click='selectAll(true)'  x-show="!allSelected">Select All</x-button>
@@ -99,7 +96,7 @@
                 <div class="flex flex-row justify-center h-full">
                     <div class="flex justify-center flex-grow-0">
                         @if(count($this->images) > 0)
-                            <livewire:image classes="flex justify-center h-full" vWidth="w-10/12" hWidth="w-3/4" :image="$this->images[$count]" wire:key="single-{{ $this->images[$count]->uuid }}"/>
+                            <livewire:image classes="flex justify-center h-full" vWidth="w-10/12" hWidth="w-3/4" :image="$this->images[$count]"/>
                         @endif
                     </div>
                 </div>

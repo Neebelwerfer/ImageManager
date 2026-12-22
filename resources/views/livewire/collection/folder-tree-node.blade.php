@@ -6,7 +6,10 @@
             <span class="w-5"></span>
         @endif
         <a href="{{ route('collection.type.show', ['albums', $node['id']]) }}" wire:navigate class="flex-1 py-0.5 truncate {{ $node['matched'] ? 'underline' : '' }}" title="{{ $node['name'] }}" data-testid="tree-link">{{ $node['name'] }}</a>
-        <span class="pr-1 text-xs opacity-60">{{ $node['count'] }}</span>
+        @if($node['canAdd'])
+            <button type="button" class="px-1.5 mr-0.5 rounded opacity-60 hover:opacity-100 hover:bg-gray-500" title="New folder in {{ $node['name'] }}" aria-label="New folder in {{ $node['name'] }}" data-testid="tree-add-folder"
+                wire:click="$dispatch('openModal', {component: 'modal.image.create-relation-classification', arguments: {'type': 'album', 'parentId': {{ $node['id'] }} } })">+</button>
+        @endif
     </div>
     @if(count($node['children']) > 0)
         <ul x-show="isOpen({{ $node['id'] }})">

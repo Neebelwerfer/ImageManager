@@ -13,10 +13,11 @@ use Illuminate\Auth\Access\AuthorizationException;
 use Illuminate\Support\Facades\Auth;
 use Livewire\Attributes\Computed;
 use Livewire\Attributes\Locked;
-use LivewireUI\Modal\ModalComponent;
+use Livewire\Component;
 
-// Who is in an album: list, invite by email, change role, remove, leave. Every action is re-checked in AlbumService.
-class Participants extends ModalComponent
+// Who is in a folder: list, invite by email, change role, remove, leave. Every action is re-checked in AlbumService.
+// Not a modal itself any more: it sits inside the Manage folder modal (EditCollection).
+class Participants extends Component
 {
     #[Locked]
     public int $albumId;

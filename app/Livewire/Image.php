@@ -59,13 +59,14 @@ class Image extends Component
         }
 
         return <<<'HTML'
-        <div class="{{ $classes }} {{ $width }} cursor-zoom-in overflow-y-hidden" x-data="{zoom: false}" x-on:click="zoom = true" >
+        <div class="{{ $classes }} {{ $width }} cursor-zoom-in overflow-y-hidden" x-data="{zoom: false}" x-on:click="zoom = true" x-effect="document.body.style.overflow = zoom ? 'hidden' : ''">
             <img class="object-scale-down" width="{{ $this->cappedWidth() * 0.9 }}"  src="{{ url('images/'.$image->uuid) }}"  alt="{{ $image->name }}">
 
             @teleport('body')
-                <div class="absolute inset-0 z-50 cursor-zoom-out" x-cloak x-show="zoom" x-on:click="zoom = false">
+                {{-- Inline position: fixed (not the class) as the old simple-modal teleports into the first div.fixed. Fixed to the screen so it never scrolls with the page. --}}
+                <div class="z-50 cursor-zoom-out" style="position: fixed; inset: 0" x-cloak x-show="zoom" x-on:click="zoom = false" data-testid="zoom-overlay">
                     <div class="flex justify-center h-full py-2 bg-gray-700/95">
-                        <img class="object-scale-down"  src="{{ url('images/'.$image->uuid) }}"  alt="{{ $image->name }}">
+                        <img class="object-scale-down" style="max-height: 100%; max-width: 100%"  src="{{ url('images/'.$image->uuid) }}"  alt="{{ $image->name }}">
                     </div>
                 </div>
             @endteleport

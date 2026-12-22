@@ -55,7 +55,7 @@ class CreateRelationClassification extends ModalComponent
 
         // Inside a folder page only that page needs to hear about it; the upload picker listens for 'refresh'.
         $this->closeModalWithEvents(
-            $this->parentId === null ? [EditRelations::class => 'refresh', 'folderChanged'] : ['folderChanged']
+            $this->parentId === null ? [EditRelations::class => 'refresh', 'folderChanged'] : [['folderChanged', [$this->parentId]]]
         );
     }
 

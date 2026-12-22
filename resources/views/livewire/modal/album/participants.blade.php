@@ -1,9 +1,6 @@
-<x-modal>
-    <x-slot name="title">
-        People in {{ $this->album?->name }}
-    </x-slot>
-
-    <x-slot name="content">
+<div data-testid="people">
+    <h3 class="mb-1 font-semibold">People</h3>
+    <div>
         <div class="flex flex-col gap-3">
             @if($this->isSubfolder)
                 <p class="text-sm opacity-80" data-testid="people-through-root">Shared through {{ $this->treeRoot->name }}. Change who has access on that folder.</p>
@@ -48,14 +45,13 @@
             @endif
             @error('email') <span class="text-red-500">{{ $message }}</span> @enderror
         </div>
-    </x-slot>
+    </div>
 
-    <x-slot name="buttons">
+    <div>
         <div class="flex flex-row justify-between w-full gap-2">
-            <x-button wire:click="closeModal">Close</x-button>
             @unless($this->isOwner || $this->isSubfolder)
                 <x-button variant="danger" wire:confirm="Leave this folder? Images you added leave it too." wire:click="leave">Leave folder</x-button>
             @endunless
         </div>
-    </x-slot>
-</x-modal>
+    </div>
+</div>

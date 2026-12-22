@@ -152,10 +152,21 @@ class FolderPagesTest extends TestCase
 
     public function test_folder_buttons_follow_the_role_and_are_the_same_in_the_toolbar(): void
     {
-        $this->folderPage($this->owner, $this->y2025)->assertSeeHtml('data-testid="move-folder"')->assertSeeHtml('data-testid="edit-folder"')->assertSeeHtml('data-testid="people-button"')->assertSeeHtml('data-testid="toolbar-collection"');
-        $this->folderPage($this->manager, $this->y2025)->assertSeeHtml('data-testid="move-folder"');
-        $this->folderPage($this->owner, $this->family)->assertDontSeeHtml('data-testid="move-folder"');
-        $this->folderPage($this->viewer, $this->y2025)->assertDontSeeHtml('data-testid="move-folder"')->assertDontSeeHtml('data-testid="edit-folder"')->assertSeeHtml('data-testid="people-button"');
+        // One button in the folder row for everyone with access; moving, renaming, people and delete live in its modal.
+        foreach ([$this->owner, $this->manager, $this->viewer] as $user) {
+            $this->folderPage($user, $this->y2025)->assertSeeHtml('data-testid="edit-folder"')->assertSee('Manage folder')->assertSeeHtml('data-testid="toolbar-collection"')
+                ->assertDontSeeHtml('data-testid="move-folder"')->assertDontSeeHtml('data-testid="people-button"');
+        }
+    }
+
+    public function test_search_and_select_sit_in_the_bar_right_above_the_grid(): void
+    {
+        $page = $this->folderPage($this->owner, $this->family);
+
+        $page->assertSeeHtml('data-testid="toolbar-grid"')->assertSeeHtml('data-testid="select-images"')->assertSeeHtml('data-testid="folder-search"');
+        $html = $page->html();
+        $this->assertGreaterThan(strpos($html, 'data-testid="toolbar-collection"'), strpos($html, 'data-testid="toolbar-grid"'), 'the search bar comes after the folder row, directly above the grid');
+        $this->assertStringNotContainsString('data-testid="select-images"', substr($html, strpos($html, 'data-testid="toolbar-images"'), strpos($html, 'data-testid="toolbar-collection"') - strpos($html, 'data-testid="toolbar-images"')));
     }
 
     // ---- The folder tree in the left bar
@@ -170,7 +181,7 @@ class FolderPagesTest extends TestCase
         return route('collection.type.show', ['albums', $folder->id]) . $query;
     }
 
-    public function test_the_tree_lists_every_folder_of_the_reachable_trees_with_counts_and_marks_the_open_one(): void
+    public function test_the_tree_lists_every_folder_of_the_reachable_trees_and_marks_the_open_one(): void
     {
         $this->taggedImage('beach', $this->holiday);
         $work = $this->service->createRoot($this->owner, 'Work');
@@ -178,7 +189,7 @@ class FolderPagesTest extends TestCase
         $page = $this->treeOn($this->owner, $this->folderUrl($this->holiday));
 
         $page->assertOk()->assertSeeHtml('data-testid="folder-tree"')->assertSeeInOrder(['Family', '2025', 'Holiday', 'Work'])
-            ->assertSeeHtml('in Holiday')->assertSeeHtml('data-testid="tree-new-folder"');
+            ->assertDontSeeHtml('data-testid="tree-new-folder"')->assertDontSee('>1<', false); // no top button, no counts
         $this->assertSame(1, substr_count($page->getContent(), 'font-semibold" style="padding-left'), 'only the open folder is highlighted');
     }
 
@@ -189,15 +200,30 @@ class FolderPagesTest extends TestCase
         $page = $this->treeOn($this->viewer, $this->folderUrl($this->y2025));
 
         $page->assertSeeHtml('data-testid="folder-tree"')->assertSee('Holiday')->assertDontSee('Secret place')
-            ->assertDontSeeHtml('data-testid="tree-new-folder"'); // a viewer cannot shape the tree
-        $this->treeOn($this->manager, $this->folderUrl($this->y2025))->assertSeeHtml('data-testid="tree-new-folder"');
+            ->assertDontSeeHtml('data-testid="tree-add-folder"'); // a viewer cannot shape the tree
+        $manager = $this->treeOn($this->manager, $this->folderUrl($this->y2025));
+        $this->assertSame(3, substr_count($manager->getContent(), 'data-testid="tree-add-folder"'), 'a + on Family, 2025 and Holiday');
+        $this->assertSame(3, substr_count($this->treeOn($this->owner, $this->folderUrl($this->y2025))->getContent(), 'data-testid="tree-add-folder"'));
     }
 
-    public function test_the_tree_is_on_the_folders_page_with_a_new_top_level_folder_button_and_not_on_other_pages(): void
+    public function test_the_tree_is_on_the_folders_page_and_not_on_other_pages(): void
     {
-        $this->treeOn($this->owner, route('collection.album'))->assertSeeHtml('data-testid="folder-tree"')->assertSeeHtml('data-testid="tree-new-folder"')->assertSee('Family');
+        $this->treeOn($this->owner, route('collection.album'))->assertSeeHtml('data-testid="folder-tree"')->assertSee('Family');
         $this->treeOn($this->owner, route('collection'))->assertOk()->assertDontSeeHtml('data-testid="folder-tree"');
         $this->treeOn($this->owner, route('collection.category'))->assertOk()->assertDontSeeHtml('data-testid="folder-tree"');
+    }
+
+    public function test_no_plus_on_the_deepest_level_and_the_plus_opens_the_create_modal_for_that_folder(): void
+    {
+        $folder = $this->holiday;
+        foreach (range($this->holiday->depthLevel() + 1, Album::MAX_DEPTH_LEVELS) as $level) {
+            $folder = $this->service->createSubfolder($this->owner, $folder, 'Level ' . $level);
+        }
+
+        $html = $this->treeOn($this->owner, $this->folderUrl($folder))->getContent();
+
+        $this->assertSame(Album::MAX_DEPTH_LEVELS - 1, substr_count($html, 'data-testid="tree-add-folder"'), 'six levels, the sixth cannot hold a subfolder');
+        $this->assertStringContainsString("'parentId': {$this->holiday->id}", $html);
     }
 
     public function test_a_search_narrows_the_tree_to_the_matching_branches_below_the_open_folder(): void
@@ -281,6 +307,45 @@ class FolderPagesTest extends TestCase
         $this->assertNotNull(Album::find($this->y2025->id));
     }
 
+    private function manageModal(User $user, Album $folder)
+    {
+        return Livewire::actingAs($user)->test(EditCollection::class, ['collectionId' => $folder->id, 'collectionType' => 'album']);
+    }
+
+    public function test_manage_folder_modal_holds_rename_people_and_delete_for_a_manager(): void
+    {
+        $modal = $this->manageModal($this->manager, $this->y2025);
+
+        $modal->assertSee('Manage folder')->assertSeeHtml('data-testid="folder-name-input"')->assertSeeHtml('data-testid="folder-save"')
+            ->assertSeeHtml('data-testid="people"')->assertSee($this->viewer->email)->assertSeeHtml('data-testid="people-through-root"')->assertSeeHtml('data-testid="edit-delete"');
+        $modal->set('name', 'Renamed')->call('save')->assertHasNoErrors()->assertDispatched('folderChanged');
+        $this->assertSame('Renamed', $this->y2025->fresh()->name);
+    }
+
+    public function test_move_to_is_in_the_manage_modal_for_subfolders_of_owner_and_manager_only(): void
+    {
+        $this->manageModal($this->owner, $this->y2025)->assertSeeHtml('data-testid="move-folder"');
+        $this->manageModal($this->manager, $this->y2025)->assertSeeHtml('data-testid="move-folder"');
+        $this->manageModal($this->viewer, $this->y2025)->assertDontSeeHtml('data-testid="move-folder"');
+        $this->manageModal($this->owner, $this->family)->assertDontSeeHtml('data-testid="move-folder"'); // roots stay roots
+    }
+
+    public function test_manage_folder_modal_on_a_root_lets_the_owner_invite_and_delete_but_a_manager_neither_delete(): void
+    {
+        $this->manageModal($this->owner, $this->family)->assertSeeHtml('wire:submit.prevent="invite"')->assertSeeHtml('data-testid="edit-delete"')->assertDontSee('Leave folder');
+        $this->manageModal($this->manager, $this->family)->assertSeeHtml('wire:submit.prevent="invite"')->assertDontSeeHtml('data-testid="edit-delete"')->assertSee('Leave folder');
+    }
+
+    public function test_a_viewer_sees_the_people_and_can_leave_but_not_rename_or_delete(): void
+    {
+        $modal = $this->manageModal($this->viewer, $this->family);
+
+        $modal->assertSeeHtml('data-testid="people"')->assertSee($this->owner->email)->assertSee('Leave folder')
+            ->assertDontSeeHtml('data-testid="folder-name-input"')->assertDontSeeHtml('data-testid="folder-save"')->assertDontSeeHtml('data-testid="edit-delete"')->assertDontSeeHtml('wire:submit.prevent="invite"');
+        $modal->set('name', 'Hacked')->call('save')->assertHasErrors('name');
+        $this->assertSame('Family', $this->family->fresh()->name);
+    }
+
     public function test_move_modal_lists_the_tree_without_the_folder_itself_and_its_descendants_and_moves(): void
     {
         $other = $this->service->createSubfolder($this->owner, $this->family, 'Other');
@@ -289,7 +354,7 @@ class FolderPagesTest extends TestCase
         $modal = Livewire::actingAs($this->owner)->test(MoveFolder::class, ['folderId' => $this->y2025->id]);
         $modal->assertSee('Family')->assertSee('Other')->assertDontSee('Holiday')->assertDontSee('Elsewhere')->assertDontSeeHtml('>2025<');
 
-        $modal->call('moveTo', $other->id)->assertHasNoErrors();
+        $modal->call('moveTo', $other->id)->assertHasNoErrors()->assertRedirect(route('collection.type.show', ['albums', $this->y2025->id]));
         $this->assertSame($other->id, $this->y2025->fresh()->parent_id);
     }
 

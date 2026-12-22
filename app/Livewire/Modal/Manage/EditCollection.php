@@ -29,6 +29,8 @@ class EditCollection extends ModalComponent
 
     public function save()
     {
+        if(!$this->mayRename()) return $this->addError('name', 'You are not allowed to do that');
+
         if($this->collectionType === 'album') {
             try {
                 app(AlbumService::class)->rename(Auth::user(), $this->collection, $this->name);
@@ -41,6 +43,7 @@ class EditCollection extends ModalComponent
             $this->collection->update(['name' => $this->name]);
         }
         $this->dispatch('collectionEdited', $this->name);
+        $this->dispatch('folderChanged'); // the left bar shows the new name
         $this->closeModal();
     }
 
@@ -57,6 +60,23 @@ class EditCollection extends ModalComponent
         }
         $this->dispatch('collectionDeleted', $this->name);
         $this->closeModal();
+    }
+
+    /** Renaming: owner and managers for a folder; categories are always the owner's. Others only see the people. */
+    public function mayRename(): bool
+    {
+        if(!isset($this->collection)) return false;
+        if($this->collectionType !== 'album') return true;
+
+        return app(ImageAccess::class)->albumCan(Auth::user(), $this->collection, AlbumAbility::Rename);
+    }
+
+    /** Moving: subfolders only (a root stays a root), for owner and managers. */
+    public function mayMove(): bool
+    {
+        if(!isset($this->collection) || $this->collectionType !== 'album' || $this->collection->isRoot()) return false;
+
+        return app(ImageAccess::class)->albumCan(Auth::user(), $this->collection, AlbumAbility::ManageFolders);
     }
 
     /** Owner and managers delete subfolders; only the owner deletes a root. Categories are always the owner's. */
