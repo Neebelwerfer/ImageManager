@@ -125,6 +125,46 @@ class AlbumService
         $this->guardingNameClash(fn () => $folder->update(['parent_id' => $newParent->id]), $folder->name);
     }
 
+    /** This folder's id plus the ids of every folder below it (all levels), for searching a tree. */
+    public function idsInTree(User $actor, Album $folder): array
+    {
+        $folder = $this->resolve($actor, $folder);
+
+        return [$folder->id, ...$this->descendantIds($this->treeRows($folder->root_id), $folder->id)];
+    }
+
+    /** Folders below $folder (all levels) whose name contains any of the terms, ignoring case. Empty terms match nothing. */
+    public function searchBelow(User $actor, Album $folder, array $terms)
+    {
+        $ids = array_slice($this->idsInTree($actor, $folder), 1);
+        $terms = array_values(array_filter($terms, fn ($term) => $term !== ''));
+        if($ids === [] || $terms === []) return Album::whereRaw('1 = 0');
+
+        return Album::whereIn('albums.id', $ids)->where(function ($query) use ($terms) {
+            foreach($terms as $term)
+            {
+                // Escape LIKE wildcards so a typed % or _ is searched for literally.
+                $query->orWhere('albums.name', 'ilike', '%' . addcslashes($term, '\\%_') . '%');
+            }
+        });
+    }
+
+    /** Folders from the root down to (not including) $folder, for the breadcrumb. */
+    public function ancestors(User $actor, Album $folder): array
+    {
+        $folder = $this->resolve($actor, $folder);
+        $tree = Album::where('root_id', $folder->root_id)->get(['id', 'name', 'parent_id', 'root_id', 'owner_id'])->keyBy('id');
+        $chain = [];
+        $parentId = $folder->parent_id;
+        while($parentId !== null && isset($tree[$parentId]) && count($chain) < Album::MAX_DEPTH_LEVELS)
+        {
+            array_unshift($chain, $tree[$parentId]);
+            $parentId = $tree[$parentId]->parent_id;
+        }
+
+        return $chain;
+    }
+
     /** How many folders sit below this one (all levels), for the delete confirm. */
     public function subfolderCount(User $actor, Album $folder): int
     {

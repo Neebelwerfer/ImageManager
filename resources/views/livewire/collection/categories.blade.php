@@ -13,9 +13,6 @@
                 <x-button class="self-end px-4 mr-4 h-fit" wire:click="$dispatch('openModal', {component: 'modal.image.create-relation-classification', arguments: {'type': 'category'} })">Create Category</x-button>
             </div>
 
-            <div>
-                {{ $categories->links() }}
-            </div>
         </x-slot>
         @if($categories->isEmpty())
             <div class="flex items-center justify-center w-full h-full">
@@ -32,5 +29,6 @@
                 </x-grid.image-card>
             @endforeach
         @endif
+        <div style="grid-column: 1 / -1">{{ $categories->links('pagination.pages') }}</div>
     </x-grid>
 </div>

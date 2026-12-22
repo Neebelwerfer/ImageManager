@@ -38,10 +38,25 @@ class Participants extends ModalComponent
         return Album::accessibleBy(Auth::id())->with(['owner', 'shares.user'])->find($this->albumId);
     }
 
+    // The people of a folder are the people of its root: a subfolder shows them read-only.
+    #[Computed()]
+    public function treeRoot(): ?Album
+    {
+        if($this->album === null) return null;
+
+        return Album::accessibleBy(Auth::id())->with(['owner', 'shares.user'])->find($this->album->root_id ?? $this->album->id);
+    }
+
+    #[Computed()]
+    public function isSubfolder(): bool
+    {
+        return $this->album !== null && !$this->album->isRoot();
+    }
+
     #[Computed()]
     public function canManage(): bool
     {
-        return $this->album !== null && app(ImageAccess::class)->albumCan(Auth::user(), $this->album, AlbumAbility::ManageParticipants);
+        return $this->album !== null && $this->album->isRoot() && app(ImageAccess::class)->albumCan(Auth::user(), $this->album, AlbumAbility::ManageParticipants);
     }
 
     #[Computed()]

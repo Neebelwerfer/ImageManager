@@ -114,7 +114,7 @@ class UploadCollectionSelectionTest extends TestCase
         $this->assertArrayHasKey('entry', $this->picker()->create('category', 'Pets'));
         $this->assertArrayHasKey('entry', $this->picker()->create('album', 'Pets'));
         $this->assertSame(['error' => 'Category already exists'], $this->picker()->create('category', 'Pets'));
-        $this->assertSame(['error' => 'Album already exists'], $this->picker()->create('album', 'Pets'));
+        $this->assertSame(['error' => 'A folder named "Pets" already exists here'], $this->picker()->create('album', 'Pets'));
         $this->assertSame(1, ImageCategory::owned($this->user->id)->count());
         $this->assertSame(1, Album::owned($this->user->id)->count());
     }

@@ -79,6 +79,37 @@ class Album extends Model
         return $level;
     }
 
+    /** "Family / 2025": the names of the folders above this one, root first (empty for a root). For labels in lists. */
+    public function parentPathLabel() : string
+    {
+        $names = [];
+        $parentId = $this->parent_id;
+        while ($parentId !== null && count($names) < self::MAX_DEPTH_LEVELS) {
+            $parent = static::find($parentId, ['id', 'name', 'parent_id']);
+            if ($parent === null) break;
+            array_unshift($names, $parent->name);
+            $parentId = $parent->parent_id;
+        }
+
+        return implode(' / ', $names);
+    }
+
+    /** One of the folder's own images as its cover, remembered for an hour. Callers have checked access to the folder. */
+    public function coverImage() : ?Image
+    {
+        $key = 'album-thumbnail-' . $this->id;
+        $uuid = \Illuminate\Support\Facades\Cache::get($key);
+        $image = $uuid ? $this->images()->whereKey($uuid)->first() : null; // a cached image may have left the folder
+
+        if ($image === null) {
+            $image = $this->images()->first();
+            if ($image === null) return null;
+            \Illuminate\Support\Facades\Cache::set($key, $image->uuid, 3600);
+        }
+
+        return $image;
+    }
+
     public function scopeRoots($query)
     {
         $query->whereNull('albums.parent_id');

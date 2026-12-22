@@ -58,10 +58,12 @@ class CollectionSelection extends Component
             }
             $created = app(CategoryService::class)->create($user, $name);
         } elseif ($type === 'album') {
-            if (Album::owned($user->id)->where('name', $name)->exists()) {
-                return ['error' => 'Album already exists'];
+            // A new top-level folder; the service refuses a name the user already has at the top level (ignoring case).
+            try {
+                $created = app(\App\Services\AlbumService::class)->createRoot($user, $name);
+            } catch (\Exception $e) {
+                return ['error' => $e->getMessage()];
             }
-            $created = Album::create(['name' => $name, 'owner_id' => $user->id]);
         } else {
             return ['error' => 'Unknown type.'];
         }

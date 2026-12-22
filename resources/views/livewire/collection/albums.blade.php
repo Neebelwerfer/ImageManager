@@ -7,19 +7,16 @@
                         <label for="name" class="">Name</label>
                     </div>
                     <div>
-                        <input type="text" class="text-black form-control" wire:model.live="name" placeholder="Name..."/>
+                        <input type="text" class="text-black form-control" wire:model.live="name" placeholder="Folder name..."/>
                     </div>
                 </div>
-                <x-button class="self-end px-4 mr-4 h-fit" wire:click="$dispatch('openModal', {component: 'modal.image.create-relation-classification', arguments: {'type': 'album'} })">Create Album</x-button>
+                <x-button class="self-end px-4 mr-4 h-fit" wire:click="$dispatch('openModal', {component: 'modal.image.create-relation-classification', arguments: {'type': 'album'} })">Create Folder</x-button>
             </div>
 
-            <div>
-                {{ $albums->links() }}
-            </div>
         </x-slot>
         @if($albums->isEmpty())
             <div class="flex items-center justify-center w-full h-full">
-                <h1 class="text-2xl font-semibold leading-tight text-gray-800 dark:text-gray-200">No albums found</h1>
+                <h1 class="text-2xl font-semibold leading-tight text-gray-800 dark:text-gray-200">No folders found</h1>
             </div>
         @else
             @foreach ($albums as $album)
@@ -27,14 +24,9 @@
                     @php($sharedHeadingShown = true)
                     <h2 class="col-span-5 text-lg font-semibold text-gray-800 dark:text-gray-200">Shared with me</h2>
                 @endif
-                <x-grid.image-card :image="$this->getImageFromAlbum($album)" owned="{{ $album->owner_id == Auth::user()->id }}" route="{{ route('collection.type.show', [ 'albums', $album->id]) }}">
-                    <div class="absolute inset-0 flex items-end">
-                        <div class="flex justify-center w-full border-t border-gray-700 bg-slate-800/80">
-                        {{ $album->name }}@if($album->owner_id !== Auth::id()) <span class="ml-1 text-xs text-teal-300">· shared by {{ $album->owner->name }} ({{ $album->owner->email }})</span>@endif
-                        </div>
-                    </div>
-                </x-grid.image-card>
+                <x-folder-card :album="$album" :show-path="trim($name) !== ''" wire:key="folder-{{ $album->id }}" />
             @endforeach
         @endif
+        <div style="grid-column: 1 / -1">{{ $albums->links('pagination.pages') }}</div>
     </x-grid>
 </div>

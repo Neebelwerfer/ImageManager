@@ -5,12 +5,15 @@
 
     <x-slot name="content">
         <div class="flex flex-col gap-3">
+            @if($this->isSubfolder)
+                <p class="text-sm opacity-80" data-testid="people-through-root">Shared through {{ $this->treeRoot->name }}. Change who has access on that folder.</p>
+            @endif
             <ul class="space-y-1">
                 <li class="flex items-center justify-between gap-2 pb-1 border-b border-gray-600">
-                    <span>{{ $this->album->owner->name }} <span class="text-sm opacity-70">({{ $this->album->owner->email }})</span></span>
+                    <span>{{ $this->treeRoot->owner->name }} <span class="text-sm opacity-70">({{ $this->treeRoot->owner->email }})</span></span>
                     <span class="text-sm font-semibold">Owner</span>
                 </li>
-                @foreach($this->album->shares as $share)
+                @foreach($this->treeRoot->shares as $share)
                     <li class="flex items-center justify-between gap-2" wire:key="share-{{ $share->id }}">
                         <span>{{ $share->user->name }} <span class="text-sm opacity-70">({{ $share->user->email }})</span></span>
                         <span class="flex items-center gap-2">
@@ -20,7 +23,7 @@
                                         <option value="{{ $role->value }}" @selected($share->role === $role)>{{ ucfirst($role->value) }}</option>
                                     @endforeach
                                 </select>
-                                <button class="px-1 rounded hover:bg-slate-600" title="Remove" wire:confirm="Remove {{ $share->user->name }}? Images they added leave the album." wire:click="remove({{ $share->shared_with_user_id }})">&times;</button>
+                                <button class="px-1 rounded hover:bg-slate-600" title="Remove" wire:confirm="Remove {{ $share->user->name }}? Images they added leave the folder." wire:click="remove({{ $share->shared_with_user_id }})">&times;</button>
                             @else
                                 <span class="text-sm">{{ ucfirst($share->role->value) }}</span>
                             @endif
@@ -50,8 +53,8 @@
     <x-slot name="buttons">
         <div class="flex flex-row justify-between w-full gap-2">
             <x-button wire:click="closeModal">Close</x-button>
-            @unless($this->isOwner)
-                <x-button variant="danger" wire:confirm="Leave this album? Images you added leave it too." wire:click="leave">Leave album</x-button>
+            @unless($this->isOwner || $this->isSubfolder)
+                <x-button variant="danger" wire:confirm="Leave this folder? Images you added leave it too." wire:click="leave">Leave folder</x-button>
             @endunless
         </div>
     </x-slot>

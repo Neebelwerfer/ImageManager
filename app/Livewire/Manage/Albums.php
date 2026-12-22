@@ -3,6 +3,8 @@
 namespace App\Livewire\Manage;
 
 use App\Models\Album;
+use App\Services\AlbumService;
+use Exception;
 use Illuminate\Support\Facades\Auth;
 use Livewire\Attributes\Layout;
 use Livewire\Attributes\Validate;
@@ -33,21 +35,20 @@ class Albums extends Component
     {
         $this->validate();
 
-        if(Album::where('name', $this->name)->where('owner_id', Auth::user()->id)->exists()) {
-            return $this->addError('name', 'Album already exists');
+        try {
+            app(AlbumService::class)->createRoot(Auth::user(), $this->name);
+        } catch (Exception $e) {
+            return $this->addError('name', $e->getMessage());
         }
-
-        Album::create([
-            'name' => $this->name,
-            'owner_id' => Auth::user()->id
-        ]);
+        $this->name = '';
     }
 
     public function render()
     {
         return view('livewire.manage.albums',
             [
-                'albums' => Album::owned(Auth::user()->id)->paginate(50)
+                // Every folder of the owner, flat and sorted by name; the cards show the path above a subfolder.
+                'albums' => Album::owned(Auth::user()->id)->orderByRaw('lower(name)')->paginate(50)
             ]);
     }
 }

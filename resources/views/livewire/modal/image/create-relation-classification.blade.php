@@ -1,6 +1,6 @@
 <x-modal formAction="save">
     <x-slot name="title">
-        Create {{ $type }}
+        Create {{ $type === 'album' ? 'folder' : $type }}
     </x-slot>
 
     <x-slot name="content">

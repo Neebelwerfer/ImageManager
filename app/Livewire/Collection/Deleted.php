@@ -30,7 +30,7 @@ class Deleted extends Component
 
         $this->notice = $result['restored'] . ' ' . ($result['restored'] === 1 ? 'image' : 'images') . ' restored.';
         if ($result['dropped_albums'] !== []) {
-            $this->notice .= ' Not put back in these albums, because you may no longer add images to them: ' . implode(', ', $result['dropped_albums']) . '.';
+            $this->notice .= ' Not put back in these folders, because you may no longer add images to them: ' . implode(', ', $result['dropped_albums']) . '.';
         }
         $this->afterChange();
     }

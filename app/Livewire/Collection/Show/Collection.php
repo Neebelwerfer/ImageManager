@@ -6,7 +6,9 @@ use App\Models\Image;
 use App\Component\CollectionView;
 use App\DTO\Traits\SearchTraitDTO;
 use App\Models\Album;
+use App\Services\AlbumService;
 use App\Services\ImageAccess;
+use App\Support\Enums\AlbumAbility;
 use App\Support\Enums\AlbumRole;
 use App\Models\ImageCategory;
 use App\Models\Tags;
@@ -30,6 +32,9 @@ class Collection extends CollectionView
     public $collectionID;
     #[Locked]
     public $collectionName;
+    // Where "Back" and a deleted subfolder lead to: the folder above, or null for a root and for categories.
+    #[Locked]
+    public ?int $parentFolderId = null;
 
     #[Locked]
     public $searchTraits = [];
@@ -67,6 +72,7 @@ class Collection extends CollectionView
             }
 
             $this->collectionName = $res->name;
+            $this->parentFolderId = $res->parent_id;
         }
 
         $this->updateImages();
@@ -82,10 +88,61 @@ class Collection extends CollectionView
         return $album === null ? null : app(ImageAccess::class)->albumRole(Auth::user(), $album);
     }
 
+    #[Computed()]
+    public function album(): ?Album
+    {
+        if($this->collectionType !== 'albums') return null;
+
+        return Album::accessibleBy(Auth::id())->find($this->collectionID);
+    }
+
+    /** Can the current user do this in the folder they are looking at? */
+    public function may(AlbumAbility $ability): bool
+    {
+        $album = $this->album;
+
+        return $album !== null && app(ImageAccess::class)->albumCan(Auth::user(), $album, $ability);
+    }
+
+    /** Owner and managers shape a tree; only the owner deletes a root. */
+    public function mayDeleteFolder(): bool
+    {
+        return $this->album !== null && $this->may($this->album->isRoot() ? AlbumAbility::Delete : AlbumAbility::ManageFolders);
+    }
+
+    /** @return Album[] the folders above this one, root first (empty for a root) */
+    #[Computed()]
+    public function breadcrumb(): array
+    {
+        $album = $this->album;
+
+        return $album === null ? [] : app(AlbumService::class)->ancestors(Auth::user(), $album);
+    }
+
+    // The folder tree in the left bar narrows to matching folders while a search is typed.
+    public function filter()
+    {
+        parent::filter();
+        if($this->collectionType === 'albums') $this->dispatch('folderSearchChanged', text: (string) $this->tags);
+    }
+
     public function goBack()
     {
+        if($this->collectionType == 'albums' && $this->parentFolderId !== null)
+        {
+            return redirect()->route('collection.type.show', ['albums', $this->parentFolderId]);
+        }
+
         $route = $this->collectionType == 'albums' ? 'album' : 'category';
         return redirect()->route('collection.' . $route, );
+    }
+
+    // A folder was created, moved or deleted from a modal: reload this page's lists.
+    #[On('folderChanged')]
+    public function folderChanged()
+    {
+        unset($this->breadcrumb, $this->album);
+        $this->updateImages();
     }
 
     #[On('collectionEdited')]
@@ -112,8 +169,14 @@ class Collection extends CollectionView
             $images = Tags::sortTags($query, $this->tags)->paginate(20);
         }
         else if($this->collectionType == 'albums') {
-            $query = Image::visibleTo(Auth::id())->whereHas('albums', function ($query) {
-                $query->where('album_id', $this->collectionID);
+            // No search: the images filed in this folder itself. A search looks in this folder and everything below it.
+            $album = $this->album;
+            abort_if($album === null, 404);
+            $folderIds = trim((string) $this->tags) === ''
+                ? [$album->id]
+                : app(AlbumService::class)->idsInTree(Auth::user(), $album);
+            $query = Image::visibleTo(Auth::id())->whereHas('albums', function ($query) use ($folderIds) {
+                $query->whereIn('albums.id', $folderIds);
             });
 
             $images = Tags::sortTags($query, $this->tags)->paginate(20);

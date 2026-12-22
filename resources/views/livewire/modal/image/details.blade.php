@@ -53,7 +53,7 @@
 
                 <div class="min-w-0">
                     <div class="flex items-center gap-2 pb-1 border-b border-black">
-                        <h1 class="font-semibold">Albums</h1>
+                        <h1 class="font-semibold">Folders</h1>
                         @if($this->isOwner)
                         <x-button class="!mt-0 !py-0 !px-2 text-sm" wire:click="$dispatch('openModal', {component: 'modal.upload.edit-relations', arguments: ['album']})">Edit</x-button>
                         @endif

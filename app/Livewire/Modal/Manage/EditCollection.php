@@ -4,6 +4,10 @@ namespace App\Livewire\Modal\Manage;
 
 use App\Models\Album;
 use App\Services\AlbumService;
+use App\Services\ImageAccess;
+use App\Support\Enums\AlbumAbility;
+use Exception;
+use Illuminate\Auth\Access\AuthorizationException;
 use App\Models\ImageCategory;
 use Illuminate\Support\Facades\Auth;
 use Livewire\Attributes\Computed;
@@ -26,7 +30,13 @@ class EditCollection extends ModalComponent
     public function save()
     {
         if($this->collectionType === 'album') {
-            app(AlbumService::class)->rename(Auth::user(), $this->collection, $this->name);
+            try {
+                app(AlbumService::class)->rename(Auth::user(), $this->collection, $this->name);
+            } catch (AuthorizationException $e) {
+                return $this->addError('name', 'You are not allowed to do that');
+            } catch (Exception $e) {
+                return $this->addError('name', $e->getMessage());
+            }
         } else {
             $this->collection->update(['name' => $this->name]);
         }
@@ -37,12 +47,36 @@ class EditCollection extends ModalComponent
     public function delete()
     {
         if($this->collectionType === 'album') {
-            app(AlbumService::class)->delete(Auth::user(), $this->collection);
+            try {
+                app(AlbumService::class)->delete(Auth::user(), $this->collection);
+            } catch (AuthorizationException $e) {
+                return $this->addError('name', 'You are not allowed to do that');
+            }
         } else {
             $this->collection->delete();
         }
         $this->dispatch('collectionDeleted', $this->name);
         $this->closeModal();
+    }
+
+    /** Owner and managers delete subfolders; only the owner deletes a root. Categories are always the owner's. */
+    public function mayDelete(): bool
+    {
+        if(!isset($this->collection)) return false;
+        if($this->collectionType !== 'album') return true;
+
+        return app(ImageAccess::class)->albumCan(Auth::user(), $this->collection, $this->collection->isRoot() ? AlbumAbility::Delete : AlbumAbility::ManageFolders);
+    }
+
+    /** Words for the delete confirm: how many subfolders go with it. */
+    public function deleteConfirmText(): string
+    {
+        if($this->collectionType !== 'album') return 'Delete this ' . $this->collectionType . '?';
+
+        $count = app(AlbumService::class)->subfolderCount(Auth::user(), $this->collection);
+        $with = $count === 0 ? '' : ' and its ' . $count . ' ' . \Illuminate\Support\Str::plural('subfolder', $count);
+
+        return 'Delete "' . $this->collection->name . '"' . $with . '? Images stay in your library.';
     }
 
     public function mount($collectionId, $collectionType)

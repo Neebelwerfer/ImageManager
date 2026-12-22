@@ -18,8 +18,6 @@
                     </div>
                 @endif
 
-                <div class="my-2">{{ $this->images->links() }}</div>
-
                 @if ($this->images->isNotEmpty())
                     <div class="flex flex-row items-center gap-2">
                         <x-button class="h-fit" type="button" x-on:click="toggleAll()" data-testid="deleted-select-all"><span x-text="allSelected() ? 'Deselect all' : 'Select all'"></span></x-button>
@@ -46,5 +44,6 @@
         @empty
             <div class="col-span-full p-4" data-testid="deleted-empty" style="grid-column: 1 / -1">Nothing deleted recently.</div>
         @endforelse
+        <div style="grid-column: 1 / -1">{{ $this->images->links('pagination.pages') }}</div>
     </x-grid>
 </div>

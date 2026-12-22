@@ -1,0 +1,74 @@
+<?php
+
+namespace App\Livewire\Modal\Album;
+
+use App\Models\Album;
+use App\Services\AlbumService;
+use Exception;
+use Illuminate\Auth\Access\AuthorizationException;
+use Illuminate\Support\Facades\Auth;
+use Livewire\Attributes\Locked;
+use LivewireUI\Modal\ModalComponent;
+
+// "Move to...": pick another folder of the same tree. AlbumService::move re-checks every rule (rights, cycles, depth, names).
+class MoveFolder extends ModalComponent
+{
+    #[Locked]
+    public int $folderId;
+
+    public function mount(int $folderId)
+    {
+        $this->folderId = $folderId;
+        abort_if($this->folder() === null, 404);
+    }
+
+    private function folder(): ?Album
+    {
+        return Album::accessibleBy(Auth::id())->find($this->folderId);
+    }
+
+    /** Folders of the same tree in tree order, each with its indent level; the folder itself and everything below it are left out. */
+    private function targets(Album $folder): array
+    {
+        $excluded = app(AlbumService::class)->idsInTree(Auth::user(), $folder);
+        $byParent = Album::where('root_id', $folder->root_id)->orderByRaw('lower(name)')->get(['id', 'name', 'parent_id'])->groupBy(fn ($row) => $row->parent_id ?? 0);
+
+        $list = [];
+        $walk = function (int $parentKey, int $indent) use (&$walk, &$list, $byParent, $excluded) {
+            foreach ($byParent->get($parentKey, []) as $row) {
+                if (in_array($row->id, $excluded, true)) continue;
+                $list[] = ['id' => $row->id, 'name' => $row->name, 'indent' => $indent];
+                $walk($row->id, $indent + 1);
+            }
+        };
+        $walk(0, 0);
+
+        return $list;
+    }
+
+    public function moveTo(int $parentId)
+    {
+        $folder = $this->folder();
+        $parent = $folder === null ? null : Album::accessibleBy(Auth::id())->find($parentId);
+        abort_if($folder === null || $parent === null, 404);
+
+        try {
+            app(AlbumService::class)->move(Auth::user(), $folder, $parent);
+        } catch (AuthorizationException $e) {
+            return $this->addError('move', 'You are not allowed to do that');
+        } catch (Exception $e) {
+            return $this->addError('move', $e->getMessage());
+        }
+
+        $this->dispatch('folderChanged');
+        $this->closeModal();
+    }
+
+    public function render()
+    {
+        $folder = $this->folder();
+        abort_if($folder === null, 404);
+
+        return view('livewire.modal.album.move-folder', ['folder' => $folder, 'targets' => $this->targets($folder)]);
+    }
+}

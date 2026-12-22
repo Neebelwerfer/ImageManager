@@ -15,9 +15,6 @@
                         <button class="p-1 mx-3 border rounded btn hover:bg-gray-400 hover:dark:bg-gray-500" type="button" x-on:click="changeSelectMode" :class="$wire.editMode ? 'bg-gray-500' : 'bg-gray-700'">Edit</button>
                     </div>
                 </form>
-                <div class="my-2">
-                    {{ $this->images->links() }}
-                </div>
                 <template x-if="$wire.editMode">
                     <div class="flex flex-row ml-3">
                         <x-button class="h-fit" x-on:click='selectAll(true)'  x-show="!allSelected">Select All</x-button>
@@ -29,7 +26,7 @@
                             <x-slot name="content">
                                 <div class="flex flex-col mx-0.5">
                                     <button class="p-1 bg-gray-700 border rounded border-slate-600 dark:bg-slate-700 hover:bg-gray-400 hover:dark:bg-gray-500">Change Category</button>
-                                    <button class="p-1 bg-gray-700 border rounded border-slate-600 dark:bg-slate-700 hover:bg-gray-400 hover:dark:bg-gray-500">Add To Album</button>
+                                    <button class="p-1 bg-gray-700 border rounded border-slate-600 dark:bg-slate-700 hover:bg-gray-400 hover:dark:bg-gray-500">Add To Folder</button>
                                     <button class="p-1 bg-red-700 border rounded border-slate-600 hover:bg-red-400" wire:confirm='Are you sure you want to delete selected images?' wire:click='deleteSelected'>Delete</button>
                                 </div>
                             </x-slot>
@@ -43,5 +40,6 @@
             <x-grid.image-card-button :image="$image" wire:model="selectedImages.{{ $image->uuid }}" x-on:click="onClick('{{ $image->uuid }}', () => Livewire.navigate('{{ route('image.show', $image->uuid) }}'))"
                 owned="{{ $image->owner_id == Auth::user()->id }}" wire:key='grid-{{ $image->uuid }}' />
         @endforeach
+        <div style="grid-column: 1 / -1">{{ $this->images->links('pagination.pages') }}</div>
     </x-grid>
 </div>

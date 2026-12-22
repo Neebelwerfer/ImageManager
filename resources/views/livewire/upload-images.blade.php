@@ -57,7 +57,7 @@
             <span class="ml-2 text-sm" x-text="cards.length + ' images' + (selectedCount() > 0 ? ' · ' + selectedCount() + ' selected' : '') + (unsupportedCount() ? ' · ' + unsupportedCount() + ' can\'t be used' : '')"></span>
         </div>
 
-        <div class="p-8 text-center" x-show="cards.length === 0" data-testid="empty-hint">Add images to begin. Click a card to select it, then set category, tags and albums for the selection.</div>
+        <div class="p-8 text-center" x-show="cards.length === 0" data-testid="empty-hint">Add images to begin. Click a card to select it, then set category, tags and folders for the selection.</div>
         <div class="flex flex-row flex-wrap gap-2 p-2" data-testid="cards">
             <template x-for="card in cards" :key="card.id">
                 <div class="relative overflow-hidden bg-black border shadow-md cursor-pointer group shadow-black"
@@ -101,7 +101,7 @@
                             </template>
                             <span x-show="card.tags.length === 0" class="text-sm">None</span>
                         </div>
-                        <div class="mb-1 font-semibold">Albums</div>
+                        <div class="mb-1 font-semibold">Folders</div>
                         <div class="flex flex-wrap gap-1">
                             <template x-for="album in card.albums" :key="album.id">
                                 <span class="flex items-center gap-1 py-1 pl-2 pr-1 text-sm bg-gray-700 rounded">
