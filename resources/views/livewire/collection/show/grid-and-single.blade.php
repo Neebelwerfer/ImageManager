@@ -1,13 +1,13 @@
 <div class="relative w-full h-full overflow-hidden" x-data="collectionShow($wire.entangle('count'), $wire.entangle('gridView'))">
     @if(isset($collectionName))
     <x-slot name="header">
-        <h2 class="text-xl font-semibold leading-tight text-gray-800 dark:text-gray-200">
+        <h2 class="text-xl font-semibold leading-tight text-ink">
             @if($collectionType === 'albums')
-                <nav class="flex flex-wrap items-center gap-1" data-testid="breadcrumb">
-                    <a class="hover:underline" href="{{ route('collection.album') }}" wire:navigate>Folders</a>
+                <nav class="flex items-center gap-1 overflow-x-auto whitespace-nowrap md:flex-wrap md:overflow-visible md:whitespace-normal" data-testid="breadcrumb">
+                    <a class="inline-flex items-center hover:underline min-h-11 md:min-h-0" href="{{ route('collection.album') }}" wire:navigate>Folders</a>
                     @foreach($this->breadcrumb as $ancestor)
                         <span class="opacity-60">/</span>
-                        <a class="hover:underline" data-testid="breadcrumb-link" href="{{ route('collection.type.show', ['albums', $ancestor->id]) }}" wire:navigate>{{ $ancestor->name }}</a>
+                        <a class="inline-flex items-center hover:underline min-h-11 md:min-h-0" data-testid="breadcrumb-link" href="{{ route('collection.type.show', ['albums', $ancestor->id]) }}" wire:navigate>{{ $ancestor->name }}</a>
                     @endforeach
                     <span class="opacity-60">/</span>
                     <span data-testid="breadcrumb-current">{{ $collectionName }}</span>
@@ -20,40 +20,45 @@
     @endif
 
     <div class="relative flex flex-col h-full" x-data="multiSelect($wire.entangle('selectedImages'))">
-        {{-- Row 1: how to look (back, grid or single, Details). Row 2: the folder or category. Search and selecting sit right above the grid. --}}
-        <div class="flex flex-row flex-wrap items-end gap-3 px-4 pt-2" data-testid="toolbar-images">
-            <x-tool-button wire:click="goBack()" data-testid="back-button">Back</x-tool-button>
-            <div class="flex flex-row">
-                <x-tool-button id="Grid" class="rounded-r-none" x-on:click="gridView = true" x-bind:class="gridView ? '!bg-slate-400 dark:!bg-gray-500' : ''">Grid</x-tool-button>
-                <x-tool-button id="Single" class="rounded-l-none" x-on:click="gridView = false" x-bind:class="!gridView ? '!bg-slate-400 dark:!bg-gray-500' : ''">Single</x-tool-button>
+        {{-- One top row: Back on the left, Grid | Single in the middle, the folder's own button (and Details in single mode) on the right. Search and selecting sit right above the grid. --}}
+        <div class="grid items-center w-full grid-cols-[1fr_auto_1fr] gap-2 px-4 pt-2 pb-2 mx-auto md:w-10/12" data-testid="toolbar-images">
+            <div class="flex justify-start">
+                <x-tool-button wire:click="goBack()" data-testid="back-button">Back</x-tool-button>
             </div>
-            <div class="flex-1"></div>
-            {{-- Details sits at the right of this row in single mode; the search and selecting live right above the grid. --}}
-            @if(count($this->images) > 0)
-                <x-tool-button x-show="!gridView" x-cloak wire:click="$dispatch('openModal', {component: 'modal.image.details', arguments: {imageUuid: '{{ $this->images[$count]->uuid }}', source: '{{ $collectionType }}'}})" data-testid="details-button">Details</x-tool-button>
-            @endif
+            <div class="flex flex-row">
+                <x-tool-button id="Grid" class="rounded-r-none" x-on:click="gridView = true" x-bind:class="gridView ? '!bg-accent !text-on-accent ' : ''">Grid</x-tool-button>
+                <x-tool-button id="Single" class="rounded-l-none" x-on:click="gridView = false" x-bind:class="!gridView ? '!bg-accent !text-on-accent ' : ''">Single</x-tool-button>
+            </div>
+            <div class="flex flex-row justify-end gap-2" data-testid="toolbar-collection">
+                @if(count($this->images) > 0)
+                    <x-tool-button x-show="!gridView" x-cloak wire:click="$dispatch('openModal', {component: 'modal.image.details', arguments: {imageUuid: '{{ $this->images[$count]->uuid }}', source: '{{ $collectionType }}'}})" data-testid="details-button">Details</x-tool-button>
+                @endif
+                {{-- Everyone with access can open it: rename, move and delete only for those who may; the people (and Leave) for all. On a phone it makes room for Details in single mode. --}}
+                @if($collectionType === 'categories')
+                    <x-tool-button class="!px-2 md:!px-3" x-bind:class="!gridView ? 'max-md:hidden' : ''" data-testid="edit-folder" wire:click="$dispatch('openModal', {component: 'modal.manage.edit-collection', arguments: {'collectionId': '{{ $collectionID }}', 'collectionType': 'categories'} })">Edit category</x-tool-button>
+                @else
+                    <x-tool-button class="!px-2 md:!px-3" x-bind:class="!gridView ? 'max-md:hidden' : ''" data-testid="edit-folder" wire:click="$dispatch('openModal', {component: 'modal.manage.edit-collection', arguments: {'collectionId': '{{ $collectionID }}', 'collectionType': 'albums'} })">Manage folder</x-tool-button>
+                @endif
+            </div>
         </div>
-
-        <div class="flex flex-row flex-wrap items-center gap-2 px-4 pt-2 pb-2" data-testid="toolbar-collection">
-            <span class="text-sm opacity-70">{{ $collectionType === 'albums' ? 'Folder' : 'Category' }}</span>
-            {{-- Everyone with access can open it: rename, move and delete only for those who may; the people (and Leave) for all. --}}
-            @if($collectionType === 'categories')
-                <x-tool-button data-testid="edit-folder" wire:click="$dispatch('openModal', {component: 'modal.manage.edit-collection', arguments: {'collectionId': '{{ $collectionID }}', 'collectionType': 'categories'} })">Edit category</x-tool-button>
-            @else
-                <x-tool-button data-testid="edit-folder" wire:click="$dispatch('openModal', {component: 'modal.manage.edit-collection', arguments: {'collectionId': '{{ $collectionID }}', 'collectionType': 'albums'} })">Manage folder</x-tool-button>
-            @endif        </div>
         <div x-show="gridView" class="flex justify-center">
-            <div class="flex flex-col justify-center w-10/12 justify-items-center">
+            <div class="flex flex-col justify-center w-full md:w-10/12 justify-items-center">
                 <x-grid>
                     <x-slot name="header">
                         <div>
-                            <form class="flex flex-row items-end gap-2 mx-3" wire:submit.prevent="filter" data-testid="toolbar-grid">
-                                <div class="flex flex-col flex-1">
+                            <form class="flex flex-row flex-wrap items-end gap-3 mx-3" wire:submit.prevent="filter" data-testid="toolbar-grid">
+                                <div class="flex flex-col w-full max-w-xl md:flex-1">
                                     <label class="text-xs opacity-80">{{ $collectionType === 'albums' ? 'Search this folder and below' : 'Tags' }}</label>
-                                    <input class="h-8 text-black" type="text" wire:model='tags' data-testid="folder-search">
+                                    <div class="flex">
+                                        <input class="flex-1 min-w-0 py-0 text-sm rounded-r-none h-11 md:h-8" type="text" wire:model='tags' data-testid="folder-search">
+                                        <x-tool-button type="submit" class="-ml-px rounded-l-none">Search</x-tool-button>
+                                    </div>
                                 </div>
-                                <x-tool-button type="submit">Search</x-tool-button>
-                                <x-tool-button x-on:click="changeSelectMode" x-bind:class="$wire.editMode ? '!bg-gray-500' : ''" data-testid="select-images">Select images</x-tool-button>
+                                @if($collectionType === 'albums')
+                                    {{-- Phones have no left bar with the folder tree: this opens it as a modal where a tap opens the folder. --}}
+                                    <x-tool-button class="md:hidden" data-testid="phone-folders" wire:click="$dispatch('openModal', {component: 'modal.album.folder-browser'})">Folders</x-tool-button>
+                                @endif
+                                <x-tool-button x-on:click="changeSelectMode" x-bind:class="$wire.editMode ? '!bg-accent !text-on-accent' : ''" data-testid="select-images">Select images</x-tool-button>
                             </form>
                             <template x-if="$wire.editMode">
                                 <div class="flex flex-row ml-3">
@@ -61,13 +66,13 @@
                                     <x-button class="h-fit" x-on:click='selectAll(false)' x-show="allSelected">Deselect All</x-button>
                                     <x-dropdown class="ml-2" align="left">
                                         <x-slot name="trigger">
-                                            <p class="p-1 mt-4 bg-gray-700 border rounded dark:bg-slate-700 hover:bg-gray-400 hover:dark:bg-gray-500">Options</p>
+                                            <button type="button" class="p-1 mt-4 bg-control border rounded  hover:bg-control-hover ">Options</button>
                                         </x-slot>
                                         <x-slot name="content">
                                             <div class="flex flex-col mx-0.5">
-                                                <button class="p-1 bg-gray-700 border rounded border-slate-600 dark:bg-slate-700 hover:bg-gray-400 hover:dark:bg-gray-500">Add To Category</button>
-                                                <button class="p-1 bg-gray-700 border rounded border-slate-600 dark:bg-slate-700 hover:bg-gray-400 hover:dark:bg-gray-500">Add To Folder</button>
-                                                <button class="p-1 bg-red-700 border rounded border-slate-600 hover:bg-red-400" wire:confirm='Are you sure you want to delete selected images?' wire:click='deleteSelected'>Delete</button>
+                                                <button class="p-1 bg-control border rounded border-line-strong  hover:bg-control-hover ">Add To Category</button>
+                                                <button class="p-1 bg-control border rounded border-line-strong  hover:bg-control-hover ">Add To Folder</button>
+                                                <button class="p-1 text-white bg-red-700 border rounded border-line-strong hover:bg-red-400" wire:confirm='Are you sure you want to delete selected images?' wire:click='deleteSelected'>Delete</button>
                                             </div>
                                         </x-slot>
                                     </x-dropdown>
@@ -85,7 +90,7 @@
                             @if(trim((string) $tags) !== '')
                                 No images match this search.
                             @elseif($this->hasSubfolders())
-                                No images in this folder yet. Its subfolders are in the folder list on the left.
+                                No images in this folder yet. Its subfolders are in the folder tree.
                             @else
                                 No images in this {{ $collectionType === 'albums' ? 'folder' : 'category' }} yet.
                             @endif
@@ -97,10 +102,10 @@
         </div>
 
         <div :class="!gridView ? '' : 'collapse'" class="h-full">
-            <button wire:click="previousImage" class="absolute z-30 left-0 w-20 h-full @if(!$this->gotPrevious()) bg-gray-600 @else bg-gray-900 hover:bg-gray-700 @endif border-l border-y"><</button>
-            <button wire:click="nextImage" class="absolute z-30 right-0 w-20 h-full @if(!$this->gotNext()) bg-gray-600 @else bg-gray-900 hover:bg-gray-700 @endif border-r border-y">></button>
+            <button wire:click="previousImage" class="absolute z-30 left-0 w-12 md:w-20 h-full @if(!$this->gotPrevious()) bg-control text-ink opacity-50 @else bg-page text-ink hover:bg-control-hover @endif border-l border-y"><</button>
+            <button wire:click="nextImage" class="absolute z-30 right-0 w-12 md:w-20 h-full @if(!$this->gotNext()) bg-control text-ink opacity-50 @else bg-page text-ink hover:bg-control-hover @endif border-r border-y">></button>
 
-            <div class="flex flex-col justify-center w-full h-full border-y"  x-on:keyup.left.window="$wire.previousImage()" x-on:keyup.right.window="$wire.nextImage()">
+            <div class="flex flex-col justify-center w-full h-full border-y"  x-on:keyup.left.window="$wire.previousImage()" x-on:keyup.right.window="$wire.nextImage()" x-on:touchstart.passive="touchStart($event)" x-on:touchend.passive="touchEnd($event, () => $wire.nextImage(), () => $wire.previousImage())">
                 <div class="flex flex-row justify-center h-full">
                     <div class="flex justify-center flex-grow-0">
                         @if(count($this->images) > 0)

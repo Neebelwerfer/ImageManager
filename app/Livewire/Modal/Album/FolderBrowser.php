@@ -1,0 +1,25 @@
+<?php
+
+namespace App\Livewire\Modal\Album;
+
+use App\Services\AlbumService;
+use Illuminate\Support\Facades\Auth;
+use LivewireUI\Modal\ModalComponent;
+
+/**
+ * The phone's "Folders" button: the folder tree in a modal where tapping a name OPENS that folder (the left bar with the
+ * tree does not fit on a phone). Same tree component as the pickers, in "open" mode.
+ */
+class FolderBrowser extends ModalComponent
+{
+    /** Every folder I can see, as one flat list; the browser builds the tree (see AlbumService::accessibleFolders). */
+    public function folders(): array
+    {
+        return app(AlbumService::class)->accessibleFolders(Auth::user());
+    }
+
+    public function render()
+    {
+        return view('livewire.modal.album.folder-browser', ['folders' => $this->folders()]);
+    }
+}

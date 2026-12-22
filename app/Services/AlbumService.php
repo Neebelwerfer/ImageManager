@@ -169,7 +169,21 @@ class AlbumService
      */
     public function addableFolders(User $user): array
     {
-        $folders = Album::addableBy($user->id)->with('owner:id,name')->get(['albums.id', 'albums.name', 'albums.parent_id', 'albums.root_id', 'albums.owner_id']);
+        return $this->pickerRows($user, Album::addableBy($user->id));
+    }
+
+    /**
+     * Every folder the user can see (any role, viewers too), in the same shape, for the phone's "Folders" modal that opens
+     * a folder. canAdd is still the right to create a subfolder there.
+     */
+    public function accessibleFolders(User $user): array
+    {
+        return $this->pickerRows($user, Album::accessibleBy($user->id));
+    }
+
+    private function pickerRows(User $user, $query): array
+    {
+        $folders = $query->with('owner:id,name')->get(['albums.id', 'albums.name', 'albums.parent_id', 'albums.root_id', 'albums.owner_id']);
         $parentOf = $folders->pluck('parent_id', 'id');
         $roleByRootId = AlbumShare::where('shared_with_user_id', $user->id)->get()->mapWithKeys(fn ($share) => [$share->album_id => $share->role]);
 

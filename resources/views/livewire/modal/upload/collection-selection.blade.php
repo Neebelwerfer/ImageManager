@@ -46,16 +46,16 @@
             >
                 <div class="grid grid-cols-3 gap-2 mt-2 rounded" data-testid="collection-entries">
                     <template x-for="entry in data" :key="entry.id">
-                        <button class="flex items-center justify-center w-full p-2 border rounded bg-slate-600 hover:bg-slate-500" x-on:click="$dispatch(context.type + eventName(), {selection: entry}); closeModal()">
+                        <button class="flex items-center justify-center w-full p-2 border rounded bg-control text-ink hover:bg-control-hover" x-on:click="$dispatch(context.type + eventName(), {selection: entry}); closeModal()">
                             <p x-text="entry.name">
                         </button>
                     </template>
                 </div>
-                <p x-show="data.length === 0" class="mt-2 text-gray-900">Nothing here yet. Create one below.</p>
-                <div class="flex flex-row items-center justify-center gap-3 mt-2 text-gray-900" x-show="pageCount > 1">
-                    <button type="button" class="px-2 py-1 text-white bg-gray-700 rounded disabled:opacity-50" data-testid="collection-prev" :disabled="page <= 1" x-on:click="load(page - 1)">Prev</button>
+                <p x-show="data.length === 0" class="mt-2 text-modal-ink">Nothing here yet. Create one below.</p>
+                <div class="flex flex-row items-center justify-center gap-3 mt-2 text-modal-ink" x-show="pageCount > 1">
+                    <button type="button" class="px-2 py-1 text-ink bg-control border rounded disabled:opacity-50" data-testid="collection-prev" :disabled="page <= 1" x-on:click="load(page - 1)">Prev</button>
                     <span data-testid="collection-page" x-text="'Page ' + page + ' of ' + pageCount"></span>
-                    <button type="button" class="px-2 py-1 text-white bg-gray-700 rounded disabled:opacity-50" data-testid="collection-next" :disabled="page >= pageCount" x-on:click="load(page + 1)">Next</button>
+                    <button type="button" class="px-2 py-1 text-ink bg-control border rounded disabled:opacity-50" data-testid="collection-next" :disabled="page >= pageCount" x-on:click="load(page + 1)">Next</button>
                 </div>
                 <template x-if="context.noOption != null && context.noOption">
                     <x-button wire:click="$dispatch(context.type + eventName(), {selection: []}); closeModal()">None</x-button>
@@ -113,8 +113,8 @@
                         }"
                         x-init="$nextTick(() => $refs.name.focus())"
                     >
-                        <label for="collection-create-name" class="text-gray-900">Name</label>
-                        <input type="text" id="collection-create-name" x-ref="name" x-model="name" data-testid="collection-create-name" placeholder="Name..." class="text-black rounded" x-on:keydown.enter.prevent="submit()">
+                        <label for="collection-create-name" class="text-modal-ink">Name</label>
+                        <input type="text" id="collection-create-name" x-ref="name" x-model="name" data-testid="collection-create-name" placeholder="Name..." class=" rounded" x-on:keydown.enter.prevent="submit()">
                         <span class="text-red-700" data-testid="collection-create-error" x-text="error"></span>
                         <div class="flex justify-end gap-2">
                             <x-button variant="success" data-testid="collection-create-submit" x-bind:disabled="busy" x-on:click="submit()">Create</x-button>

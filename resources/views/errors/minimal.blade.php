@@ -13,19 +13,20 @@
     <link href="https://fonts.bunny.net/css?family=figtree:400,600&display=swap" rel="stylesheet" />
 
     <!-- Styles -->
+    @include('partials.theme-script')
     @vite(['resources/css/app.css', 'resources/js/app.js'])
     @livewireStyles
 </head>
 <body class="antialiased">
     <livewire:layout.navbar />
-    <div class="relative flex justify-center min-h-screen bg-gray-100 items-top dark:bg-gray-900 sm:items-center sm:pt-0">
+    <div class="relative flex justify-center min-h-screen bg-page items-top  sm:items-center sm:pt-0">
         <div class="max-w-xl mx-auto sm:px-6 lg:px-8">
             <div class="flex items-center pt-8 sm:justify-start sm:pt-0">
-                <div class="px-4 text-lg tracking-wider text-gray-500 border-r border-gray-400">
+                <div class="px-4 text-lg tracking-wider text-ink-muted border-r border-line">
                     @yield('code')
                 </div>
 
-                <div class="ml-4 text-lg tracking-wider text-gray-500 uppercase">
+                <div class="ml-4 text-lg tracking-wider text-ink-muted uppercase">
                     @yield('message')
                 </div>
             </div>

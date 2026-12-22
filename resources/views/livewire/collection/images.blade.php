@@ -1,18 +1,22 @@
 <div class="flex justify-center w-full h-full" x-data="multiSelect($wire.entangle('selectedImages'))">
-    <x-grid class="w-10/12">
+    <x-grid class="w-full md:w-10/12">
         <x-slot name="header">
             <div>
-                <form class="flex flex-row justify-between mx-3" wire:submit.prevent="filter">
-                    <div class="flex flex-col w-1/2">
-                        <label>Tags</label>
-                        <input class="text-black" type="text" wire:model='tags'>
-                        <label class="flex items-center gap-1"><input type="checkbox" wire:model='unsorted'> Unsorted only (not in any folder)</label>
-                        <label class="flex items-center gap-1"><input type="checkbox" wire:model='includeShared'> Include shared images</label>
+                <form class="flex flex-col gap-2 mx-3" wire:submit.prevent="filter">
+                    <div class="flex flex-col w-full max-w-xl">
+                        <label class="text-xs opacity-80">Tags</label>
+                        <div class="flex">
+                            <input class="flex-1 min-w-0 py-0 text-sm rounded-r-none h-11 md:h-8" type="text" wire:model='tags'>
+                            <x-tool-button type="submit" class="-ml-px rounded-l-none">Search</x-tool-button>
+                        </div>
                     </div>
-                    <div class="flex self-end">
-                        <x-button class="h-fit !mt-0" type="submit">Search</x-button>
-                        <a href="{{ route('collection.deleted') }}" wire:navigate class="p-1 ml-3 border rounded h-fit hover:bg-gray-400 hover:dark:bg-gray-500" data-testid="recently-deleted-link">Recently deleted</a>
-                        <button class="p-1 mx-3 border rounded btn hover:bg-gray-400 hover:dark:bg-gray-500" type="button" x-on:click="changeSelectMode" :class="$wire.editMode ? 'bg-gray-500' : 'bg-gray-700'">Edit</button>
+                    <div class="flex flex-row flex-wrap gap-x-5">
+                        <label class="flex items-center gap-1 min-h-11 md:min-h-0"><input type="checkbox" wire:model='unsorted'> Unsorted only (not in any folder)</label>
+                        <label class="flex items-center gap-1 min-h-11 md:min-h-0"><input type="checkbox" wire:model='includeShared'> Include shared images</label>
+                    </div>
+                    <div class="flex flex-row flex-wrap items-center gap-2">
+                        <a href="{{ route('collection.deleted') }}" wire:navigate class="inline-flex items-center h-11 px-3 text-sm border rounded md:h-8 whitespace-nowrap bg-control text-ink border-line-strong hover:bg-control-hover" data-testid="recently-deleted-link">Recently deleted</a>
+                        <x-tool-button x-on:click="changeSelectMode" x-bind:class="$wire.editMode ? '!bg-accent !text-on-accent' : ''">Edit</x-tool-button>
                     </div>
                 </form>
                 <template x-if="$wire.editMode">
@@ -21,13 +25,13 @@
                         <x-button class="h-fit" x-on:click='selectAll(false)' x-show="allSelected">Deselect All</x-button>
                         <x-dropdown class="ml-2" align="left">
                             <x-slot name="trigger">
-                                <p class="p-1 mt-4 bg-gray-700 border rounded dark:bg-slate-700 hover:bg-gray-400 hover:dark:bg-gray-500">Options</p>
+                                <button type="button" class="p-1 mt-4 bg-control border rounded  hover:bg-control-hover ">Options</button>
                             </x-slot>
                             <x-slot name="content">
                                 <div class="flex flex-col mx-0.5">
-                                    <button class="p-1 bg-gray-700 border rounded border-slate-600 dark:bg-slate-700 hover:bg-gray-400 hover:dark:bg-gray-500">Change Category</button>
-                                    <button class="p-1 bg-gray-700 border rounded border-slate-600 dark:bg-slate-700 hover:bg-gray-400 hover:dark:bg-gray-500">Add To Folder</button>
-                                    <button class="p-1 bg-red-700 border rounded border-slate-600 hover:bg-red-400" wire:confirm='Are you sure you want to delete selected images?' wire:click='deleteSelected'>Delete</button>
+                                    <button class="p-1 bg-control border rounded border-line-strong  hover:bg-control-hover ">Change Category</button>
+                                    <button class="p-1 bg-control border rounded border-line-strong  hover:bg-control-hover ">Add To Folder</button>
+                                    <button class="p-1 text-white bg-red-700 border rounded border-line-strong hover:bg-red-400" wire:confirm='Are you sure you want to delete selected images?' wire:click='deleteSelected'>Delete</button>
                                 </div>
                             </x-slot>
                         </x-dropdown>

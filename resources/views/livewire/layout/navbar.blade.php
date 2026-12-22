@@ -10,20 +10,20 @@ $logout = function (Logout $logout) {
 
 ?>
 
-<nav x-data="{ open: false }" class="bg-gray-300 border-b border-gray-400 dark:bg-gray-800 dark:border-gray-700">
+<nav x-data="{ open: false }" class="border-b bg-bar border-line">
     <!-- Primary Navigation Menu -->
     <div class="w-full px-4 sm:px-6 lg:px-8">
         <div class="flex justify-between h-16">
             <div class="flex">
                 <!-- Logo -->
                 <div class="flex items-center shrink-0">
-                    <a href="{{ route('home') }}" wire:navigate>
-                        <x-application-logo class="block w-auto text-gray-800 fill-current h-9 dark:text-gray-200" />
+                    <a href="{{ route('home') }}" wire:navigate class="flex items-center h-11">
+                        <x-application-logo class="block w-auto fill-current h-9 text-ink" />
                     </a>
                 </div>
 
                 <!-- Navigation Links -->
-                <div class="hidden space-x-8 sm:-my-px sm:ms-10 sm:flex">
+                <div class="hidden space-x-8 md:-my-px md:ms-10 md:flex">
                     @auth
                         @if (Route::has('admin') && Auth::user()->can('admin'))
                             <x-nav-link :href="route('admin')" :active="request()->routeIs('admin')" wire:navigate>
@@ -44,7 +44,7 @@ $logout = function (Logout $logout) {
                         @endif
 
                         @if (Route::has('upload'))
-                        <a href="{{ route('upload') }}" wire:navigate class="self-center px-3 py-1 text-sm font-medium text-white transition duration-150 ease-in-out bg-indigo-600 rounded-md hover:bg-indigo-500 {{ request()->routeIs('upload') ? 'ring-2 ring-indigo-300' : '' }}">
+                        <a href="{{ route('upload') }}" wire:navigate class="self-center px-3 py-1 text-sm font-medium transition duration-150 ease-in-out rounded-md text-on-accent bg-accent hover:bg-accent-hover {{ request()->routeIs('upload') ? 'ring-2 ring-link' : '' }}">
                             {{ __('Upload Image') }}
                         </a>
                         @endif
@@ -55,14 +55,14 @@ $logout = function (Logout $logout) {
 
 
 
-            <div class="hidden sm:flex sm:items-center sm:ms-6">
+            <div class="hidden md:flex md:items-center md:ms-6">
                 <!-- Theme Dropdown -->
-                <div class="sm:flex sm:items-center sm:ms-6">
+                <div class="md:flex md:items-center md:ms-6">
 
                     <x-dropdown align="right" width="14">
                         <x-slot name="trigger">
                             <button
-                                class="inline-flex items-center px-3 py-2 text-sm font-medium leading-4 text-gray-600 transition duration-150 ease-in-out border border-transparent rounded-md dark:text-gray-400 hover:text-gray-700 dark:hover:text-gray-300 focus:outline-none">
+                                class="inline-flex items-center px-3 py-2 text-sm font-medium leading-4 transition duration-150 ease-in-out border border-transparent rounded-md text-ink-muted hover:text-ink focus:outline-none">
                                 <p id="theme">Theme</p>
                                 <div class="ms-1">
                                     <svg class="w-4 h-4 fill-current" xmlns="http://www.w3.org/2000/svg"
@@ -76,8 +76,8 @@ $logout = function (Logout $logout) {
                         </x-slot>
                         <x-slot name="content">
                             <div class="flex flex-col items-center">
-                                <button id="light"
-                                    class="flex justify-center w-full h-8 border-b border-gray-900 dark:border-gray-600 hover:bg-gray-200 dark:hover:bg-gray-600">
+                                <button id="light" data-theme-choice="light"
+                                    class="flex justify-center w-full h-8 border-b border-line hover:bg-control-hover">
                                     <svg class="w-5" fill="currentColor" viewBox="0 0 20 20"
                                         xmlns="http://www.w3.org/2000/svg">
                                         <path
@@ -86,16 +86,16 @@ $logout = function (Logout $logout) {
                                     </svg>
                                 </button>
 
-                                <button id="dark"
-                                    class="inline-flex justify-center w-full h-8 border-b border-gray-900 dark:border-gray-600 hover:bg-gray-200 dark:hover:bg-gray-600">
+                                <button id="dark" data-theme-choice="dark"
+                                    class="inline-flex justify-center w-full h-8 border-b border-line hover:bg-control-hover">
                                     <svg class="w-5" fill="currentColor" viewBox="0 0 20 20"
                                         xmlns="http://www.w3.org/2000/svg">
                                         <path d="M17.293 13.293A8 8 0 016.707 2.707a8.001 8.001 0 1010.586 10.586z">
                                         </path>
                                     </svg>
                                 </button>
-                                <button id="system"
-                                    class="flex justify-center w-full h-8 hover:bg-gray-200 dark:hover:bg-gray-600">
+                                <button id="system" data-theme-choice="system"
+                                    class="flex justify-center w-full h-8 hover:bg-control-hover">
                                     <svg class="w-5" fill="currentColor" version="1.1"
                                         xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink"
                                         viewBox="0 0 34.418 34.418">
@@ -109,11 +109,11 @@ $logout = function (Logout $logout) {
 
                 @auth
                     <!-- Settings Dropdown -->
-                    <div class="hidden sm:flex sm:items-center sm:ms-6">
+                    <div class="hidden md:flex md:items-center md:ms-6">
                         <x-dropdown align="right" width="48">
                             <x-slot name="trigger">
                                 <button
-                                    class="inline-flex items-center px-3 py-2 text-sm font-medium leading-4 text-gray-500 transition duration-150 ease-in-out bg-white border border-transparent rounded-md dark:text-gray-400 dark:bg-gray-800 hover:text-gray-700 dark:hover:text-gray-300 focus:outline-none">
+                                    class="inline-flex items-center px-3 py-2 text-sm font-medium leading-4 transition duration-150 ease-in-out border border-transparent rounded-md text-ink-muted bg-bar hover:text-ink focus:outline-none">
                                     <div x-data="{{ json_encode(['name' => auth()->user()->name]) }}" x-text="name"
                                         x-on:profile-updated.window="name = $event.detail.name"></div>
 
@@ -150,17 +150,64 @@ $logout = function (Logout $logout) {
                         </x-dropdown>
                     </div>
                 @else
-                    <div class="hidden sm:flex sm:items-center sm:ms-6">
+                    <div class="hidden md:flex md:items-center md:ms-6">
                         <x-nav-link :href="route('login')" wire:navigate>{{ __('Login') }}</x-nav-link>
                     </div>
 
                     @if (Route::has('register'))
-                        <div class="hidden sm:flex sm:items-center sm:ms-6">
+                        <div class="hidden md:flex md:items-center md:ms-6">
                             <x-nav-link :href="route('register')" wire:navigate>{{ __('Register') }}</x-nav-link>
                         </div>
                     @endif
                 @endauth
             </div>
+
+            <!-- Phone: menu button (the links and the account move into the drawer below) -->
+            <div class="flex items-center md:hidden">
+                <button type="button" x-on:click="open = ! open" class="inline-flex items-center justify-center w-11 h-11 rounded-md text-ink hover:bg-control-hover" aria-label="Menu" x-bind:aria-expanded="open" data-testid="menu-button">
+                    <svg class="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true">
+                        <path x-show="! open" stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 6h16M4 12h16M4 18h16" />
+                        <path x-show="open" x-cloak stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12" />
+                    </svg>
+                </button>
+            </div>
         </div>
+    </div>
+
+    <!-- Phone drawer: the main navigation, theme and account -->
+    <div x-show="open" x-cloak class="border-t md:hidden border-line" data-testid="menu-drawer">
+        <div class="py-2 space-y-1">
+            @auth
+                @if (Route::has('admin') && Auth::user()->can('admin'))
+                    <x-responsive-nav-link :href="route('admin')" :active="request()->routeIs('admin')" wire:navigate>{{ __('Admin') }}</x-responsive-nav-link>
+                @endif
+                @if (Route::has('collection'))
+                    <x-responsive-nav-link :href="route('collection')" :active="request()->routeIs('collection')" wire:navigate>{{ __('Collection') }}</x-responsive-nav-link>
+                @endif
+                @if (Route::has('manage'))
+                    <x-responsive-nav-link :href="route('manage')" :active="request()->routeIs('manage')" wire:navigate>{{ __('Manage') }}</x-responsive-nav-link>
+                @endif
+                @if (Route::has('upload'))
+                    <x-responsive-nav-link :href="route('upload')" :active="request()->routeIs('upload')" wire:navigate>{{ __('Upload Image') }}</x-responsive-nav-link>
+                @endif
+            @else
+                <x-responsive-nav-link :href="route('login')" wire:navigate>{{ __('Login') }}</x-responsive-nav-link>
+            @endauth
+        </div>
+
+        <div class="flex items-center gap-2 px-4 py-2 border-t border-line">
+            <span class="text-sm">Theme</span>
+            <button type="button" data-theme-choice="light" class="h-11 px-4 border rounded-md bg-control text-ink border-line-strong hover:bg-control-hover">Light</button>
+            <button type="button" data-theme-choice="dark" class="h-11 px-4 border rounded-md bg-control text-ink border-line-strong hover:bg-control-hover">Dark</button>
+            <button type="button" data-theme-choice="system" class="h-11 px-4 border rounded-md bg-control text-ink border-line-strong hover:bg-control-hover">System</button>
+        </div>
+
+        @auth
+            <div class="py-2 border-t border-line">
+                <div class="px-4 pb-1 text-sm" x-data="{{ json_encode(['name' => auth()->user()->name]) }}" x-text="name" x-on:profile-updated.window="name = $event.detail.name"></div>
+                <x-responsive-nav-link :href="route('profile')" wire:navigate>{{ __('Profile') }}</x-responsive-nav-link>
+                <x-responsive-nav-link href="#" wire:click.prevent="logout">{{ __('Log Out') }}</x-responsive-nav-link>
+            </div>
+        @endauth
     </div>
 </nav>

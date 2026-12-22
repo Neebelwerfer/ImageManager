@@ -4,7 +4,7 @@
      `path` = the names above it ("Family / 2025"), shown after a search; the page builds every path in one query. --}}
 <x-grid.image-card {{ $attributes }} :image="$album->coverImage()" owned="{{ $album->owner_id == Auth::id() }}" route="{{ route('collection.type.show', ['albums', $album->id]) }}" data-testid="folder-card">
     <div class="absolute inset-0 flex flex-col justify-end">
-        <div class="flex flex-col items-center w-full px-1 border-t border-gray-700 bg-slate-800/80">
+        <div class="flex flex-col items-center w-full px-1 border-t border-white/20 bg-black/70">
             @if($path !== '')
                 <span class="text-xs opacity-70" data-testid="folder-card-path">{{ $path }}</span>
             @endif

@@ -6,7 +6,7 @@
     <x-slot name="content">
         <div class="flex flex-col gap-1" data-testid="move-targets">
             @foreach($targets as $target)
-                <button type="button" class="py-1 text-left rounded hover:bg-slate-600" style="padding-left: {{ 0.5 + $target['indent'] * 1.25 }}rem"
+                <button type="button" class="py-1 text-left rounded hover:bg-control-hover" style="padding-left: {{ 0.5 + $target['indent'] * 1.25 }}rem"
                     wire:key="move-target-{{ $target['id'] }}" data-testid="move-target" wire:click="moveTo({{ $target['id'] }})">{{ $target['name'] }}</button>
             @endforeach
             @if($targets === [])

@@ -9,7 +9,7 @@
                 <form wire:submit.prevent="save">
                     <div class="flex flex-col">
                         <label for="name" class="">Name</label>
-                        <input type="text" class="text-black form-control" wire:model="name" placeholder="Name..." data-testid="folder-name-input"/>
+                        <input type="text" class=" form-control" wire:model="name" placeholder="Name..." data-testid="folder-name-input"/>
                         @error('name') <span class="text-red-500" data-testid="edit-error">{{ $message }}</span> @enderror
                     </div>
                 </form>
@@ -39,7 +39,7 @@
             @endif
             <x-button wire:click="$dispatch('closeModal')">{{ $this->mayRename() ? 'Cancel' : 'Close' }}</x-button>
             @if($this->mayDelete())
-            <button class="p-1 mt-4 bg-red-700 border rounded btn dark:bg-red-700 hover:bg-gray-400 hover:dark:bg-gray-500" data-testid="edit-delete" wire:confirm="{{ $this->deleteConfirmText() }}" wire:click="delete">Delete</button>
+            <button class="p-1 mt-4 text-white bg-red-700 border rounded btn dark:bg-red-700 hover:bg-red-600 " data-testid="edit-delete" wire:confirm="{{ $this->deleteConfirmText() }}" wire:click="delete">Delete</button>
             @endif
             </span>
         </div>

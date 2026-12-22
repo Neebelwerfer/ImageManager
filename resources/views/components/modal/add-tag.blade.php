@@ -6,7 +6,7 @@
     <x-slot name="content">
         <div class="flex flex-col">
             <label for="name" class="">Name</label>
-            <input type="text" class="text-black form-control" id="input" placeholder="Name..."/>
+            <input type="text" class=" form-control" id="input" placeholder="Name..."/>
         </div>
         <span class="text-red-500" x-text="error"></span>
 

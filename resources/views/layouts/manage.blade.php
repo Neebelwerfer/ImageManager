@@ -1,4 +1,9 @@
 <x-app-layout>
+    <x-phone-tabs :links="[
+        ['label' => 'Folders', 'url' => route('manage.albums')],
+        ['label' => 'Categories', 'url' => route('manage.categories')],
+    ]" />
+
     <div class="flex flex-row flex-grow min-h-full">
         <x-sidebar>
             <x-sidebar.link-button route="{{ route('manage.albums') }}">Folders</x-sidebar.link-button>

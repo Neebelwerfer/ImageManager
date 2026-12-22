@@ -64,8 +64,9 @@ class Image extends Component
 
             @teleport('body')
                 {{-- Inline position: fixed (not the class) as the old simple-modal teleports into the first div.fixed. Fixed to the screen so it never scrolls with the page. --}}
-                <div class="z-50 cursor-zoom-out" style="position: fixed; inset: 0" x-cloak x-show="zoom" x-on:click="zoom = false" data-testid="zoom-overlay">
-                    <div class="flex justify-center h-full py-2 bg-gray-700/95">
+                {{-- Swipe changes image while zoomed too: the parent page owns next/previous. --}}
+                <div class="z-50 cursor-zoom-out" style="position: fixed; inset: 0" x-cloak x-show="zoom" x-on:click="zoom = false" data-testid="zoom-overlay" x-data="swipeNav()" x-on:touchstart.passive="touchStart($event)" x-on:touchend.passive="touchEnd($event, () => $wire.$parent.nextImage(), () => $wire.$parent.previousImage())">
+                    <div class="flex justify-center h-full py-2 bg-black">
                         <img class="object-scale-down" style="max-height: 100%; max-width: 100%"  src="{{ url('images/'.$image->uuid) }}"  alt="{{ $image->name }}">
                     </div>
                 </div>

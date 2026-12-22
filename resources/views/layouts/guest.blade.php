@@ -12,20 +12,21 @@
         <link href="https://fonts.bunny.net/css?family=figtree:400,500,600&display=swap" rel="stylesheet" />
 
         <!-- Scripts -->
+        @include('partials.theme-script')
         @vite(['resources/css/app.css', 'resources/js/app.js'])
     </head>
-    <body class="font-sans antialiased text-gray-900">
-        <div class="flex flex-col w-full min-h-screen bg-gray-50 text-black/50 dark:bg-black dark:text-white/50">
+    <body class="font-sans antialiased text-ink">
+        <div class="flex flex-col w-full min-h-screen bg-page text-ink-muted">
             <livewire:layout.navbar />
 
             <div class="flex justify-center w-full">
                 <a href="/" wire:navigate>
-                    <x-application-logo class="w-20 h-20 text-gray-500 fill-current" />
+                    <x-application-logo class="w-20 h-20 fill-current text-ink-muted" />
                 </a>
             </div>
 
             <div class="flex justify-center">
-                <div class="w-full px-6 py-4 mt-6 overflow-hidden bg-white shadow-md sm:max-w-md dark:bg-gray-800 sm:rounded-lg">
+                <div class="w-full px-6 py-4 mt-6 overflow-hidden shadow-md bg-panel sm:max-w-md sm:rounded-lg">
                     {{ $slot }}
                 </div>
             </div>

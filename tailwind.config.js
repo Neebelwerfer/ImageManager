@@ -1,5 +1,18 @@
 import defaultTheme from 'tailwindcss/defaultTheme';
 import forms from '@tailwindcss/forms';
+import plugin from 'tailwindcss/plugin';
+import { palette, channels } from './resources/js/palette.js';
+
+/** `bg-panel` etc.: each palette name reads its CSS variable, so the `dark` class switches every colour at once. */
+const paletteColors = Object.fromEntries(
+    Object.keys(palette).map((name) => [name, `rgb(var(--c-${name}) / <alpha-value>)`]),
+);
+
+/** The variables themselves: light values on :root, dark values under `.dark`. */
+const paletteVariables = plugin(({ addBase }) => {
+    const variables = (mode) => Object.fromEntries(Object.entries(palette).map(([name, modes]) => [`--c-${name}`, channels(modes[mode])]));
+    addBase({ ':root': variables('light'), '.dark': variables('dark') });
+});
 
 /** @type {import('tailwindcss').Config} */
 export default {
@@ -16,8 +29,11 @@ export default {
             fontFamily: {
                 sans: ['Figtree', ...defaultTheme.fontFamily.sans],
             },
+            colors: paletteColors,
+            // A bare `border` (no colour class) is the normal thin line in both modes, not Tailwind's light grey.
+            borderColor: { DEFAULT: paletteColors.line },
         },
     },
     darkMode: 'class',
-    plugins: [forms],
+    plugins: [forms, paletteVariables],
 };

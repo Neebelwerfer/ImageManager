@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { buildRows, fullPath } from '../../resources/js/Images/FolderPicker.js';
+import { buildRows, fullPath, openUrlFor } from '../../resources/js/Images/FolderPicker.js';
 
 const folders = [
     { id: 1, name: 'Family', parentId: null, section: 'mine', canAdd: true },
@@ -63,4 +63,9 @@ test('every folder row carries its full path, so two folders with the same name 
 test('fullPath stops at a folder whose parent was not sent', () => {
     const byId = new Map([[9, { id: 9, name: 'Orphan', parentId: 99 }]]);
     assert.equal(fullPath(byId, byId.get(9)), 'Orphan');
+});
+
+test('the open address replaces the placeholder with the folder id', () => {
+    assert.equal(openUrlFor('/collection/albums/__ID__', 42), '/collection/albums/42');
+    assert.equal(openUrlFor('/collection/albums/__ID__', 7), '/collection/albums/7');
 });

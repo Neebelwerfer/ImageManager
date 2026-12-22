@@ -254,7 +254,7 @@ Unknowns and guesses (M6): filter and sort by rating are NOT in M6 (my reading o
 Out of scope (noted): sorting or filtering by rating, ratings on cards, bulk rating, an "average by folder", half stars, showing who rated what, exporting trait values.
 Permissions: as M5, plus: deleting the Traits files listed in the Contract is allowed (Jakob approved the removal on 2026-12-22); the migration drops tables only in the throwaway Sail DB here. No push or merge.
 
-**M7 Light mode and phone layout** (U29-U33; interviewed 2026-12-22; written, waiting for Jakob's approval). Review level: to be chosen by Jakob (see the your-call list).
+**M7 Light mode and phone layout** (U29-U33; interviewed 2026-12-22; approved with a light review: 1 Opus fit reviewer, the lead fixes; accepted 2026-12-23; see decisions.md).
 Why (Jakob): light mode only exists as "no dark class", so its colours are Tailwind defaults; and the site is unusable on a phone. Both are fixed before the app is deployed on the Raspberry Pi (M8).
 - **U29 Proper light mode.** Light mode has its own palette (below), not leftovers. Dark mode looks as today. Everyone who never picked a theme gets dark; the menu still offers Light, Dark and System.
 - **U30 Phone shell.** Below 768 px wide the top bar has a menu button that opens the main navigation (Collection, Manage, Upload, theme, account) as a drawer. The fixed left bar and tree are hidden. Wider screens keep today's desktop layout.

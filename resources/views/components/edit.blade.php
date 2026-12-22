@@ -3,7 +3,7 @@
     <x-button class="h-fit" x-on:click='selectAll(false)' x-show="isAllSelected()">Deselect All</x-button>
     <x-dropdown class="ml-2" align="left">
         <x-slot name="trigger">
-            <p class="p-1 mt-4 bg-gray-700 border rounded dark:bg-slate-700 hover:bg-gray-400 hover:dark:bg-gray-500">Options</p>
+            <p class="p-1 mt-4 border rounded bg-control text-ink border-line-strong hover:bg-control-hover">Options</p>
         </x-slot>
         <x-slot name="content">
             {{ $slot }}

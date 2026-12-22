@@ -1,3 +1,3 @@
-<div {{ $attributes->merge(['class' => 'p-4 bg-white shadow sm:p-8 dark:bg-gray-800 sm:rounded-lg']) }}>
+<div {{ $attributes->merge(['class' => 'p-4 shadow bg-panel text-ink sm:p-8 sm:rounded-lg']) }}>
     {{ $slot }}
 </div>

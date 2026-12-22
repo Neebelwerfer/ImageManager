@@ -6,6 +6,12 @@
         </x-slot>
     @endif
 
+    <x-phone-tabs :links="[
+        ['label' => 'Images', 'url' => route('collection'), 'exact' => true],
+        ['label' => 'Categories', 'url' => route('collection.category')],
+        ['label' => 'Folders', 'url' => route('collection.album')],
+    ]" />
+
     <div class="flex flex-row flex-grow">
         <x-sidebar>
             <x-sidebar.link-button route="{{ route('collection.album') }}">Folders</x-sidebar.button>

@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html class="dark" lang="{{ str_replace('_', '-', app()->getLocale()) }}">
+<html lang="{{ str_replace('_', '-', app()->getLocale()) }}">
 
 <head>
     <meta charset="utf-8">
@@ -13,12 +13,13 @@
 
 
     <!-- Styles -->
+    @include('partials.theme-script')
     @vite(['resources/css/app.css', 'resources/js/app.js'])
     @livewireStyles
 </head>
 
 <body class="font-sans antialiased">
-    <div class="flex flex-col justify-between min-h-screen bg-gray-50 text-black/50 dark:bg-black dark:text-white/50">
+    <div class="flex flex-col justify-between min-h-screen bg-page text-ink">
 
         <livewire:layout.navbar />
 
@@ -28,27 +29,27 @@
                 @auth
                     <h1 class="text-3xl font-bold">Welcome, {{ Auth::user()->name }}!</h1>
 
-                    <div class="mt-4 columns-3">
-                        <a href="{{ route('collection') }}" class="block p-6 bg-white border border-gray-200 rounded-lg shadow hover:bg-gray-100 dark:bg-gray-800 dark:border-gray-700 dark:hover:bg-gray-700">
-                            <h5 class="mb-2 text-2xl font-bold tracking-tight text-gray-900 dark:text-white">Collection</h5>
+                    <div class="grid gap-3 px-4 mt-4 sm:grid-cols-3">
+                        <a href="{{ route('collection') }}" class="block p-6 bg-panel border border-line rounded-lg shadow hover:bg-control-hover ">
+                            <h5 class="mb-2 text-2xl font-bold tracking-tight text-ink ">Collection</h5>
                         </a>
 
-                        <a href="{{ route('manage') }}" class="block p-6 bg-white border border-gray-200 rounded-lg shadow hover:bg-gray-100 dark:bg-gray-800 dark:border-gray-700 dark:hover:bg-gray-700">
-                            <h5 class="mb-2 text-2xl font-bold tracking-tight text-gray-900 dark:text-white">Manage</h5>
+                        <a href="{{ route('manage') }}" class="block p-6 bg-panel border border-line rounded-lg shadow hover:bg-control-hover ">
+                            <h5 class="mb-2 text-2xl font-bold tracking-tight text-ink ">Manage</h5>
                         </a>
 
-                        <a href="{{ route('upload') }}" class="block p-6 bg-white border border-gray-200 rounded-lg shadow hover:bg-gray-100 dark:bg-gray-800 dark:border-gray-700 dark:hover:bg-gray-700">
-                            <h5 class="mb-2 text-2xl font-bold tracking-tight text-gray-900 dark:text-white">Upload Image</h5>
+                        <a href="{{ route('upload') }}" class="block p-6 bg-panel border border-line rounded-lg shadow hover:bg-control-hover ">
+                            <h5 class="mb-2 text-2xl font-bold tracking-tight text-ink ">Upload Image</h5>
                         </a>
                     </div>
                 @else
-                    <h1 class="text-3xl font-bold"><a class="text-blue-500" href="{{ route('login') }}">Login</a> to manage images</h1>
+                    <h1 class="text-3xl font-bold"><a class="text-link" href="{{ route('login') }}">Login</a> to manage images</h1>
                 @endauth
             </div>
 
         </main>
         <footer
-            class="w-full mt-4 text-center text-black bg-gray-200 border-t border-slate-600 dark:text-white/70 dark:bg-black">
+            class="w-full mt-4 text-center border-t text-ink-muted bg-bar-deep border-line-strong">
             Laravel v{{ Illuminate\Foundation\Application::VERSION }} (PHP v{{ PHP_VERSION }})
         </footer>
     </div>

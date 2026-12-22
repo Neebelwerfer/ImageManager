@@ -1,3 +1,86 @@
 @tailwind base;
 @tailwind components;
 @tailwind utilities;
+
+/* The image grid. Desktop: columns exactly one card (256px) wide, as many as fit, so cards never overlap.
+   Phone (below 768px, Tailwind's md): two cards per row that share the width, one per row on very narrow screens. */
+@layer components {
+    .image-grid {
+        width: 97.5%;
+        grid-template-columns: repeat(auto-fill, 256px);
+        justify-content: start;
+        align-content: start;
+    }
+
+    .image-card {
+        width: 256px;
+        height: 300px;
+    }
+
+    /* The upload page's card: the same size, but its picture and panel are a fixed 240px high, so on a phone only the width changes. */
+    .upload-card {
+        width: 256px;
+        height: 300px;
+    }
+
+    .image-card-thumb {
+        width: 255px;
+        height: 290px;
+    }
+
+    @media (max-width: 767px) {
+        .image-grid {
+            width: auto;
+            grid-template-columns: repeat(2, minmax(0, 1fr));
+            justify-content: stretch;
+        }
+
+        .image-card {
+            width: 100%;
+            height: auto;
+            aspect-ratio: 256 / 300;
+        }
+
+        .upload-card {
+            width: 100%;
+        }
+
+        .image-card-thumb {
+            width: 100%;
+            height: 100%;
+        }
+    }
+
+    @media (max-width: 359px) {
+        .image-grid {
+            grid-template-columns: minmax(0, 1fr);
+        }
+    }
+}
+
+/* Phones: every button is at least 44px high so a thumb can hit it. A button that must stay small and has its own
+   bigger tap area (or sits in a dense list) opts out with the class `tap-compact`. */
+@layer base {
+    @media (max-width: 767px) {
+        button:not(.tap-compact),
+        [role="button"]:not(.tap-compact) {
+            min-height: 2.75rem;
+        }
+    }
+}
+
+/* Form fields follow the theme (the forms plugin makes them white): the same surface as buttons, in both modes. Same selector weight as the plugin's, written after it. */
+@layer base {
+    [type='text'], [type='email'], [type='password'], [type='number'], [type='search'], [type='url'],
+    input:not([type]), select, textarea {
+        background-color: rgb(var(--c-control));
+        color: rgb(var(--c-ink));
+        border-color: rgb(var(--c-line-strong));
+    }
+
+    [type='text']::placeholder, [type='email']::placeholder, [type='password']::placeholder, [type='number']::placeholder,
+    [type='search']::placeholder, [type='url']::placeholder, input:not([type])::placeholder, textarea::placeholder {
+        color: rgb(var(--c-ink-muted));
+        opacity: 1;
+    }
+}

@@ -1,10 +1,10 @@
 <x-modal>
     <x-slot name="content">
         <div class="flex flex-col gap-4">
-            <div class="flex flex-row gap-4">
+            <div class="flex flex-col gap-4 md:flex-row">
                 <img src="{{ url('thumbnail/'.$image->uuid) }}" alt="{{ $image->name }}" class="object-scale-down w-auto shrink-0 max-h-64">
 
-                <ol class="flex-1 space-y-1 min-w-56">
+                <ol class="flex-1 min-w-0 space-y-1 md:min-w-56">
                     <li class="flex items-center gap-2 pb-1 font-semibold border-b border-black">
                         <span>
                             @if(!$this->isOwner)
@@ -46,10 +46,10 @@
                     </div>
                     <div class="flex flex-wrap content-start gap-1 pt-2 overflow-y-auto max-h-28">
                         @foreach ($this->tags as $tag)
-                            <span class="inline-flex items-center gap-1 pl-2 pr-1 border border-gray-500 rounded bg-slate-500/75">
+                            <span class="inline-flex items-center gap-1 pl-2 pr-1 border border-line-strong rounded bg-modal-chip text-modal-ink">
                                 {{ \Illuminate\Support\Str::ucfirst($tag->name) }}
                                 @if($this->isOwner)
-                                <button class="px-1 rounded hover:bg-slate-600" title="Remove tag" wire:click="removeTag({{ $tag->id }})">&times;</button>
+                                <button class="px-1 rounded hover:bg-modal-bar" title="Remove tag" wire:click="removeTag({{ $tag->id }})">&times;</button>
                                 @endif
                             </span>
                         @endforeach
@@ -65,10 +65,10 @@
                     </div>
                     <div class="flex flex-wrap content-start gap-1 pt-2 overflow-y-auto max-h-28">
                         @foreach ($this->foldersWithPaths() as ['album' => $album, 'path' => $path])
-                            <span class="inline-flex items-center gap-1 pl-2 pr-1 border border-gray-500 rounded bg-slate-500/75" data-testid="details-folder">
+                            <span class="inline-flex items-center gap-1 pl-2 pr-1 border border-line-strong rounded bg-modal-chip text-modal-ink" data-testid="details-folder">
                                 {{ $path }}
                                 @if($this->canRemoveFromAlbum($album))
-                                <button class="px-1 rounded hover:bg-slate-600" title="Remove from folder" wire:click="removeAlbum({{ $album->id }})">&times;</button>
+                                <button class="px-1 rounded hover:bg-modal-bar" title="Remove from folder" wire:click="removeAlbum({{ $album->id }})">&times;</button>
                                 @endif
                             </span>
                         @endforeach

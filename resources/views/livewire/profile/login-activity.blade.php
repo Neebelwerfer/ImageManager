@@ -22,41 +22,43 @@ new class extends Component
 
 <section>
     <header>
-        <h2 class="text-lg font-medium text-gray-900 dark:text-gray-100">
+        <h2 class="text-lg font-medium text-ink ">
             {{ __('Login tries') }}
         </h2>
     </header>
 
     <div class="flex flex-col justify-center w-full">
         {{ $this->loginActivity()->links('pagination.pages') }}
-        <table class="min-w-full divide-y divide-gray-200 dark:divide-gray-700">
-            <thead class="bg-gray-50 dark:bg-gray-800">
+        <div class="overflow-x-auto">
+        <table class="min-w-full divide-y divide-line ">
+            <thead class="bg-bar ">
                 <tr>
-                    <th scope="col" class="px-6 py-3 text-xs font-bold text-left text-gray-500 uppercase dark:text-gray-400">
+                    <th scope="col" class="px-6 py-3 text-xs font-bold text-left text-ink-muted uppercase ">
                         {{ __('IP') }}
                     </th>
-                    <th scope="col" class="px-6 py-3 text-xs font-bold text-left text-gray-500 uppercase dark:text-gray-400">
+                    <th scope="col" class="px-6 py-3 text-xs font-bold text-left text-ink-muted uppercase ">
                         {{ __('Date') }}
                     </th>
-                    <th scope="col" class="px-6 py-3 text-xs font-bold text-left text-gray-500 uppercase dark:text-gray-400">
+                    <th scope="col" class="px-6 py-3 text-xs font-bold text-left text-ink-muted uppercase ">
                         {{ __('Successful?') }}
                     </th>
                 </tr>
             </thead>
-            <tbody class="bg-white divide-y divide-gray-200 dark:bg-gray-800 dark:divide-gray-700">
+            <tbody class="bg-panel divide-y divide-line ">
                 @foreach ($this->loginActivity() as $login)
-                    <tr class="hover:bg-gray-100 dark:hover:bg-gray-700">
-                        <td class="px-6 py-4 text-sm font-medium text-gray-800 dark:text-gray-200 whitespace-nowrap">
+                    <tr class="hover:bg-control-hover ">
+                        <td class="px-6 py-4 text-sm font-medium text-ink  whitespace-nowrap">
                             {{ $login->ip }}
                         </td>
-                        <td class="px-6 py-4 text-sm text-gray-800 dark:text-gray-200 whitespace-nowrap">
+                        <td class="px-6 py-4 text-sm text-ink  whitespace-nowrap">
                             {{ $login->time }}
                         </td>
-                        <td class="px-6 py-4 text-sm text-gray-800 dark:text-gray-200 whitespace-nowrap">
+                        <td class="px-6 py-4 text-sm text-ink  whitespace-nowrap">
                             {{ $login->is_successful ? 'Yes' : 'No' }}
                         </td>
                     </tr>
                 @endforeach
             </tbody>
         </table>
+        </div>
 </section>

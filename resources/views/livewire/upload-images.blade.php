@@ -1,5 +1,5 @@
 <x-slot name="header">
-    <h2 class="text-xl font-semibold leading-tight text-gray-800 dark:text-gray-200">
+    <h2 class="text-xl font-semibold leading-tight text-ink ">
         {{ __('Upload images') }}
     </h2>
 </x-slot>
@@ -9,7 +9,7 @@
     {{-- top bar, centred: one split button, Upload | cogwheel (Upload settings) --}}
     <div class="flex flex-row justify-center mx-4 mt-3">
         <div class="flex flex-row overflow-hidden border border-green-900 rounded">
-            <button class="px-4 py-1 text-white bg-green-700 hover:bg-green-600 disabled:bg-gray-500 disabled:cursor-not-allowed"
+            <button class="px-4 py-1 text-white bg-green-700 hover:bg-green-600 disabled:opacity-50 disabled:cursor-not-allowed"
                     data-testid="upload-button" :disabled="!canUpload()" x-on:click="upload()"
                     x-text="preparingCount() > 0 ? 'Preparing…' : 'Upload ' + readyCount()"></button>
             <button class="px-2 text-white bg-green-700 border-l border-green-900 hover:bg-green-600" data-testid="settings-button"
@@ -26,48 +26,47 @@
         <div x-show="needsLogin" x-cloak class="flex flex-row flex-wrap items-center gap-3 p-2 text-black bg-yellow-300 rounded">
             <span>You were logged out. Log in again in another tab, then continue.</span>
             <a href="{{ route('login') }}" target="_blank" class="underline">Log in</a>
-            <button class="px-2 py-1 text-white bg-gray-700 rounded" data-testid="continue-after-login" x-on:click="continueAfterLogin()">Continue</button>
+            <button class="px-2 py-1 text-ink bg-control rounded" data-testid="continue-after-login" x-on:click="continueAfterLogin()">Continue</button>
             <span x-show="loginCheckMessage" class="font-semibold" data-testid="login-check-message" x-text="loginCheckMessage"></span>
         </div>
         <div x-show="started" x-cloak class="flex flex-row flex-wrap items-center justify-center gap-3">
             <span data-testid="summary" x-text="(finished() ? 'Finished: ' : 'Uploading: ') + summaryText()"></span>
-            <button x-show="duplicateCount() > 1" class="px-2 py-1 bg-gray-700 border rounded dark:bg-slate-700" x-on:click="skipAllDuplicates()">Skip all duplicates</button>
+            <button x-show="duplicateCount() > 1" class="px-2 py-1 bg-control border rounded " x-on:click="skipAllDuplicates()">Skip all duplicates</button>
             <template x-if="finished()">
                 <span class="flex flex-row gap-2">
-                    <button class="px-2 py-1 bg-gray-700 border rounded dark:bg-slate-700" x-on:click="Livewire.navigate('{{ route('collection') }}')">Go to images</button>
-                    <button class="px-2 py-1 bg-gray-700 border rounded dark:bg-slate-700" x-on:click="window.location.reload()">Upload more</button>
+                    <button class="px-2 py-1 bg-control border rounded " x-on:click="Livewire.navigate('{{ route('collection') }}')">Go to images</button>
+                    <button class="px-2 py-1 bg-control border rounded " x-on:click="window.location.reload()">Upload more</button>
                 </span>
             </template>
         </div>
     </div>
 
     {{-- the panel: edit bar on top, cards below (library card size 256x300, border colour = state) --}}
-    <div class="mx-4 my-2 overflow-hidden border border-black rounded bg-slate-300 dark:bg-gray-800 dark:border-white min-h-96">
+    <div class="mx-4 my-2 overflow-hidden border border-black rounded bg-panel  dark:border-white min-h-96">
         <div class="flex flex-row flex-wrap items-center gap-2 p-2 border-b border-black dark:border-white" x-show="!started">
-            <label class="p-1 bg-gray-700 border rounded cursor-pointer dark:bg-slate-700 hover:bg-gray-400 hover:dark:bg-gray-500">
+            <label class="inline-flex items-center p-1 bg-control border rounded cursor-pointer min-h-11 md:min-h-0  hover:bg-control-hover ">
                 Add images
                 <input type="file" accept="image/*" multiple class="hidden" data-testid="file-input" x-on:change="addFiles($event.target.files); $event.target.value = ''">
             </label>
-            <span class="mx-1 text-gray-500">|</span>
-            <button class="p-1 bg-gray-700 border rounded dark:bg-slate-700 disabled:opacity-50" :disabled="cards.length === 0" x-on:click="allSelected() ? selectAll(false) : selectAll(true)" x-text="allSelected() ? 'Deselect all' : 'Select all'"></button>
-            <button data-testid="set-category" :disabled="selectedCount() === 0" class="p-1 bg-gray-700 border rounded dark:bg-slate-700 disabled:opacity-50" x-on:click="$dispatch('modalOpen', {name: 'collection-selection', context: { type: 'category', noOption: true, event: 'UploadPage'}})">Set category</button>
-            <button data-testid="add-tag" :disabled="selectedCount() === 0" class="p-1 bg-gray-700 border rounded dark:bg-slate-700 disabled:opacity-50" x-on:click="openTagModal()">Add tag</button>
-            <button data-testid="add-album" :disabled="selectedCount() === 0" class="p-1 bg-gray-700 border rounded dark:bg-slate-700 disabled:opacity-50" x-on:click="$dispatch('modalOpen', {name: 'collection-selection', context: { type: 'album', event: 'UploadPage'}})">Add folder</button>
-            <button :disabled="selectedCount() === 0" class="p-1 bg-red-700 border rounded disabled:opacity-50" x-on:click="removeSelected()">Remove</button>
+            <span class="mx-1 text-ink-muted">|</span>
+            <button class="p-1 bg-control border rounded  disabled:opacity-50" :disabled="cards.length === 0" x-on:click="allSelected() ? selectAll(false) : selectAll(true)" x-text="allSelected() ? 'Deselect all' : 'Select all'"></button>
+            <button data-testid="set-category" :disabled="selectedCount() === 0" class="p-1 bg-control border rounded  disabled:opacity-50" x-on:click="$dispatch('modalOpen', {name: 'collection-selection', context: { type: 'category', noOption: true, event: 'UploadPage'}})">Set category</button>
+            <button data-testid="add-tag" :disabled="selectedCount() === 0" class="p-1 bg-control border rounded  disabled:opacity-50" x-on:click="openTagModal()">Add tag</button>
+            <button data-testid="add-album" :disabled="selectedCount() === 0" class="p-1 bg-control border rounded  disabled:opacity-50" x-on:click="$dispatch('modalOpen', {name: 'collection-selection', context: { type: 'album', event: 'UploadPage'}})">Add folder</button>
+            <button :disabled="selectedCount() === 0" class="p-1 text-white bg-red-700 border rounded disabled:opacity-50" x-on:click="removeSelected()">Remove</button>
             <span class="ml-2 text-sm" x-text="cards.length + ' images' + (selectedCount() > 0 ? ' · ' + selectedCount() + ' selected' : '') + (unsupportedCount() ? ' · ' + unsupportedCount() + ' can\'t be used' : '')"></span>
         </div>
 
         <div class="p-8 text-center" x-show="cards.length === 0" data-testid="empty-hint">Add images to begin. Click a card to select it, then set category, tags and folders for the selection.</div>
-        <div class="flex flex-row flex-wrap gap-2 p-2" data-testid="cards">
+        <div class="grid gap-2 p-2 image-grid !w-full" data-testid="cards">
             <template x-for="card in cards" :key="card.id">
-                <div class="relative overflow-hidden bg-black border shadow-md cursor-pointer group shadow-black"
-                     style="width: 256px; height: 300px"
+                <div class="relative overflow-hidden bg-black border shadow-md cursor-pointer upload-card group shadow-black text-white"
                      x-on:click="clickCard(card)"
                      :data-state="card.state"
                      :class="{
                         'bg-blue-800': card.selected,
-                        'border-gray-700': card.state === 'preparing' || card.state === 'ready',
-                        'border-blue-500': card.state === 'sending' || card.state === 'waiting',
+                        'border-white/20': card.state === 'preparing' || card.state === 'ready',
+                        'border-accent': card.state === 'sending' || card.state === 'waiting',
                         'border-green-600': card.state === 'done',
                         'border-red-700': card.state === 'failed' || card.state === 'unsupported',
                         'border-yellow-500': card.state === 'duplicate',
@@ -79,13 +78,13 @@
 
                     {{-- details: button shows on hover (always on touch screens), panel lists category, tags and albums --}}
                     <button x-show="card.state === 'ready'" data-testid="details-button" title="Details" aria-label="Details"
-                            class="absolute top-1 right-1 flex items-center justify-center w-7 h-7 text-sm text-white border border-white/60 rounded-full bg-black/70 hover:bg-black opacity-0 group-hover:opacity-100 focus:opacity-100 [@media(hover:none)]:opacity-100"
+                            class="absolute top-1 right-1 flex items-center justify-center w-11 h-11 md:w-7 md:h-7 text-sm text-white border border-white/60 rounded-full bg-black/70 hover:bg-black opacity-0 group-hover:opacity-100 focus:opacity-100 [@media(hover:none)]:opacity-100"
                             :class="card.detailsOpen ? '!opacity-100' : ''"
                             x-on:click.stop="card.detailsOpen = !card.detailsOpen">i</button>
                     <div x-show="card.detailsOpen && card.state === 'ready'" data-testid="details-panel" class="absolute left-0 w-full p-3 overflow-y-auto text-xs text-white bg-black/90" style="top: 0; height: 240px" x-on:click.stop="card.detailsOpen = false">
                         <div class="mb-1 font-semibold">Category</div>
                         <div class="flex flex-wrap gap-1 mb-3">
-                            <span x-show="card.category" class="flex items-center gap-1 py-1 pl-2 pr-1 text-sm bg-gray-700 rounded">
+                            <span x-show="card.category" class="flex items-center gap-1 py-1 pl-2 pr-1 text-sm bg-white/20 rounded">
                                 <span x-text="card.category?.name"></span>
                                 <button class="flex items-center justify-center w-6 h-6 rounded hover:bg-red-700" title="Remove category" aria-label="Remove category" data-testid="remove-category" x-on:click.stop="clearCategory(card)">×</button>
                             </span>
@@ -94,7 +93,7 @@
                         <div class="mb-1 font-semibold">Tags</div>
                         <div class="flex flex-wrap gap-1 mb-3">
                             <template x-for="tag in card.tags" :key="tag">
-                                <span class="flex items-center gap-1 py-1 pl-2 pr-1 text-sm bg-gray-700 rounded">
+                                <span class="flex items-center gap-1 py-1 pl-2 pr-1 text-sm bg-white/20 rounded">
                                     <span x-text="tag.charAt(0).toUpperCase() + tag.slice(1)"></span>
                                     <button class="flex items-center justify-center w-6 h-6 rounded hover:bg-red-700" x-bind:title="'Remove tag ' + tag" x-bind:aria-label="'Remove tag ' + tag" data-testid="remove-tag" x-on:click.stop="removeTag(card, tag)">×</button>
                                 </span>
@@ -104,7 +103,7 @@
                         <div class="mb-1 font-semibold">Folders</div>
                         <div class="flex flex-wrap gap-1">
                             <template x-for="album in card.albums" :key="album.id">
-                                <span class="flex items-center gap-1 py-1 pl-2 pr-1 text-sm bg-gray-700 rounded">
+                                <span class="flex items-center gap-1 py-1 pl-2 pr-1 text-sm bg-white/20 rounded">
                                     <span class="truncate" style="max-width: 14rem" x-text="album.path || album.name" x-bind:title="album.path || album.name" data-testid="album-chip"></span>
                                     <button class="flex items-center justify-center w-6 h-6 rounded hover:bg-red-700" x-bind:title="'Remove folder ' + (album.path || album.name)" x-bind:aria-label="'Remove folder ' + (album.path || album.name)" data-testid="remove-album" x-on:click.stop="removeAlbum(card, album.id)">×</button>
                                 </span>
@@ -124,21 +123,21 @@
                             </div>
                         </template>
                         <template x-if="card.state === 'waiting' || card.state === 'sending'">
-                            <div class="w-full h-2 mt-2 bg-gray-700 rounded"><div class="h-2 bg-blue-500 rounded" :style="'width:' + card.progress + '%'"></div></div>
+                            <div class="w-full h-2 mt-2 bg-white/20 rounded"><div class="h-2 bg-accent rounded" :style="'width:' + card.progress + '%'"></div></div>
                         </template>
                         <div x-show="card.state === 'done'" class="text-green-400">Uploaded</div>
                         <div x-show="card.state === 'skipped'" data-testid="skipped-text" x-text="card.error || 'Skipped'"></div>
                         {{-- Retry only where resending can help (network, 5xx, 429); a refusal shows its reason only --}}
                         <template x-if="card.state === 'failed'">
                             <div><div class="text-red-400" data-testid="failed-reason" x-text="card.error"></div>
-                                <button x-show="card.retryable" data-testid="retry-button" class="px-2 mt-1 bg-gray-700 rounded" x-on:click.stop="retry(card)">Retry</button></div>
+                                <button x-show="card.retryable" data-testid="retry-button" class="px-2 mt-1 bg-white/20 rounded" x-on:click.stop="retry(card)">Retry</button></div>
                         </template>
                         <template x-if="card.state === 'duplicate'">
                             <div>
                                 <div class="text-yellow-300" data-testid="dup-text" x-text="'Possible duplicate (' + card.matches.length + ')'"></div>
                                 <button class="px-2 mt-1 bg-yellow-600 rounded" data-testid="review-button" x-on:click.stop="reviewCard = card">Review</button>
-                                <button class="px-2 mt-1 bg-gray-700 rounded" x-on:click.stop="skip(card)">Skip</button>
-                                <button class="px-2 mt-1 bg-gray-700 rounded" x-on:click.stop="uploadAnyway(card)">Upload anyway</button>
+                                <button class="px-2 mt-1 bg-white/20 rounded" x-on:click.stop="skip(card)">Skip</button>
+                                <button class="px-2 mt-1 bg-white/20 rounded" x-on:click.stop="uploadAnyway(card)">Upload anyway</button>
                             </div>
                         </template>
                     </div>
@@ -149,17 +148,17 @@
 
     {{-- duplicate review modal: the new image and a thumbnail of every match. Inline position for the same reason as below. --}}
     <div x-show="reviewCard && reviewCard.state === 'duplicate'" x-cloak data-testid="review-modal" style="position: fixed; inset: 0" class="z-50 flex items-center justify-center bg-black/60" x-on:keydown.escape.window="reviewCard = null">
-        <div class="flex flex-col gap-3 p-5 text-gray-900 rounded bg-slate-400" x-on:click.outside="reviewCard = null" style="width: min(64rem, 95vw); max-height: 90vh">
+        <div class="flex flex-col gap-3 p-5 text-modal-ink rounded bg-modal" x-on:click.outside="reviewCard = null" style="width: min(64rem, 95vw); max-height: 90vh">
             <h3 class="text-lg font-medium" x-text="reviewCard ? 'Possible duplicate: ' + reviewCard.matches.length + (reviewCard.matches.length === 1 ? ' match' : ' matches') : ''"></h3>
             {{-- one grid, one tile style: the new image first (highlighted), then every match, so they can be compared side by side --}}
             <div class="grid gap-2 overflow-y-auto" style="grid-template-columns: repeat(auto-fill, minmax(12rem, 1fr)); max-height: 60vh" data-testid="review-matches">
-                <div class="flex flex-col items-center gap-1 p-1 bg-slate-500 border-2 border-yellow-500 rounded" data-testid="review-upload-tile">
+                <div class="flex flex-col items-center gap-1 p-1 bg-modal-bar border-2 border-yellow-500 rounded" data-testid="review-upload-tile">
                     <span class="text-sm font-semibold">This upload</span>
                     <img class="object-contain w-full bg-black" style="height: 12rem" :src="reviewCard?.thumbUrl" alt="">
                     <span class="text-sm">&nbsp;</span>
                 </div>
                 <template x-for="match in (reviewCard?.matches ?? [])" :key="match.uuid">
-                    <div class="flex flex-col items-center gap-1 p-1 bg-slate-500 border-2 border-transparent rounded">
+                    <div class="flex flex-col items-center gap-1 p-1 bg-modal-bar border-2 border-transparent rounded">
                         <span class="text-sm" x-text="match.score + '% alike'"></span>
                         <img loading="lazy" class="object-contain w-full bg-black" style="height: 12rem" :src="'{{ url('thumbnail') }}/' + match.uuid" alt="">
                         <a class="text-sm underline" target="_blank" :href="'{{ url('collection/images') }}/' + match.uuid">Open image</a>
@@ -167,36 +166,36 @@
                 </template>
             </div>
             <div class="flex justify-end gap-2">
-                <button class="px-3 py-1 text-white bg-gray-700 rounded" x-on:click="skipReviewed()">Skip</button>
+                <button class="px-3 py-1 text-ink bg-control border rounded" x-on:click="skipReviewed()">Skip</button>
                 <button class="px-3 py-1 text-white bg-green-700 rounded" x-on:click="uploadAnywayReviewed()">Upload anyway</button>
-                <button class="px-3 py-1 text-white bg-gray-600 rounded" x-on:click="reviewCard = null">Close</button>
+                <button class="px-3 py-1 text-ink bg-control border rounded" x-on:click="reviewCard = null">Close</button>
             </div>
         </div>
     </div>
 
     {{-- upload settings modal. Inline position, not the `fixed` class: the old modal component teleports into the first `body div.fixed`. --}}
     <div x-show="settingsOpen" x-cloak style="position: fixed; inset: 0" class="z-50 flex items-center justify-center bg-black/60" x-on:keydown.escape.window="settingsOpen = false">
-        <div class="flex flex-col gap-3 p-5 text-gray-900 rounded bg-slate-400" x-on:click.outside="settingsOpen = false" style="min-width: 24rem">
+        <div class="flex flex-col gap-3 p-5 text-modal-ink rounded bg-modal md:min-w-96" x-on:click.outside="settingsOpen = false" style="max-width: calc(100vw - 1rem)">
             <h3 class="text-lg font-medium">Upload settings</h3>
             <label class="flex flex-col gap-1">Duplicate check
-                <select x-model="dupMode" :disabled="started" data-testid="dup-mode" class="py-1 text-black rounded">
+                <select x-model="dupMode" :disabled="started" data-testid="dup-mode" class="py-1  rounded">
                     <option value="off">Off</option>
                     <option value="exact">Exact (same file)</option>
                     <option value="confidence">Confidence (same picture, other size or quality)</option>
                 </select>
             </label>
             <label class="flex flex-col gap-1" x-show="dupMode === 'confidence'">Confidence (50 to 100 %)
-                <input type="number" min="50" max="100" x-model="dupPercent" :disabled="started" class="w-24 py-1 text-black rounded">
+                <input type="number" min="50" max="100" x-model="dupPercent" :disabled="started" class="w-24 py-1  rounded">
             </label>
-            <div class="flex justify-end"><button class="px-3 py-1 text-white bg-gray-700 rounded" x-on:click="settingsOpen = false">Done</button></div>
+            <div class="flex justify-end"><button class="px-3 py-1 text-ink bg-control border rounded" x-on:click="settingsOpen = false">Done</button></div>
         </div>
     </div>
 
     {{-- add tag modal --}}
     <div x-show="tagModalOpen" x-cloak style="position: fixed; inset: 0" class="z-50 flex items-center justify-center bg-black/60" x-on:keydown.escape.window="tagModalOpen = false">
-        <div class="flex flex-col gap-3 p-5 text-gray-900 rounded bg-slate-400" x-on:click.outside="tagModalOpen = false" style="min-width: 24rem">
+        <div class="flex flex-col gap-3 p-5 text-modal-ink rounded bg-modal md:min-w-96" x-on:click.outside="tagModalOpen = false" style="max-width: calc(100vw - 1rem)">
             <h3 class="text-lg font-medium">Add tag to <span x-text="selectedCount()"></span> images</h3>
-            <input type="text" x-ref="tagInput" x-model="tagInput" data-testid="tag-input" placeholder="Name..." class="text-black rounded" x-on:keydown.enter.prevent="submitTag()">
+            <input type="text" x-ref="tagInput" x-model="tagInput" data-testid="tag-input" placeholder="Name..." class=" rounded" x-on:keydown.enter.prevent="submitTag()">
             <span class="text-red-700" x-text="tagError"></span>
             <div class="flex justify-end gap-2">
                 <button class="px-3 py-1 text-white bg-green-700 rounded" data-testid="tag-submit" x-on:click="submitTag()">Add</button>

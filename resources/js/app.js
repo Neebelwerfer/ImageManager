@@ -2,6 +2,7 @@ import './bootstrap';
 import load from './darkmode';
 import { Livewire, Alpine } from '../../vendor/livewire/livewire/dist/livewire.esm';
 import collectionShow from './Images/collectionShow';
+import { swipeNav } from './Images/Swipe';
 import folderPicker from './Images/FolderPicker';
 import MultiSelect from './Images/MultiSelect';
 import UploadPage from './Images/UploadPage';
@@ -20,6 +21,7 @@ Livewire.on('reloadPage', () => {
 document.addEventListener('livewire:init', () => {
     Alpine.store('modalManagement', ModalManagement);
     Alpine.data('collectionShow', collectionShow);
+    Alpine.data('swipeNav', swipeNav);
     Alpine.data('folderPicker', folderPicker);
     Alpine.data('multiSelect', MultiSelect);
     Alpine.data('uploadPage', UploadPage)

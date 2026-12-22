@@ -3,10 +3,10 @@
 <div x-data="{duplicates: JSON.parse('{{ $duplicates }}'), count:0}">
     <template x-if="duplicates.length > 1">
         <div class="flex flex-row justify-between h-fit">
-            <button class="p-1 bg-gray-700 border rounded btn dark:bg-slate-700 hover:bg-gray-400 hover:dark:bg-gray-500"
+            <button class="p-1 bg-control border rounded btn  hover:bg-control-hover "
                 wire:click="previous">Prev</button>
             <p class="align-middle" x-text="(count + 1) + ' / ' + duplicates.length"></p>
-            <button class="p-1 bg-gray-700 border rounded btn dark:bg-slate-700 hover:bg-gray-400 hover:dark:bg-gray-500"
+            <button class="p-1 bg-control border rounded btn  hover:bg-control-hover "
                 wire:click="next">Next</button>
         </div>
     </template>

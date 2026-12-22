@@ -75,18 +75,35 @@ export function buildRows(folders, openIds, filterText = '') {
 }
 
 /** Alpine data: the folder picker. It tells its surroundings what happened through two events and does nothing else. */
-export default (folders) => ({
+/** The address of a folder from a template like "/collection/albums/__ID__" (the server knows the real route). */
+export function openUrlFor(template, id) {
+    return template.replace('__ID__', String(id));
+}
+
+/**
+ * options.mode: 'choose' (default, the pickers) reports `folder-picked`; 'open' (the phone's Folders modal) goes to the
+ * folder at options.openUrl and shows no + (creating folders is done on the folder page).
+ */
+export default (folders, options = {}) => ({
     folders,
     filter: '',
     open: [],
+    mode: options.mode ?? 'choose',
+    openUrl: options.openUrl ?? null,
 
     rows() {
-        return buildRows(this.folders, new Set(this.open), this.filter);
+        const rows = buildRows(this.folders, new Set(this.open), this.filter);
+        return this.mode === 'open' ? rows.map((row) => (row.type === 'folder' ? { ...row, canAdd: false } : row)) : rows;
     },
     toggle(id) {
         this.open = this.open.includes(id) ? this.open.filter((o) => o !== id) : [...this.open, id];
     },
     pick(row) {
+        if (this.mode === 'open') {
+            this.$dispatch('folder-opened', { id: row.id });
+            window.Livewire.navigate(openUrlFor(this.openUrl, row.id));
+            return;
+        }
         this.$dispatch('folder-picked', { id: row.id, name: row.name, path: row.fullPath });
     },
     add(row) {
