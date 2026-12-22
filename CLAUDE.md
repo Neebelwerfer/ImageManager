@@ -3,7 +3,7 @@
 Self-hosted, multi-user image library: upload, tag, categorise, group into albums, search, share.
 Owner works solo and is prone to scope creep (started sharing before the basics were solid).
 **Rule for this repo: finish and verify the fundamentals before touching sharing or new features.**
-See `.claude/decisions.md` for decisions, open questions and the known-issues list, and `.claude/notes/` for detailed research (01 domain/data/storage, 02 UI pages and controls, 03 the removed server-side upload pipeline (history), 04 the current upload structure). Milestones M0 to M5 are accepted on branch `untangle` (M3 = browser-side upload, M4 = Recently deleted view, M5 = Folders: albums that can hold folders; all accepted 2026-12-22). M6 Ratings instead of Traits is built and reviewed (light round) and waits for acceptance (Traits were removed, a personal 1 to 5 star rating with a shared average was added; plan section M6). The plan is `.claude/Plan-Sharing.md`.
+See `.claude/decisions.md` for decisions, open questions and the known-issues list, and `.claude/notes/` for detailed research (01 domain/data/storage, 02 UI pages and controls, 03 the removed server-side upload pipeline (history), 04 the current upload structure). Milestones M0 to M6 are accepted on branch `untangle` (M3 = browser-side upload, M4 = Recently deleted view, M5 = Folders: albums that can hold folders, M6 = Ratings instead of Traits: Traits removed, a personal 1 to 5 star rating with a shared average added; all accepted 2026-12-22). The plan is `.claude/Plan-Sharing.md`.
 
 ## Stack
 Laravel 11 (11.42; PHP 8.2+), Livewire 3 (3.8) + Volt, wire-elements/modal, Tailwind, Vite. Breeze auth (register/reset routes are commented out; users made via `php artisan` `MakeUser` command).
