@@ -25,7 +25,6 @@ class PagesRenderTest extends TestCase
             'manage' => ['/manage'],
             'manage albums' => ['/manage/albums'],
             'manage categories' => ['/manage/categories'],
-            'manage traits' => ['/manage/traits'],
             'upload' => ['/upload'],
             'profile' => ['/profile'],
         ];

@@ -2,18 +2,16 @@
 
 namespace App\Livewire\Modal\Image;
 
-use App\DTO\ImageTraitDTO;
 use App\Events\ImageTagEdited;
 use App\Models\Album;
 use App\Models\Image;
 use App\Models\ImageCategory;
-use App\Models\ImageTraits;
 use App\Models\Tags;
-use App\Models\Traits;
 use App\Services\AlbumService;
 use App\Services\CategoryService;
 use App\Services\ImageAccess;
 use App\Services\ImageService;
+use App\Services\RatingService;
 use App\Support\Enums\AlbumAbility;
 use Illuminate\Auth\Access\AuthorizationException;
 use Exception;
@@ -90,12 +88,6 @@ class Details extends ModalComponent
         app(AlbumService::class)->addImage(Auth::user(), $this->image, $res);
     }
 
-    #[On('traitUpdated')]
-    public function traitUpdated()
-    {
-        unset($this->traits);
-    }
-
     public function removeTag($tagID)
     {
         if(!$this->isOwner) return; // the button is hidden for others, so this only happens on a forged call
@@ -156,26 +148,26 @@ class Details extends ModalComponent
         $this->redirect(route('image.show', $this->image->uuid));
     }
 
+    /** My rating, the average and how many people rated (see RatingService::summary). Anyone who can see the image may rate it. */
     #[Computed()]
-    public function traits()
+    public function rating(): array
     {
-        $res = [];
-        if(!$this->isOwner) return $res; // traits are private to the image owner
+        return app(RatingService::class)->summary(Auth::user(), $this->image);
+    }
 
-        $traits = Traits::owned(Auth::user()->id)->get();
+    /** A star was clicked: it sets that rating, and the star that is already mine clears it. */
+    public function rate(int $stars)
+    {
+        // The buttons only send 1 to 5, so anything else is a forged call and changes nothing.
+        if($stars < RatingService::MIN_STARS || $stars > RatingService::MAX_STARS) return;
 
-        foreach($traits as $trait) {
-            $imTrait = ImageTraits::where('image_uuid', $this->image->uuid)->where('owner_id', Auth::user()->id)->where('trait_id', $trait->id)->first();
-            if($imTrait == null)
-            {
-                Log::error('Failed to find imageTraits for image', ['image' => $this->image->uuid, 'trait' => $trait->name]);
-                break;
-            }
-            $dT = new ImageTraitDTO($trait, Auth::user()->id, $imTrait->value, $imTrait);
-            $res[$trait->id] = $dT;
+        $ratings = app(RatingService::class);
+        if($ratings->mine(Auth::user(), $this->image) === $stars) {
+            $ratings->clear(Auth::user(), $this->image);
+        } else {
+            $ratings->set(Auth::user(), $this->image, $stars);
         }
-
-        return $res;
+        unset($this->rating);
     }
 
     #[Computed()]

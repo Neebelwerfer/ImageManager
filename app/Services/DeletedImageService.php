@@ -4,8 +4,6 @@ namespace App\Services;
 
 use App\Models\Album;
 use App\Models\Image;
-use App\Models\ImageTraits;
-use App\Models\Traits;
 use App\Models\User;
 use App\Support\Enums\AlbumAbility;
 use Illuminate\Database\Eloquent\Builder;
@@ -43,7 +41,7 @@ class DeletedImageService
     /**
      * Brings the given images back with their category, tags and albums. A link to an album the user may no longer
      * add images to (demoted, removed, or not allowed any more) is dropped, because restoring must not be a way
-     * around the album rules. Missing trait rows are created (traits made while the image was deleted skipped it).
+     * around the album rules.
      *
      * @param  array<int, string>  $uuids
      * @return array{restored: int, dropped_albums: array<int, string>} full paths ("Family / 2025") of the folders that were skipped
@@ -65,8 +63,6 @@ class DeletedImageService
                         $droppedAlbums[$album->id] = $album;
                     }
                 }
-
-                $this->addMissingTraits($user, $image);
             }
         });
 
@@ -90,14 +86,5 @@ class DeletedImageService
         }
 
         return $removedCount;
-    }
-
-    private function addMissingTraits(User $user, Image $image): void
-    {
-        $haveTraitIds = ImageTraits::where('image_uuid', $image->uuid)->pluck('trait_id');
-
-        foreach (Traits::owned($user->id)->whereNotIn('id', $haveTraitIds)->get() as $trait) {
-            app(ImageService::class)->addTrait($image->uuid, $trait->id, $user->id, $trait->default);
-        }
     }
 }

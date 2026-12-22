@@ -5,9 +5,7 @@ namespace Tests\Feature;
 use App\Models\Album;
 use App\Models\Image;
 use App\Models\ImageCategory;
-use App\Models\ImageTraits;
 use App\Models\Tags;
-use App\Models\Traits;
 use App\Models\User;
 use App\Services\AlbumService;
 use App\Services\DeletedImageService;
@@ -233,22 +231,6 @@ class DeletedImageServiceTest extends TestCase
         $this->assertTrue(Image::withTrashed()->find($expired->uuid)->trashed());
 
         $this->assertSame(0, $this->service->restore($this->owner, [$mine->uuid])['restored'], 'second time: nothing to do');
-    }
-
-    public function test_restore_backfills_traits_made_while_the_image_was_deleted(): void
-    {
-        $image = Image::factory()->create(['owner_id' => $this->owner->id]);
-        $old = Traits::factory()->create(['owner_id' => $this->owner->id, 'default' => '3']);
-        ImageTraits::create(['image_uuid' => $image->uuid, 'trait_id' => $old->id, 'owner_id' => $this->owner->id, 'value' => '7']);
-        $image->delete();
-        $made = Traits::factory()->create(['owner_id' => $this->owner->id, 'default' => '4']);
-        $someoneElses = Traits::factory()->create(['owner_id' => $this->stranger->id]);
-
-        $this->service->restore($this->owner, [$image->uuid]);
-
-        $values = ImageTraits::where('image_uuid', $image->uuid)->pluck('value', 'trait_id')->all();
-        $this->assertSame([$old->id => '7', $made->id => '4'], $values, 'kept value stays, new trait gets its default, others\' traits are not added');
-        $this->assertArrayNotHasKey($someoneElses->id, $values);
     }
 
     public function test_delete_now_removes_rows_and_files_for_my_deleted_images_only(): void

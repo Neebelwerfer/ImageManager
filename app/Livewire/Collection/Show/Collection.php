@@ -4,7 +4,6 @@ namespace App\Livewire\Collection\Show;
 
 use App\Models\Image;
 use App\Component\CollectionView;
-use App\DTO\Traits\SearchTraitDTO;
 use App\Models\Album;
 use App\Services\AlbumService;
 use App\Services\ImageAccess;
@@ -12,7 +11,6 @@ use App\Support\Enums\AlbumAbility;
 use App\Support\Enums\AlbumRole;
 use App\Models\ImageCategory;
 use App\Models\Tags;
-use App\Models\Traits;
 use Exception;
 use Illuminate\Support\Facades\Auth;
 use Livewire\Attributes\Computed;
@@ -35,17 +33,6 @@ class Collection extends CollectionView
     // Where "Back" and a deleted subfolder lead to: the folder above, or null for a root and for categories.
     #[Locked]
     public ?int $parentFolderId = null;
-
-    #[Locked]
-    public $searchTraits = [];
-
-    #[On('traitSelected')]
-    public function traitSelected($id)
-    {
-        $trait = Traits::owned(Auth::user()->id)->find($id);
-        if($trait === null) return;
-        $this->searchTraits[$id] = ['name' => $trait->name, 'value' => $trait->default, 'min' => $trait->min, 'max' => $trait->max];//new SearchTraitDTO($trait, $trait->default);
-    }
 
     public function mount($collectionType, $collectionID = null)
     {

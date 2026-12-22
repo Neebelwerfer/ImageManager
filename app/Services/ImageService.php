@@ -5,7 +5,6 @@ namespace App\Services;
 use App\Events\ImageTagEdited;
 use App\Models\Image;
 use App\Models\ImageCategory;
-use App\Models\ImageTraits;
 use App\Models\Tags;
 use App\Models\User;
 use Illuminate\Database\Eloquent\ModelNotFoundException;
@@ -41,18 +40,6 @@ class ImageService
         if($announce) {
             Broadcast(new ImageTagEdited($user, $image->uuid))->toOthers();
         }
-    }
-
-    public function addTrait($uuid, $trait_id, $owner_id, $value)
-    {
-        ImageTraits::create(
-            [
-                'image_uuid' => $uuid,
-                'trait_id' => $trait_id,
-                'owner_id' => $owner_id,
-                'value' => $value,
-            ]
-        );
     }
 
     public function removeTag(User $user, Image $image, $tagID)

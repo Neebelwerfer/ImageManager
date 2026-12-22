@@ -22,12 +22,17 @@
                     <li>Width x Height: {{ $image->width }}x{{ $image->height }}</li>
                     <li>Format: .{{ $image->format }}</li>
                     <li>Uploaded By: {{ $image->user->name }}@unless($this->isOwner) ({{ $image->user->email }})@endunless</li>
-                    @foreach ($this->traits as $trait)
-                        <li class="flex items-center gap-2">
-                            <span>{{ $trait->display() }}</span>
-                            <x-button class="!mt-0 !py-0 !px-2 text-sm" wire:click="$dispatch('openModal', {component: 'modal.manage.edit-trait-value', arguments: {imageTrait: '{{ $trait->imageTrait()->id }}'}})">Edit</x-button>
-                        </li>
-                    @endforeach
+                    <li class="flex flex-wrap items-center gap-x-2" data-testid="rating">
+                        <span>Rating:</span>
+                        <span class="inline-flex">
+                            @foreach (range(\App\Services\RatingService::MIN_STARS, \App\Services\RatingService::MAX_STARS) as $star)
+                                <button type="button" class="px-0.5 text-lg leading-none" wire:click="rate({{ $star }})" wire:key="star-{{ $star }}" title="{{ $this->rating['mine'] === $star ? 'Clear my rating' : 'Rate ' . $star . ' of ' . \App\Services\RatingService::MAX_STARS }}" data-testid="star-{{ $star }}">{{ $star <= ($this->rating['mine'] ?? 0) ? '★' : '☆' }}</button>
+                            @endforeach
+                        </span>
+                        @if($this->rating['average'] !== null)
+                            <span class="text-sm opacity-80" data-testid="rating-average">Average {{ number_format($this->rating['average'], \App\Services\RatingService::AVERAGE_DECIMALS) }} · {{ $this->rating['count'] }} ratings</span>
+                        @endif
+                    </li>
                 </ol>
             </div>
 

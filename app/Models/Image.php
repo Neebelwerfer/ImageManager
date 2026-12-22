@@ -57,11 +57,6 @@ class Image extends Model
         return $this->belongsToMany(Tags::class)->withPivot('added_by');
     }
 
-    public function traits() : HasMany
-    {
-        return $this->hasMany(ImageTraits::class, 'image_uuid', 'uuid');
-    }
-
     public function user() : BelongsTo
     {
         return $this->belongsTo(User::class, 'owner_id');

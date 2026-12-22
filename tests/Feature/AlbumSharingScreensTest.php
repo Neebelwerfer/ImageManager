@@ -108,7 +108,7 @@ class AlbumSharingScreensTest extends TestCase
         $this->assertNotNull(Image::find($this->shared->uuid), 'a sharee cannot delete');
     }
 
-    public function test_category_and_traits_stay_private_to_the_owner(): void
+    public function test_category_stays_private_to_the_owner(): void
     {
         $category = \App\Models\ImageCategory::factory()->create(['owner_id' => $this->owner->id, 'name' => 'SECRETCAT']);
         $this->shared->update(['category_id' => $category->id]);
@@ -302,14 +302,6 @@ class AlbumSharingScreensTest extends TestCase
         Livewire::actingAs($this->sharee)->test(\App\Livewire\ImageShow::class, ['imageUuid' => $this->shared->uuid])
             ->dispatch('deleteImage')->assertNotFound();
         $this->assertNotNull(Image::find($this->shared->uuid));
-    }
-
-    public function test_traits_of_the_owner_are_not_shown_to_a_sharee(): void
-    {
-        $trait = \App\Models\Traits::factory()->create(['owner_id' => $this->owner->id, 'name' => 'SECRETTRAIT']);
-        \App\Models\ImageTraits::create(['image_uuid' => $this->shared->uuid, 'trait_id' => $trait->id, 'owner_id' => $this->owner->id, 'value' => '5']);
-
-        Livewire::actingAs($this->sharee)->test(Details::class, ['imageUuid' => $this->shared->uuid])->assertDontSee('SECRETTRAIT');
     }
 
     public function test_foreign_album_and_category_ids_into_details_events_change_nothing(): void
