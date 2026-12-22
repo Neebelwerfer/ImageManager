@@ -1,6 +1,6 @@
 # Plan: private-first ImageManager with album sharing
 
-Depth: medium. Status: **approved. M0 (efafbff), M1 (edbb486), M1.5 (9c3c8c7) and M2 (438abf2) and M3 (last commit b400831) accepted and committed on `untangle`. Final whole-result review done (see decisions.md). M3 (browser-side upload) was approved for building on 2026-12-19; T3.1 to T3.8 were built, passed the careful review (1 round) and were ACCEPTED by Jakob on 2026-12-22. M4 still needs a short interview.**
+Depth: medium. Status: **approved. M0 (efafbff), M1 (edbb486), M1.5 (9c3c8c7) and M2 (438abf2) and M3 (last commit b400831) and M4 (88da543) accepted and committed on `untangle`. Final whole-result review done (see decisions.md). M3 (browser-side upload) was approved for building on 2026-12-19; T3.1 to T3.8 were built, passed the careful review (1 round) and were ACCEPTED by Jakob on 2026-12-22. M4 still needs a short interview.**
 Owner: Jakob. Branch for the work: `untangle` (local only).
 
 ## Goal
@@ -164,7 +164,7 @@ Build in the main session (default model). Reviews use opus ("strongest" = opus,
 - T3.8 Docs: `CLAUDE.md`, `decisions.md`, notes, the Unknowns table.
 Not in M3: traits in upload, HEIC/RAW support, downloading originals, saving drafts across reloads, resumable single-file uploads, anything on the image page, Images list, sharing rules, login or admin.
 
-**M4 Recently deleted view** (U17-U20; interviewed 2026-12-22; written, waiting for Jakob's approval). Review level (Jakob, 2026-12-22): 1 Opus breaker and 1 review-fix round (the fix by 1 Opus agent, or by me for one-liners); no cold or fit review.
+**M4 Recently deleted view** (U17-U20; interviewed 2026-12-22; approved, built, reviewed and ACCEPTED by Jakob 2026-12-22, commit 88da543). Review level (Jakob, 2026-12-22): 1 Opus breaker and 1 review-fix round (the fix by 1 Opus agent, or by me for one-liners); no cold or fit review.
 Why: soft delete keeps files for `Image::SOFT_DELETE_GRACE_DAYS` (1 day) but nothing in the app can restore an image, so the grace period protects nothing yet.
 - **U17 See what I deleted.** On the Images page a "Recently deleted" button opens `/collection/deleted`: my soft-deleted images as cards (thumbnail, deleted time, "Removed in N h" until the purge), newest first, with a line at the top saying images are removed for good after 1 day. Empty state: "Nothing deleted recently." Only the owner sees an image here; nobody else, whatever their album role.
 - **U18 Restore.** I select one or many (same select tools as the Images page) and press Restore. The image is back in Images with its category, tags and albums. A link to an album I may no longer add to (demoted to viewer, removed, album gone) is dropped, and a short note says which albums were skipped. Restoring something already restored or already purged is harmless (no error page, the card just goes).
