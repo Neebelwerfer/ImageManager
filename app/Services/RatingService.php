@@ -84,10 +84,15 @@ class RatingService
         ];
     }
 
+    /** Can this person see the image right now (and so rate it, and see its average)? Soft-deleted images are left out by Image::visibleTo. */
+    public function canSee(User $user, Image $image): bool
+    {
+        return Image::visibleTo($user->id)->where('images.uuid', $image->uuid)->exists();
+    }
+
     private function requireVisible(User $user, Image $image): void
     {
-        // Image::visibleTo leaves out soft-deleted images, so a deleted image cannot be rated either.
-        if (! Image::visibleTo($user->id)->where('images.uuid', $image->uuid)->exists()) {
+        if (! $this->canSee($user, $image)) {
             throw (new ModelNotFoundException())->setModel(Image::class, [$image->uuid]);
         }
     }

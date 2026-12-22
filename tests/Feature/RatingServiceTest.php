@@ -170,6 +170,40 @@ class RatingServiceTest extends TestCase
         $this->assertSame([3.0, 2], [$summary['average'], $summary['count']]);
     }
 
+    public function test_a_manager_counts(): void
+    {
+        $manager = $this->sharedWith(AlbumRole::Manager);
+        $this->ratings->set($this->owner, $this->image, 4);
+        $this->ratings->set($manager, $this->image, 2);
+
+        $this->assertSame([3.0, 2], $this->averageAndCount());
+    }
+
+    public function test_access_through_a_second_tree_is_enough_when_the_first_tree_is_not_shared_with_the_rater(): void
+    {
+        $other = $this->folders->createRoot($this->owner, 'Friends');
+        $this->folders->addImage($this->owner, $this->image, $other);
+        $person = User::factory()->create();
+        $this->folders->share($this->owner, $other, $person, AlbumRole::Viewer);
+        $this->ratings->set($this->owner, $this->image, 5);
+        $this->ratings->set($person, $this->image, 3);
+
+        $this->assertSame([4.0, 2], $this->averageAndCount(), 'only the second tree is shared with this person, and that is enough');
+    }
+
+    public function test_the_owner_of_a_folder_counts_for_someone_elses_image_filed_in_it(): void
+    {
+        $contributor = $this->sharedWith(AlbumRole::Contributor);
+        $theirs = Image::factory()->create(['owner_id' => $contributor->id]);
+        $this->folders->addImage($contributor, $theirs, $this->album);
+
+        $this->ratings->set($contributor, $theirs, 5);
+        $this->ratings->set($this->owner, $theirs, 3);
+
+        $summary = $this->ratings->summary($this->owner, $theirs);
+        $this->assertSame([3, 4.0, 2], [$summary['mine'], $summary['average'], $summary['count']], 'the folder owner counts through albums.owner_id, not through the image owner');
+    }
+
     public function test_a_deleted_image_cannot_be_rated_keeps_its_ratings_and_gets_them_back_on_restore(): void
     {
         $viewer = $this->sharedWith(AlbumRole::Viewer);

@@ -107,6 +107,40 @@ class ImageDetailsRatingTest extends TestCase
         $this->assertSame(0, ImageRating::count());
     }
 
+    public function test_someone_who_lost_access_after_opening_no_longer_sees_the_average_or_their_stars(): void
+    {
+        $this->details($this->owner)->call('rate', 5);
+        $component = $this->details($this->viewer)->call('rate', 3);
+        $this->assertStringContainsString('Average 4.0 · 2 ratings', $component->html());
+
+        $this->folders->removeParticipant($this->owner, $this->album, $this->viewer);
+        $html = $component->call('$refresh')->html();
+
+        $this->assertStringNotContainsString('Average', $html);
+        $this->assertSame(0, substr_count($html, '★'), 'not even their own stars: the image is no longer theirs to see');
+    }
+
+    public function test_a_stranger_cannot_open_details_of_a_rated_image(): void
+    {
+        $this->details($this->owner)->call('rate', 5);
+        $stranger = User::factory()->create();
+
+        $this->details($stranger)->assertNotFound();
+    }
+
+    public function test_the_page_never_contains_another_persons_rating(): void
+    {
+        $this->details($this->owner)->call('rate', 1);
+        $viewerView = $this->details($this->viewer)->call('rate', 4);
+
+        // The viewer's page: their own four stars and the average of both (2.5), but not a per-person list.
+        $html = $viewerView->html();
+        $this->assertSame(4, substr_count($html, '★'));
+        $this->assertStringContainsString('Average 2.5 · 2 ratings', $html);
+        $this->assertStringNotContainsString($this->owner->name . ' rated', $html);
+        $this->assertStringNotContainsString('image_ratings', json_encode($viewerView->snapshot));
+    }
+
     public function test_someone_who_lost_access_after_opening_cannot_rate(): void
     {
         $component = $this->details($this->viewer);

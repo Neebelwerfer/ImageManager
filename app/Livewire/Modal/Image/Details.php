@@ -152,6 +152,11 @@ class Details extends ModalComponent
     #[Computed()]
     public function rating(): array
     {
+        // Access is checked when the modal opens; someone removed from the folder meanwhile must not keep seeing the average.
+        if(! app(RatingService::class)->canSee(Auth::user(), $this->image)) {
+            return ['mine' => null, 'average' => null, 'count' => 0];
+        }
+
         return app(RatingService::class)->summary(Auth::user(), $this->image);
     }
 

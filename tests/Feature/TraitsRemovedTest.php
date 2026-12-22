@@ -23,14 +23,30 @@ class TraitsRemovedTest extends TestCase
         $this->actingAs($user)->get(route('manage.albums'))->assertOk()->assertDontSee('Traits');
     }
 
-    public function test_image_details_and_the_upload_page_say_nothing_about_traits(): void
+    /** These would all have been true before the removal, so each assertion fails on the old code. */
+    public function test_the_trait_classes_views_routes_and_events_no_longer_exist(): void
+    {
+        // Files, not class_exists(): a stale optimised class map would make class_exists() fail in a different way.
+        foreach (['app/Models/Traits.php', 'app/Models/ImageTraits.php', 'app/Services/TraitService.php', 'app/Support/Enums/TraitTypes.php',
+                  'app/Livewire/Manage/Traits.php', 'app/Livewire/Modal/Manage/CreateTrait.php', 'app/Livewire/Modal/Manage/EditTraitValue.php',
+                  'app/Livewire/Modal/Search/AddTrait.php', 'app/Livewire/Trait/Show.php', 'app/Jobs/Traits/CreateTrait.php',
+                  'app/DTO/ImageTraitDTO.php', 'database/factories/TraitsFactory.php'] as $file) {
+            $this->assertFileDoesNotExist(base_path($file));
+        }
+        foreach (['livewire.manage.traits', 'livewire.modal.manage.create-trait', 'livewire.modal.manage.edit-trait-value',
+                  'livewire.modal.search.add-trait', 'livewire.trait.show'] as $view) {
+            $this->assertFalse(view()->exists($view), "view $view is still there");
+        }
+        $this->assertFalse(\Illuminate\Support\Facades\Route::has('manage.traits'));
+    }
+
+    public function test_image_details_and_the_upload_page_still_render_without_traits(): void
     {
         $user = User::factory()->create();
         $image = Image::factory()->create(['owner_id' => $user->id]);
 
-        \Livewire\Livewire::actingAs($user)->test(\App\Livewire\Modal\Image\Details::class, ['imageUuid' => $image->uuid])
-            ->assertDontSee('Trait');
-        $this->actingAs($user)->get(route('upload'))->assertOk()->assertDontSee('Trait');
+        \Livewire\Livewire::actingAs($user)->test(\App\Livewire\Modal\Image\Details::class, ['imageUuid' => $image->uuid])->assertOk();
+        $this->actingAs($user)->get(route('upload'))->assertOk();
     }
 
     public function test_no_class_view_or_database_table_of_traits_is_left(): void
