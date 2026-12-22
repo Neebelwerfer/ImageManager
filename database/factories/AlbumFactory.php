@@ -18,4 +18,14 @@ class AlbumFactory extends Factory
             'owner_id' => User::factory(),
         ];
     }
+
+    /** A subfolder of $parent: same tree and same tree owner (a subfolder's owner_id is always the root's owner). */
+    public function childOf(Album $parent): static
+    {
+        return $this->state(fn () => [
+            'parent_id' => $parent->id,
+            'root_id' => $parent->root_id ?? $parent->id,
+            'owner_id' => $parent->owner_id,
+        ]);
+    }
 }

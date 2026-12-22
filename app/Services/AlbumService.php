@@ -11,9 +11,14 @@ use App\Support\Enums\AlbumRole;
 use Exception;
 use Illuminate\Auth\Access\AuthorizationException;
 use Illuminate\Database\Eloquent\ModelNotFoundException;
+use Illuminate\Database\UniqueConstraintViolationException;
+use Illuminate\Support\Collection;
+use Illuminate\Support\Facades\DB;
 
 // Every album action checks the actor's ability through ImageAccess. Someone with no access to the
 // album at all gets "not found" (404), a participant without the right gets AuthorizationException.
+// M5: a folder is an album with a parent. Rights always come from the role on the ROOT of the tree, only roots can be
+// shared, and a root never becomes a subfolder (or the reverse).
 class AlbumService
 {
     public function __construct(private ImageAccess $access)
@@ -54,16 +59,85 @@ class AlbumService
         $album = $this->resolve($user, $album);
         $this->authorize($user, $album, AlbumAbility::Rename);
 
-        $name = trim($name);
-        if($name === '') throw new Exception('Album name cannot be empty');
+        $name = $this->cleanName($name);
+        $this->assertNameFree($album->owner_id, $album->parent_id, $name, $album->id);
 
-        $album->update(['name' => $name]);
+        $this->guardingNameClash(fn () => $album->update(['name' => $name]), $name);
+    }
+
+    /** A new top-level folder. The owner's own folder; there is no one else to ask. */
+    public function createRoot(User $user, string $name): Album
+    {
+        $name = $this->cleanName($name);
+        $this->assertNameFree($user->id, null, $name);
+
+        return $this->guardingNameClash(fn () => Album::create(['name' => $name, 'owner_id' => $user->id]), $name);
+    }
+
+    /** A subfolder. Owner and managers only; it belongs to the owner of the tree whoever creates it. */
+    public function createSubfolder(User $actor, Album $parent, string $name): Album
+    {
+        $parent = $this->resolve($actor, $parent);
+        $this->authorize($actor, $parent, AlbumAbility::ManageFolders);
+
+        if($parent->depthLevel() + 1 > Album::MAX_DEPTH_LEVELS)
+        {
+            throw new Exception('Folders can be at most ' . Album::MAX_DEPTH_LEVELS . ' levels deep');
+        }
+        $name = $this->cleanName($name);
+        $this->assertNameFree($parent->owner_id, $parent->id, $name);
+
+        return $this->guardingNameClash(fn () => Album::create([
+            'name' => $name,
+            'owner_id' => $parent->owner_id,
+            'parent_id' => $parent->id,
+            'root_id' => $parent->root_id,
+        ]), $name);
+    }
+
+    /**
+     * Moves a subfolder (with everything below it) into another folder of the SAME tree. Roots stay roots and
+     * subfolders stay subfolders; never into itself or below itself; never past the depth cap.
+     */
+    public function move(User $actor, Album $folder, Album $newParent): void
+    {
+        $folder = $this->resolve($actor, $folder);
+        $newParent = $this->resolve($actor, $newParent);
+        $this->authorize($actor, $folder, AlbumAbility::ManageFolders);
+
+        if($folder->isRoot()) throw new Exception('A root folder cannot be moved');
+        if($newParent->root_id !== $folder->root_id) throw new Exception('A folder can only be moved inside its own tree');
+        if($newParent->id === $folder->parent_id) return;
+
+        $tree = $this->treeRows($folder->root_id);
+        $below = $this->descendantIds($tree, $folder->id);
+        if($newParent->id === $folder->id || in_array($newParent->id, $below, true))
+        {
+            throw new Exception('A folder cannot be moved into itself or into a folder below it');
+        }
+        $heightBelow = $this->heightBelow($tree, $folder->id);
+        if($newParent->depthLevel() + 1 + $heightBelow > Album::MAX_DEPTH_LEVELS)
+        {
+            throw new Exception('Folders can be at most ' . Album::MAX_DEPTH_LEVELS . ' levels deep');
+        }
+        $this->assertNameFree($folder->owner_id, $newParent->id, $folder->name, $folder->id);
+
+        $this->guardingNameClash(fn () => $folder->update(['parent_id' => $newParent->id]), $folder->name);
+    }
+
+    /** How many folders sit below this one (all levels), for the delete confirm. */
+    public function subfolderCount(User $actor, Album $folder): int
+    {
+        $folder = $this->resolve($actor, $folder);
+
+        return count($this->descendantIds($this->treeRows($folder->root_id), $folder->id));
     }
 
     public function delete(User $user, Album $album)
     {
         $album = $this->resolve($user, $album);
-        $this->authorize($user, $album, AlbumAbility::Delete);
+        // Only the owner deletes a root; owner and managers delete subfolders. The images are never deleted, only their links.
+        $this->authorize($user, $album, $album->isRoot() ? AlbumAbility::Delete : AlbumAbility::ManageFolders);
 
         $album->delete();
     }
@@ -72,6 +146,7 @@ class AlbumService
     {
         $album = $this->resolve($actor, $album);
         $this->authorize($actor, $album, AlbumAbility::ManageParticipants);
+        $this->requireRoot($album);
 
         if($role === AlbumRole::Owner) throw new Exception('The owner role cannot be given');
         if($target->id === $album->owner_id) throw new Exception('The owner already has full access');
@@ -84,6 +159,7 @@ class AlbumService
     {
         $album = $this->resolve($actor, $album);
         $this->authorize($actor, $album, AlbumAbility::ManageParticipants);
+        $this->requireRoot($album);
 
         if($role === AlbumRole::Owner) throw new Exception('The owner role cannot be given');
         $share = $album->shares()->where('shared_with_user_id', $target->id)->first();
@@ -105,6 +181,7 @@ class AlbumService
 
         $leaving = $actor->id === $target->id;
         $this->authorize($actor, $album, $leaving ? AlbumAbility::Leave : AlbumAbility::ManageParticipants);
+        $this->requireRoot($album);
 
         $share = $album->shares()->where('shared_with_user_id', $target->id)->first();
         if($share === null) throw new ModelNotFoundException('That person is not a participant');
@@ -113,10 +190,83 @@ class AlbumService
         $this->detachImagesOwnedBy($album, $target);
     }
 
+    // The person's images leave EVERY folder of the tree, not only the folder the role was changed on.
     private function detachImagesOwnedBy(Album $album, User $user)
     {
-        $uuids = $album->images()->where('images.owner_id', $user->id)->pluck('images.uuid');
-        $album->images()->detach($uuids);
+        DB::table('album_images')
+            ->whereIn('album_id', Album::where('root_id', $album->root_id)->select('id'))
+            ->whereIn('image_uuid', Image::where('owner_id', $user->id)->select('uuid'))
+            ->delete();
+    }
+
+    private function requireRoot(Album $album): void
+    {
+        if(!$album->isRoot()) throw new Exception('Only a root folder can be shared; a subfolder is shared through its root');
+    }
+
+    private function cleanName(string $name): string
+    {
+        $name = trim($name);
+        if($name === '') throw new Exception('Folder name cannot be empty');
+        if(mb_strlen($name) > 255) throw new Exception('Folder name is too long');
+
+        return $name;
+    }
+
+    /** Sibling names are unique ignoring case (same owner, same parent; roots are the siblings of the owner's other roots). */
+    private function assertNameFree(int $ownerId, ?int $parentId, string $name, ?int $exceptId = null): void
+    {
+        $clash = Album::where('owner_id', $ownerId)
+            ->when($parentId === null, fn ($q) => $q->whereNull('parent_id'), fn ($q) => $q->where('parent_id', $parentId))
+            ->whereRaw('lower(name) = ?', [mb_strtolower($name)])
+            ->when($exceptId !== null, fn ($q) => $q->where('id', '!=', $exceptId))
+            ->exists();
+        if($clash) throw new Exception('A folder named "' . $name . '" already exists here');
+    }
+
+    /** The database index (when present) is the last line of defence against two requests racing past the check above. */
+    private function guardingNameClash(callable $write, string $name): mixed
+    {
+        try {
+            return $write();
+        } catch (UniqueConstraintViolationException) {
+            throw new Exception('A folder named "' . $name . '" already exists here');
+        }
+    }
+
+    /** id => parent_id of every folder in one tree. A tree has a handful of folders, so one query is enough. */
+    private function treeRows(int $rootId): Collection
+    {
+        return Album::where('root_id', $rootId)->pluck('parent_id', 'id');
+    }
+
+    /** @return int[] ids of every folder below $folderId, all levels */
+    private function descendantIds(Collection $tree, int $folderId): array
+    {
+        $found = [];
+        $frontier = [$folderId];
+        while($frontier !== [])
+        {
+            $children = $tree->filter(fn ($parentId) => in_array($parentId, $frontier, true))->keys()->all();
+            $found = [...$found, ...$children];
+            $frontier = $children;
+        }
+
+        return $found;
+    }
+
+    /** Number of levels below $folderId (0 for a folder without subfolders). */
+    private function heightBelow(Collection $tree, int $folderId): int
+    {
+        $height = 0;
+        $frontier = [$folderId];
+        while(true)
+        {
+            $children = $tree->filter(fn ($parentId) => in_array($parentId, $frontier, true))->keys()->all();
+            if($children === []) return $height;
+            $height++;
+            $frontier = $children;
+        }
     }
 
     private function resolve(User $user, Album|int $album): Album

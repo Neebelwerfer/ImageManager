@@ -15,7 +15,7 @@ enum AlbumRole: string
     {
         $viewer = [AlbumAbility::View, AlbumAbility::Leave];
         $contributor = [...$viewer, AlbumAbility::AddImages, AlbumAbility::RemoveOwnImages];
-        $manager = [...$contributor, AlbumAbility::RemoveAnyImage, AlbumAbility::Rename, AlbumAbility::ManageParticipants];
+        $manager = [...$contributor, AlbumAbility::RemoveAnyImage, AlbumAbility::Rename, AlbumAbility::ManageParticipants, AlbumAbility::ManageFolders];
 
         return match ($this) {
             self::Viewer => $viewer,

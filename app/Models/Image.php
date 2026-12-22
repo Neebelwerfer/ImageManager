@@ -86,7 +86,7 @@ class Image extends Model
                     ->join('albums', 'albums.id', '=', 'album_images.album_id')
                     ->whereColumn('album_images.image_uuid', 'images.uuid')
                     ->where(fn ($w) => $w->where('albums.owner_id', $user_id)
-                        ->orWhereIn('albums.id', AlbumShare::select('album_id')->where('shared_with_user_id', $user_id)));
+                        ->orWhereIn('albums.root_id', AlbumShare::select('album_id')->where('shared_with_user_id', $user_id)));
             });
         });
     }
