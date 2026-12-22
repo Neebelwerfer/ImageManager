@@ -148,7 +148,7 @@ return {
     },
     addAlbum(selection) {
         if (!selection?.id) return;
-        this.selectedCards().forEach((c) => { if (!c.albums.some((a) => a.id === selection.id)) c.albums.push({ id: selection.id, name: selection.name }); });
+        this.selectedCards().forEach((c) => { if (!c.albums.some((a) => a.id === selection.id)) c.albums.push({ id: selection.id, name: selection.name, path: selection.path ?? selection.name }); });
     },
     openTagModal() { this.tagInput = ''; this.tagError = ''; this.tagModalOpen = true; this.$nextTick(() => this.$refs.tagInput?.focus()); },
     submitTag() {

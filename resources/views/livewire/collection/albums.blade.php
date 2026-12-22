@@ -24,7 +24,7 @@
                     @php($sharedHeadingShown = true)
                     <h2 class="col-span-5 text-lg font-semibold text-gray-800 dark:text-gray-200">Shared with me</h2>
                 @endif
-                <x-folder-card :album="$album" :show-path="trim($name) !== ''" wire:key="folder-{{ $album->id }}" />
+                <x-folder-card :album="$album" :path="$parentPaths[$album->id] ?? ''" wire:key="folder-{{ $album->id }}" />
             @endforeach
         @endif
         <div style="grid-column: 1 / -1">{{ $albums->links('pagination.pages') }}</div>

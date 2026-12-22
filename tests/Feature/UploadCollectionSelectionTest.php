@@ -103,7 +103,7 @@ class UploadCollectionSelectionTest extends TestCase
         $album = Album::where('name', 'Summer')->sole();
         $this->assertSame($this->user->id, $album->owner_id);
         $result = $this->picker()->create('album', 'Winter');
-        $this->assertSame(['entry' => ['id' => Album::where('name', 'Winter')->sole()->id, 'name' => 'Winter']], $result);
+        $this->assertSame(['entry' => ['id' => Album::where('name', 'Winter')->sole()->id, 'name' => 'Winter', 'path' => 'Winter']], $result);
     }
 
     public function test_a_duplicate_name_is_refused_but_another_users_same_name_is_fine(): void

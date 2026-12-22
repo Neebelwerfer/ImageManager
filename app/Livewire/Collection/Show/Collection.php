@@ -110,6 +110,12 @@ class Collection extends CollectionView
         return $this->album !== null && $this->may($this->album->isRoot() ? AlbumAbility::Delete : AlbumAbility::ManageFolders);
     }
 
+    /** For the empty-folder text: a folder that only holds subfolders points to them in the left bar. */
+    public function hasSubfolders(): bool
+    {
+        return $this->album !== null && $this->album->children()->exists();
+    }
+
     /** @return Album[] the folders above this one, root first (empty for a root) */
     #[Computed()]
     public function breadcrumb(): array

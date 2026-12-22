@@ -79,21 +79,6 @@ class Album extends Model
         return $level;
     }
 
-    /** "Family / 2025": the names of the folders above this one, root first (empty for a root). For labels in lists. */
-    public function parentPathLabel() : string
-    {
-        $names = [];
-        $parentId = $this->parent_id;
-        while ($parentId !== null && count($names) < self::MAX_DEPTH_LEVELS) {
-            $parent = static::find($parentId, ['id', 'name', 'parent_id']);
-            if ($parent === null) break;
-            array_unshift($names, $parent->name);
-            $parentId = $parent->parent_id;
-        }
-
-        return implode(' / ', $names);
-    }
-
     /** One of the folder's own images as its cover, remembered for an hour. Callers have checked access to the folder. */
     public function coverImage() : ?Image
     {

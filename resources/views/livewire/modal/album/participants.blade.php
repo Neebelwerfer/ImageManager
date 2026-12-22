@@ -3,7 +3,8 @@
     <div>
         <div class="flex flex-col gap-3">
             @if($this->isSubfolder)
-                <p class="text-sm opacity-80" data-testid="people-through-root">Shared through {{ $this->treeRoot->name }}. Change who has access on that folder.</p>
+                {{-- The link goes to the root folder; the modal is closed first so it does not stay open over the new page. --}}
+                <p class="text-sm opacity-80" data-testid="people-through-root">Shared through <a href="{{ route('collection.type.show', ['albums', $this->treeRoot->id]) }}" wire:navigate x-on:click="Livewire.dispatch('closeModal')" class="underline" data-testid="people-root-link">{{ $this->treeRoot->name }}</a>. Change who has access on that folder.</p>
             @endif
             <ul class="space-y-1">
                 <li class="flex items-center justify-between gap-2 pb-1 border-b border-gray-600">

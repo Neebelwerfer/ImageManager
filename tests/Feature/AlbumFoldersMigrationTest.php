@@ -78,6 +78,42 @@ class AlbumFoldersMigrationTest extends TestCase
         $this->assertSame($sub->id, Album::find($sub->id)->root_id);
     }
 
+    public function test_up_finishes_a_half_run_that_stopped_after_parent_id(): void
+    {
+        $owner = User::factory()->create();
+        $this->rollBack();
+        foreach (['Holiday', 'Work'] as $name) {
+            DB::table('albums')->insert(['name' => $name, 'owner_id' => $owner->id, 'created_at' => now(), 'updated_at' => now()]);
+        }
+        $rowsBefore = DB::table('albums')->orderBy('id')->get(['id', 'name', 'owner_id', 'created_at', 'updated_at'])->toArray();
+
+        // The first run stopped after adding parent_id: no root_id, no sibling-name index yet.
+        $migration = require database_path('migrations/2026_12_22_000002_album_folders.php');
+        Schema::table('albums', function (\Illuminate\Database\Schema\Blueprint $table) {
+            $table->unsignedBigInteger('parent_id')->nullable();
+            $table->foreign('parent_id')->references('id')->on('albums')->cascadeOnDelete();
+            $table->index('parent_id');
+        });
+
+        $migration->up();
+
+        $this->assertTrue(Schema::hasColumn('albums', 'root_id'));
+        $foreignKeys = collect(Schema::getForeignKeys('albums'))->map(fn ($fk) => implode(',', $fk['columns']))->all();
+        $this->assertContains('root_id', $foreignKeys);
+        $this->assertContains('parent_id', $foreignKeys);
+        $indexNames = collect(Schema::getIndexes('albums'))->pluck('name')->all();
+        $this->assertContains('albums_sibling_name_unique', $indexNames);
+        $this->assertContains('albums_root_id_index', $indexNames);
+        $this->assertContains('albums_parent_id_index', $indexNames);
+        $this->assertSame(1, collect(Schema::getColumns('albums'))->where('name', 'parent_id')->count(), 'parent_id was not added twice');
+
+        $this->assertEquals($rowsBefore, DB::table('albums')->orderBy('id')->get(['id', 'name', 'owner_id', 'created_at', 'updated_at'])->toArray(), 'rows unchanged');
+        foreach (Album::all() as $album) {
+            $this->assertNull($album->parent_id);
+            $this->assertSame($album->id, $album->root_id, $album->name . ' became a root of its own');
+        }
+    }
+
     public function test_the_sibling_name_index_is_skipped_when_existing_names_clash_ignoring_case(): void
     {
         $owner = User::factory()->create();

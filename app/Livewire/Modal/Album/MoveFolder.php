@@ -27,17 +27,22 @@ class MoveFolder extends ModalComponent
         return Album::accessibleBy(Auth::id())->find($this->folderId);
     }
 
-    /** Folders of the same tree in tree order, each with its indent level; the folder itself and everything below it are left out. */
+    /**
+     * Folders of the same tree in tree order, each with its indent level. Only folders the move rules allow are listed
+     * (AlbumService::movableTargets: not the current parent, not itself or below it, not past the depth cap); the
+     * folders around them still give the indent, so the list keeps the shape of the tree.
+     */
     private function targets(Album $folder): array
     {
-        $excluded = app(AlbumService::class)->idsInTree(Auth::user(), $folder);
+        $allowed = app(AlbumService::class)->movableTargets(Auth::user(), $folder);
         $byParent = Album::where('root_id', $folder->root_id)->orderByRaw('lower(name)')->get(['id', 'name', 'parent_id'])->groupBy(fn ($row) => $row->parent_id ?? 0);
 
         $list = [];
-        $walk = function (int $parentKey, int $indent) use (&$walk, &$list, $byParent, $excluded) {
+        $walk = function (int $parentKey, int $indent) use (&$walk, &$list, $byParent, $allowed) {
             foreach ($byParent->get($parentKey, []) as $row) {
-                if (in_array($row->id, $excluded, true)) continue;
-                $list[] = ['id' => $row->id, 'name' => $row->name, 'indent' => $indent];
+                if (in_array($row->id, $allowed, true)) {
+                    $list[] = ['id' => $row->id, 'name' => $row->name, 'indent' => $indent];
+                }
                 $walk($row->id, $indent + 1);
             }
         };

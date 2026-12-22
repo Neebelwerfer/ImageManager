@@ -112,20 +112,27 @@ class Participants extends Component
     public function leave()
     {
         abort_if($this->album === null, 404);
-        app(AlbumService::class)->removeParticipant(Auth::user(), $this->album, Auth::user());
-        $this->redirect(route('collection.album'), true);
+        // The button is hidden on subfolders and for the owner; a forged call gets the service's refusal as a message.
+        if($this->run(fn () => app(AlbumService::class)->removeParticipant(Auth::user(), $this->album, Auth::user()), 'email')) {
+            $this->redirect(route('collection.album'), true);
+        }
     }
 
-    private function run(callable $action, string $errorField)
+    /** @return bool whether the action went through */
+    private function run(callable $action, string $errorField): bool
     {
+        $done = false;
         try {
             $action();
+            $done = true;
         } catch (AuthorizationException $e) {
             $this->addError($errorField, 'You are not allowed to do that');
         } catch (Exception $e) {
             $this->addError($errorField, $e->getMessage());
         }
         unset($this->album);
+
+        return $done;
     }
 
     public function render()

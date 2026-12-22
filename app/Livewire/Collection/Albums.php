@@ -5,6 +5,7 @@ namespace App\Livewire\Collection;
 use Livewire\Component;
 use App\Models\Album;
 use App\Models\Image;
+use App\Services\AlbumService;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Cache;
 use Livewire\Attributes\Layout;
@@ -34,13 +35,17 @@ class Albums extends Component
 
     public function render()
     {
+        // Without a search the top level (roots) only; a search finds folders of any depth, shown with their path.
+        $searching = trim($this->name) !== '';
+        $albums = Album::accessibleBy(Auth::id())->with('owner')->withCount(['children', 'images'])
+            ->when(!$searching, fn ($query) => $query->roots(),
+                fn ($query) => $query->where('name', 'ilike', '%' . addcslashes(trim($this->name), '\\%_') . '%'))
+            ->orderByRaw('owner_id = ? desc', [Auth::id()])->orderByRaw('lower(name)')->paginate(20);
+
         return view('livewire.collection.albums',
             [
-                // Without a search the top level (roots) only; a search finds folders of any depth, shown with their path.
-                'albums' => Album::accessibleBy(Auth::id())->with('owner')->withCount(['children', 'images'])
-                    ->when(trim($this->name) === '', fn ($query) => $query->roots(),
-                        fn ($query) => $query->where('name', 'ilike', '%' . addcslashes(trim($this->name), '\\%_') . '%'))
-                    ->orderByRaw('owner_id = ? desc', [Auth::id()])->orderByRaw('lower(name)')->paginate(20),
+                'albums' => $albums,
+                'parentPaths' => $searching ? app(AlbumService::class)->parentPaths($albums->getCollection()) : [],
             ]);
     }
 }

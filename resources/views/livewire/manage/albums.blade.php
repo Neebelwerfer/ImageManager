@@ -20,7 +20,7 @@
                         @foreach ($albums as $album)
                             <button class="flex flex-col justify-between p-2 bg-gray-800 border rounded w-fit hover:bg-gray-600" wire:click="$dispatch('openModal', {component: 'modal.manage.edit-collection', arguments: {'collectionType': 'album', 'collectionId': '{{ $album->id }}'} })">
                                 <div class="w-full">
-                                    @if($album->parentPathLabel() !== '')<h1 class="text-xs opacity-70">{{ $album->parentPathLabel() }} /</h1>@endif
+                                    @if(($parentPaths[$album->id] ?? '') !== '')<h1 class="text-xs opacity-70">{{ $parentPaths[$album->id] }} /</h1>@endif
                                     <h1>{{ $album->name }}</h1>
                                     <h1>Images: {{ $this->imageCount($album->id) }}</h1>
                                 </div>

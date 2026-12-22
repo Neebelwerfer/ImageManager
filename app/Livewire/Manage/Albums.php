@@ -45,10 +45,13 @@ class Albums extends Component
 
     public function render()
     {
+        // Every folder of the owner, flat and sorted by name; the cards show the path above a subfolder.
+        $albums = Album::owned(Auth::user()->id)->orderByRaw('lower(name)')->paginate(50);
+
         return view('livewire.manage.albums',
             [
-                // Every folder of the owner, flat and sorted by name; the cards show the path above a subfolder.
-                'albums' => Album::owned(Auth::user()->id)->orderByRaw('lower(name)')->paginate(50)
+                'albums' => $albums,
+                'parentPaths' => app(AlbumService::class)->parentPaths($albums->getCollection()),
             ]);
     }
 }

@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { buildRows } from '../../resources/js/Images/FolderPicker.js';
+import { buildRows, fullPath } from '../../resources/js/Images/FolderPicker.js';
 
 const folders = [
     { id: 1, name: 'Family', parentId: null, section: 'mine', canAdd: true },
@@ -47,4 +47,20 @@ test('the filter ignores case and surrounding spaces and reaches shared trees', 
 test('a folder whose parent was not sent still appears, as a root', () => {
     const rows = buildRows([{ id: 9, name: 'Orphan', parentId: 99, section: 'mine', canAdd: false }], new Set());
     assert.deepEqual(names(rows), ['# My folders', 'Orphan']);
+});
+
+test('every folder row carries its full path, so two folders with the same name can be told apart', () => {
+    const twins = [
+        ...folders,
+        { id: 8, name: 'Holiday', parentId: 4, section: 'mine', canAdd: true },
+    ];
+    const rows = buildRows(twins, new Set([1, 2, 4]));
+    assert.equal(rows.find((r) => r.id === 3).fullPath, 'Family / 2025 / Holiday');
+    assert.equal(rows.find((r) => r.id === 8).fullPath, 'Family / 2024 / Holiday');
+    assert.equal(rows.find((r) => r.id === 1).fullPath, 'Family', 'a root is just its name');
+});
+
+test('fullPath stops at a folder whose parent was not sent', () => {
+    const byId = new Map([[9, { id: 9, name: 'Orphan', parentId: 99 }]]);
+    assert.equal(fullPath(byId, byId.get(9)), 'Orphan');
 });

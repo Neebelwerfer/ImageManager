@@ -9,17 +9,17 @@ use App\Support\Enums\AlbumAbility;
 use Exception;
 use Illuminate\Auth\Access\AuthorizationException;
 use App\Models\ImageCategory;
+use Illuminate\Database\Eloquent\ModelNotFoundException;
 use Illuminate\Support\Facades\Auth;
 use Livewire\Attributes\Computed;
 use Livewire\Attributes\Locked;
-use Livewire\Attributes\On;
-use Livewire\Component;
 use LivewireUI\Modal\ModalComponent;
 
+// The category or folder is NOT a public model property: Livewire would re-load such a property on every request and
+// fail with a 404 once it is deleted in another tab, and the browser could swap it. It is read again from the locked
+// id, through the owner check (category) or the service's access check (folder), every time it is used.
 class EditCollection extends ModalComponent
 {
-    public $collection;
-
     public $name;
 
     #[Locked]
@@ -27,15 +27,36 @@ class EditCollection extends ModalComponent
     #[Locked]
     public $collectionType;
 
+    #[Computed]
+    public function collection(): ImageCategory|Album|null
+    {
+        if($this->collectionType === 'category') {
+            return ImageCategory::owned(Auth::id())->find($this->collectionID);
+        }
+        if($this->collectionType === 'album') {
+            return Album::accessibleBy(Auth::id())->find($this->collectionID);
+        }
+
+        return null;
+    }
+
+    private function goneMessage(): string
+    {
+        return $this->collectionType === 'album' ? 'This folder no longer exists.' : 'This category no longer exists.';
+    }
+
     public function save()
     {
+        if($this->collection === null) return $this->addError('name', $this->goneMessage());
         if(!$this->mayRename()) return $this->addError('name', 'You are not allowed to do that');
 
         if($this->collectionType === 'album') {
             try {
-                app(AlbumService::class)->rename(Auth::user(), $this->collection, $this->name);
+                app(AlbumService::class)->rename(Auth::user(), (int) $this->collectionID, (string) $this->name);
             } catch (AuthorizationException $e) {
                 return $this->addError('name', 'You are not allowed to do that');
+            } catch (ModelNotFoundException $e) {
+                return $this->addError('name', $this->goneMessage());
             } catch (Exception $e) {
                 return $this->addError('name', $e->getMessage());
             }
@@ -49,11 +70,15 @@ class EditCollection extends ModalComponent
 
     public function delete()
     {
+        if($this->collection === null) return $this->addError('name', $this->goneMessage());
+
         if($this->collectionType === 'album') {
             try {
-                app(AlbumService::class)->delete(Auth::user(), $this->collection);
+                app(AlbumService::class)->delete(Auth::user(), (int) $this->collectionID);
             } catch (AuthorizationException $e) {
                 return $this->addError('name', 'You are not allowed to do that');
+            } catch (ModelNotFoundException $e) {
+                return $this->addError('name', $this->goneMessage());
             }
         } else {
             $this->collection->delete();
@@ -65,7 +90,7 @@ class EditCollection extends ModalComponent
     /** Renaming: owner and managers for a folder; categories are always the owner's. Others only see the people. */
     public function mayRename(): bool
     {
-        if(!isset($this->collection)) return false;
+        if($this->collection === null) return false;
         if($this->collectionType !== 'album') return true;
 
         return app(ImageAccess::class)->albumCan(Auth::user(), $this->collection, AlbumAbility::Rename);
@@ -74,7 +99,7 @@ class EditCollection extends ModalComponent
     /** Moving: subfolders only (a root stays a root), for owner and managers. */
     public function mayMove(): bool
     {
-        if(!isset($this->collection) || $this->collectionType !== 'album' || $this->collection->isRoot()) return false;
+        if($this->collection === null || $this->collectionType !== 'album' || $this->collection->isRoot()) return false;
 
         return app(ImageAccess::class)->albumCan(Auth::user(), $this->collection, AlbumAbility::ManageFolders);
     }
@@ -82,7 +107,7 @@ class EditCollection extends ModalComponent
     /** Owner and managers delete subfolders; only the owner deletes a root. Categories are always the owner's. */
     public function mayDelete(): bool
     {
-        if(!isset($this->collection)) return false;
+        if($this->collection === null) return false;
         if($this->collectionType !== 'album') return true;
 
         return app(ImageAccess::class)->albumCan(Auth::user(), $this->collection, $this->collection->isRoot() ? AlbumAbility::Delete : AlbumAbility::ManageFolders);
@@ -96,26 +121,18 @@ class EditCollection extends ModalComponent
         $count = app(AlbumService::class)->subfolderCount(Auth::user(), $this->collection);
         $with = $count === 0 ? '' : ' and its ' . $count . ' ' . \Illuminate\Support\Str::plural('subfolder', $count);
 
-        return 'Delete "' . $this->collection->name . '"' . $with . '? Images stay in your library.';
+        return 'Delete "' . $this->collection->name . '"' . $with . '? Images are not deleted.';
     }
 
     public function mount($collectionId, $collectionType)
     {
         $this->collectionID = $collectionId;
-        switch($collectionType)
-        {
-            case 'category':
-            case 'categories':
-                $this->collection = ImageCategory::owned(Auth::id())->find($collectionId);
-                $this->collectionType = "category";
-                break;
-            case 'album':
-            case 'albums':
-                $this->collection = Album::accessibleBy(Auth::id())->find($collectionId);
-                $this->collectionType = "album";
-                break;
-        }
-        if(!isset($this->collection))
+        $this->collectionType = match ($collectionType) {
+            'category', 'categories' => 'category',
+            'album', 'albums' => 'album',
+            default => null,
+        };
+        if($this->collection === null)
             $this->closeModal();
         else
             $this->name = $this->collection->name;

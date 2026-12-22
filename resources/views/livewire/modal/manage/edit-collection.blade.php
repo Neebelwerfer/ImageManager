@@ -20,13 +20,13 @@
 
             @if($this->mayMove())
                 <div>
-                    <x-tool-button data-testid="move-folder" wire:click="$dispatch('openModal', {component: 'modal.album.move-folder', arguments: {'folderId': {{ (int) $collection->id }} } })">Move to...</x-tool-button>
+                    <x-tool-button data-testid="move-folder" wire:click="$dispatch('openModal', {component: 'modal.album.move-folder', arguments: {'folderId': {{ (int) $this->collection->id }} } })">Move to...</x-tool-button>
                 </div>
             @endif
 
             {{-- Who is in the folder; for a subfolder it shows the root's people, read-only. --}}
-            @if($collectionType === 'album' && isset($collection))
-                <livewire:modal.album.participants :album-id="(int) $collection->id" :key="'people-' . $collection->id" />
+            @if($collectionType === 'album' && $this->collection !== null)
+                <livewire:modal.album.participants :album-id="(int) $this->collection->id" :key="'people-' . $this->collection->id" />
             @endif
         </div>
     </x-slot>

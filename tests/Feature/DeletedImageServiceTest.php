@@ -140,7 +140,7 @@ class DeletedImageServiceTest extends TestCase
         $this->assertContains($image->uuid, Image::visibleTo($this->owner->id)->pluck('uuid')->all());
     }
 
-    public function test_restore_drops_an_album_after_demotion_to_viewer_and_says_which(): void
+    public function test_demotion_while_an_image_is_deleted_removes_its_link_at_once_so_restore_has_nothing_to_drop(): void
     {
         $albumOwner = User::factory()->create();
         $album = Album::factory()->create(['owner_id' => $albumOwner->id, 'name' => 'Holiday']);
@@ -150,16 +150,31 @@ class DeletedImageServiceTest extends TestCase
         $albums->addImage($this->owner, $image, $album);
         $image->delete();
 
-        // Demoted while the image is deleted: the live-image cleanup cannot see a deleted image.
+        // M5 review: the demotion clears the person's trashed images too, not only live ones.
         $albums->changeRole($albumOwner, $album, $this->owner, AlbumRole::Viewer);
-        $this->assertSame(1, \DB::table('album_images')->where('image_uuid', $image->uuid)->count(), 'the link survives the demotion');
+        $this->assertSame(0, \DB::table('album_images')->where('image_uuid', $image->uuid)->count(), 'the link goes with the demotion');
 
         $result = $this->service->restore($this->owner, [$image->uuid]);
 
-        $this->assertSame(1, $result['restored']);
-        $this->assertSame(['Holiday'], $result['dropped_albums']);
-        $this->assertSame(0, \DB::table('album_images')->where('image_uuid', $image->uuid)->count());
+        $this->assertSame(['restored' => 1, 'dropped_albums' => []], $result);
         $this->assertNotNull(Image::find($image->uuid), 'the image itself is back');
+    }
+
+    public function test_restore_still_drops_a_left_over_link_the_person_may_no_longer_use_and_names_it(): void
+    {
+        $albumOwner = User::factory()->create();
+        $album = Album::factory()->create(['owner_id' => $albumOwner->id, 'name' => 'Holiday']);
+        $albums = app(AlbumService::class);
+        $albums->share($albumOwner, $album, $this->owner, AlbumRole::Viewer);
+        $image = Image::factory()->create(['owner_id' => $this->owner->id]);
+        $image->delete();
+        // A link left from before the demotion cleanup reached trashed images (written directly: no rule allows it now).
+        \DB::table('album_images')->insert(['album_id' => $album->id, 'image_uuid' => $image->uuid, 'added_by' => $this->owner->id]);
+
+        $result = $this->service->restore($this->owner, [$image->uuid]);
+
+        $this->assertSame(['restored' => 1, 'dropped_albums' => ['Holiday']], $result);
+        $this->assertSame(0, \DB::table('album_images')->where('image_uuid', $image->uuid)->count());
     }
 
     public function test_restore_into_a_subfolder_follows_the_role_on_its_root(): void
@@ -177,11 +192,12 @@ class DeletedImageServiceTest extends TestCase
         $this->assertSame(1, \DB::table('album_images')->where('image_uuid', $kept->uuid)->count(), 'a contributor keeps the subfolder link');
 
         $dropped = Image::factory()->create(['owner_id' => $this->owner->id]);
-        $albums->addImage($this->owner, $dropped, $sub);
         $dropped->delete();
         $albums->changeRole($albumOwner, $root, $this->owner, AlbumRole::Viewer);
+        // A left-over link (the demotion itself now clears trashed images too), written directly.
+        \DB::table('album_images')->insert(['album_id' => $sub->id, 'image_uuid' => $dropped->uuid, 'added_by' => $this->owner->id]);
         $result = $this->service->restore($this->owner, [$dropped->uuid]);
-        $this->assertSame(['2025'], $result['dropped_albums']);
+        $this->assertSame(['Family / 2025'], $result['dropped_albums'], 'the full path, since two folders may share a name');
         $this->assertSame(0, \DB::table('album_images')->where('image_uuid', $dropped->uuid)->count());
     }
 

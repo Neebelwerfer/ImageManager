@@ -105,8 +105,8 @@
                         <div class="flex flex-wrap gap-1">
                             <template x-for="album in card.albums" :key="album.id">
                                 <span class="flex items-center gap-1 py-1 pl-2 pr-1 text-sm bg-gray-700 rounded">
-                                    <span x-text="album.name"></span>
-                                    <button class="flex items-center justify-center w-6 h-6 rounded hover:bg-red-700" x-bind:title="'Remove album ' + album.name" x-bind:aria-label="'Remove album ' + album.name" data-testid="remove-album" x-on:click.stop="removeAlbum(card, album.id)">×</button>
+                                    <span class="truncate" style="max-width: 14rem" x-text="album.path || album.name" x-bind:title="album.path || album.name" data-testid="album-chip"></span>
+                                    <button class="flex items-center justify-center w-6 h-6 rounded hover:bg-red-700" x-bind:title="'Remove folder ' + (album.path || album.name)" x-bind:aria-label="'Remove folder ' + (album.path || album.name)" data-testid="remove-album" x-on:click.stop="removeAlbum(card, album.id)">×</button>
                                 </span>
                             </template>
                             <span x-show="card.albums.length === 0" class="text-sm">None</span>
@@ -120,7 +120,7 @@
                         <template x-if="card.state === 'ready'">
                             <div>
                                 <div x-text="card.category ? card.category.name : 'No category'"></div>
-                                <div x-text="card.tags.length + ' tags · ' + card.albums.length + ' albums'"></div>
+                                <div x-text="card.tags.length + (card.tags.length === 1 ? ' tag' : ' tags') + ' · ' + card.albums.length + (card.albums.length === 1 ? ' folder' : ' folders')"></div>
                             </div>
                         </template>
                         <template x-if="card.state === 'waiting' || card.state === 'sending'">

@@ -1,7 +1,7 @@
 @props(['folders' => null, 'source' => null])
 
 {{-- The folder tree of the pickers (upload page, image Details). Pass `folders` (a PHP list) or `source` (an Alpine expression
-     that gives the list). It reports with two events and chooses nothing itself: `folder-picked` {id, name} when a name is
+     that gives the list). It reports with two events and chooses nothing itself: `folder-picked` {id, name, path} (path = full path, e.g. "Family / 2025") when a name is
      clicked, `folder-add` {parentId, parentName} when the + on a row is clicked. Logic: resources/js/Images/FolderPicker.js --}}
 <div x-data="folderPicker({!! $source ?? \Illuminate\Support\Js::from($folders) !!})" {{ $attributes }} data-testid="folder-picker">
     <input type="text" x-model="filter" placeholder="Filter by name..." class="w-full mb-2 text-black rounded" data-testid="folder-filter">

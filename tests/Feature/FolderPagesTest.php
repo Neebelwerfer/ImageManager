@@ -103,7 +103,6 @@ class FolderPagesTest extends TestCase
 
         $page = $this->folderPage($this->owner, $this->y2025);
 
-        $page->assertDontSeeHtml('data-testid="folder-card"'); // subfolders live in the left tree, not in the image grid
         $this->actingAs($this->owner)->get(route('collection.type.show', ['albums', $this->holiday->id]))->assertOk()
             ->assertSeeInOrder(['data-testid="breadcrumb"', 'Folders', 'Family', '2025', 'data-testid="breadcrumb-current"', 'Holiday'], false);
         $this->assertSame([], $page->instance()->images->pluck('uuid')->all(), '2025 holds no image itself');
@@ -150,13 +149,42 @@ class FolderPagesTest extends TestCase
         $this->assertCount(0, $page->instance()->images);
     }
 
-    public function test_folder_buttons_follow_the_role_and_are_the_same_in_the_toolbar(): void
+    public function test_folder_buttons_follow_the_role(): void
     {
-        // One button in the folder row for everyone with access; moving, renaming, people and delete live in its modal.
-        foreach ([$this->owner, $this->manager, $this->viewer] as $user) {
-            $this->folderPage($user, $this->y2025)->assertSeeHtml('data-testid="edit-folder"')->assertSee('Manage folder')->assertSeeHtml('data-testid="toolbar-collection"')
-                ->assertDontSeeHtml('data-testid="move-folder"')->assertDontSeeHtml('data-testid="people-button"');
+        $contributor = User::factory()->create();
+        $this->service->share($this->owner, $this->family, $contributor, AlbumRole::Contributor);
+
+        // One button in the folder row for everyone with access; what its modal offers depends on the role.
+        foreach ([$this->owner, $this->manager, $contributor, $this->viewer] as $user) {
+            $this->folderPage($user, $this->y2025)->assertSeeHtml('data-testid="edit-folder"')->assertSee('Manage folder');
         }
+
+        // [rename form, Move to..., Delete, invite form on the root] per role, on the subfolder 2025 and on the root.
+        $expected = [
+            'owner' => [$this->owner, true, true, true, true],
+            'manager' => [$this->manager, true, true, true, true],
+            'contributor' => [$contributor, false, false, false, false],
+            'viewer' => [$this->viewer, false, false, false, false],
+        ];
+        foreach ($expected as $role => [$user, $rename, $move, $delete, $invite]) {
+            $sub = $this->manageModal($user, $this->y2025);
+            $sub->assertSeeHtml('data-testid="people"');
+            $this->assertSame($rename, str_contains($sub->html(), 'data-testid="folder-name-input"'), $role . ': rename');
+            $this->assertSame($move, str_contains($sub->html(), 'data-testid="move-folder"'), $role . ': move');
+            $this->assertSame($delete, str_contains($sub->html(), 'data-testid="edit-delete"'), $role . ': delete subfolder');
+
+            $root = $this->manageModal($user, $this->family);
+            $this->assertSame($invite, str_contains($root->html(), 'wire:submit.prevent="invite"'), $role . ': invite on the root');
+            $this->assertSame($role === 'owner', str_contains($root->html(), 'data-testid="edit-delete"'), $role . ': only the owner deletes the root');
+            $this->assertSame($role !== 'owner', str_contains($root->html(), 'Leave folder'), $role . ': everyone but the owner may leave');
+        }
+    }
+
+    public function test_an_empty_folder_with_subfolders_points_to_them(): void
+    {
+        $this->folderPage($this->owner, $this->y2025)->assertSee('No images in this folder yet. Its subfolders are in the folder list on the left.');
+        $this->folderPage($this->owner, $this->holiday)->assertSee('No images in this folder yet.')->assertDontSee('Its subfolders');
+        $this->folderPage($this->owner, $this->y2025)->set('tags', 'nothing')->assertSee('No images match this search.')->assertDontSee('Its subfolders');
     }
 
     public function test_search_and_select_sit_in_the_bar_right_above_the_grid(): void
@@ -189,7 +217,7 @@ class FolderPagesTest extends TestCase
         $page = $this->treeOn($this->owner, $this->folderUrl($this->holiday));
 
         $page->assertOk()->assertSeeHtml('data-testid="folder-tree"')->assertSeeInOrder(['Family', '2025', 'Holiday', 'Work'])
-            ->assertDontSeeHtml('data-testid="tree-new-folder"')->assertDontSee('>1<', false); // no top button, no counts
+            ->assertDontSee('>1<', false); // no counts
         $this->assertSame(1, substr_count($page->getContent(), 'font-semibold" style="padding-left'), 'only the open folder is highlighted');
     }
 
@@ -288,7 +316,7 @@ class FolderPagesTest extends TestCase
     public function test_edit_modal_shows_how_many_subfolders_go_with_a_delete_and_who_may_delete(): void
     {
         $owner = Livewire::actingAs($this->owner)->test(EditCollection::class, ['collectionId' => $this->family->id, 'collectionType' => 'album']);
-        $owner->assertSeeHtml('Delete &quot;Family&quot; and its 2 subfolders? Images stay in your library.');
+        $owner->assertSeeHtml('Delete &quot;Family&quot; and its 2 subfolders? Images are not deleted.');
 
         $managerOnSub = Livewire::actingAs($this->manager)->test(EditCollection::class, ['collectionId' => $this->y2025->id, 'collectionType' => 'album']);
         $managerOnSub->assertSeeHtml('and its 1 subfolder?')->assertSeeHtml('data-testid="edit-delete"');
@@ -352,7 +380,8 @@ class FolderPagesTest extends TestCase
         $this->service->createRoot($this->owner, 'Elsewhere');
 
         $modal = Livewire::actingAs($this->owner)->test(MoveFolder::class, ['folderId' => $this->y2025->id]);
-        $modal->assertSee('Family')->assertSee('Other')->assertDontSee('Holiday')->assertDontSee('Elsewhere')->assertDontSeeHtml('>2025<');
+        $this->assertSame([$other->id], array_column($modal->viewData('targets'), 'id'), 'not Family (its parent now), not itself, not Holiday below it, not another tree');
+        $modal->assertSee('Other')->assertDontSee('Holiday')->assertDontSee('Elsewhere')->assertDontSeeHtml('>2025<');
 
         $modal->call('moveTo', $other->id)->assertHasNoErrors()->assertRedirect(route('collection.type.show', ['albums', $this->y2025->id]));
         $this->assertSame($other->id, $this->y2025->fresh()->parent_id);
@@ -374,10 +403,110 @@ class FolderPagesTest extends TestCase
     {
         $modal = Livewire::actingAs($this->owner)->test(Participants::class, ['albumId' => $this->holiday->id]);
 
-        $modal->assertSeeHtml('data-testid="people-through-root"')->assertSee('Shared through Family')->assertSee($this->viewer->email)
+        $modal->assertSeeHtml('data-testid="people-through-root"')->assertSee('Shared through')->assertSee($this->viewer->email)
             ->assertDontSeeHtml('wire:submit.prevent="invite"')->assertDontSee('Leave folder');
-        $modal->call('changeRole', $this->viewer->id, 'manager');
+
+        // A forged call is refused by the root-only rule itself (not by a missing share row on the subfolder).
+        $modal->call('changeRole', $this->viewer->id, 'manager')->assertHasErrors(['email' => AlbumService::ROOT_ONLY_MESSAGE]);
         $this->assertSame(AlbumRole::Viewer, \App\Models\AlbumShare::where('album_id', $this->family->id)->where('shared_with_user_id', $this->viewer->id)->first()->role);
+
+        // Even a stray share row on the subfolder (no rule writes one) must not be changeable or removable there.
+        $stray = \App\Models\AlbumShare::create(['album_id' => $this->holiday->id, 'shared_with_user_id' => $this->stranger->id, 'role' => AlbumRole::Viewer]);
+        $modal->call('changeRole', $this->stranger->id, 'manager')->assertHasErrors(['email' => AlbumService::ROOT_ONLY_MESSAGE]);
+        $modal->call('remove', $this->stranger->id)->assertHasErrors(['email' => AlbumService::ROOT_ONLY_MESSAGE]);
+        $this->assertSame(AlbumRole::Viewer, $stray->fresh()->role);
+    }
+
+    public function test_the_root_name_on_a_subfolder_links_to_the_root_for_owner_and_sharee(): void
+    {
+        $rootUrl = route('collection.type.show', ['albums', $this->family->id]);
+        foreach ([$this->owner, $this->viewer] as $user) {
+            Livewire::actingAs($user)->test(Participants::class, ['albumId' => $this->holiday->id])
+                ->assertSeeHtml('data-testid="people-root-link"')->assertSeeHtml('href="' . $rootUrl . '"')->assertSeeHtml('wire:navigate')
+                ->assertSeeHtml("Livewire.dispatch('closeModal')");
+        }
+        Livewire::actingAs($this->owner)->test(Participants::class, ['albumId' => $this->family->id])->assertDontSeeHtml('data-testid="people-root-link"');
+    }
+
+    public function test_a_forged_leave_on_a_subfolder_gives_a_message_and_keeps_the_share(): void
+    {
+        Livewire::actingAs($this->viewer)->test(Participants::class, ['albumId' => $this->holiday->id])
+            ->call('leave')->assertHasErrors(['email' => AlbumService::ROOT_ONLY_MESSAGE])->assertNoRedirect();
+        $this->assertTrue(\App\Models\AlbumShare::where('album_id', $this->family->id)->where('shared_with_user_id', $this->viewer->id)->exists());
+
+        Livewire::actingAs($this->owner)->test(Participants::class, ['albumId' => $this->family->id])
+            ->call('leave')->assertHasErrors('email')->assertNoRedirect();
+
+        Livewire::actingAs($this->viewer)->test(Participants::class, ['albumId' => $this->family->id])
+            ->call('leave')->assertHasNoErrors()->assertRedirect(route('collection.album'));
+        $this->assertFalse(\App\Models\AlbumShare::where('album_id', $this->family->id)->where('shared_with_user_id', $this->viewer->id)->exists());
+    }
+
+    // ---- The Manage folder / Edit category modal re-reads what it edits
+
+    public function test_a_category_of_another_user_cannot_be_renamed_or_deleted_by_tampering(): void
+    {
+        $mine = \App\Models\ImageCategory::factory()->create(['owner_id' => $this->owner->id, 'name' => 'Mine']);
+        $theirs = \App\Models\ImageCategory::factory()->create(['owner_id' => $this->stranger->id, 'name' => 'Theirs']);
+        $modal = Livewire::actingAs($this->owner)->test(EditCollection::class, ['collectionId' => $mine->id, 'collectionType' => 'category']);
+
+        foreach (['collectionID' => $theirs->id, 'collection' => $theirs, 'collectionType' => 'album'] as $property => $value) {
+            try {
+                $modal->set($property, $value);
+            } catch (\Throwable) {
+                // Refused outright (locked or no such public property): that is fine too.
+            }
+        }
+        $modal->set('name', 'Hacked')->call('save');
+        try {
+            $modal->call('delete');
+        } catch (\Throwable) {
+        }
+
+        $this->assertSame('Theirs', $theirs->fresh()?->name, 'the other user\'s category is untouched and still there');
+        $this->assertNotNull(\App\Models\ImageCategory::find($theirs->id));
+    }
+
+    public function test_the_modal_says_so_when_the_folder_or_category_is_gone(): void
+    {
+        $modal = $this->manageModal($this->owner, $this->holiday);
+        Album::whereKey($this->holiday->id)->delete(); // deleted in another tab
+
+        $modal->call('delete')->assertHasErrors(['name' => 'This folder no longer exists.'])->assertSee('This folder no longer exists.')->assertNotDispatched('closeModal');
+        $modal->set('name', 'Again')->call('save')->assertHasErrors(['name' => 'This folder no longer exists.']);
+
+        $category = \App\Models\ImageCategory::factory()->create(['owner_id' => $this->owner->id, 'name' => 'Cats']);
+        $edit = Livewire::actingAs($this->owner)->test(EditCollection::class, ['collectionId' => $category->id, 'collectionType' => 'category']);
+        $category->delete();
+        $edit->set('name', 'Dogs')->call('save')->assertHasErrors(['name' => 'This category no longer exists.']);
+    }
+
+    // ---- Image Details: adding to a folder and showing where an image is filed
+
+    public function test_details_add_to_folder_ignores_a_viewer_only_tree_and_a_strangers_folder(): void
+    {
+        $image = Image::factory()->create(['owner_id' => $this->viewer->id]);
+        $own = $this->service->createRoot($this->viewer, 'My own');
+        $strangers = $this->service->createRoot($this->stranger, 'Private');
+        $details = Livewire::actingAs($this->viewer)->test(\App\Livewire\Modal\Image\Details::class, ['imageUuid' => $image->uuid]);
+
+        $details->call('albumSelected', $this->holiday->id)->call('albumSelected', $strangers->id);
+        $this->assertSame(0, \DB::table('album_images')->where('image_uuid', $image->uuid)->count(), 'a viewer may not file into the tree, nobody into a stranger\'s folder');
+
+        $details->call('albumSelected', $own->id);
+        $this->assertSame([$own->id], \DB::table('album_images')->where('image_uuid', $image->uuid)->pluck('album_id')->all(), 'their own folder works');
+    }
+
+    public function test_details_lists_folders_by_their_full_path_and_says_folder(): void
+    {
+        $image = $this->taggedImage('beach', $this->holiday);
+        $other = $this->service->createSubfolder($this->owner, $this->family, 'Other');
+        $twin = $this->service->createSubfolder($this->owner, $other, 'Holiday');
+        $this->service->addImage($this->owner, $image, $twin);
+
+        Livewire::actingAs($this->owner)->test(\App\Livewire\Modal\Image\Details::class, ['imageUuid' => $image->uuid])
+            ->assertSee('Family / 2025 / Holiday')->assertSee('Family / Other / Holiday')
+            ->assertSeeHtml('title="Remove from folder"')->assertDontSee('Remove from album');
     }
 
     public function test_people_on_a_root_still_works_and_the_sidebar_says_folders(): void
@@ -389,5 +518,43 @@ class FolderPagesTest extends TestCase
     public function test_manage_page_lists_every_owned_folder_with_its_path(): void
     {
         $this->actingAs($this->owner)->get(route('manage.albums'))->assertOk()->assertSee('Family')->assertSee('Holiday')->assertSee('Family / 2025 /');
+    }
+
+    /** Queries made while rendering, for comparing two pages that differ only in how deep their folders sit. */
+    private function queriesFor(callable $render): int
+    {
+        \DB::flushQueryLog();
+        \DB::enableQueryLog();
+        $render();
+        $count = count(\DB::getQueryLog());
+        \DB::disableQueryLog();
+
+        return $count;
+    }
+
+    public function test_folder_paths_cost_the_same_queries_however_deep_the_folders_sit(): void
+    {
+        // Two owners with five matching folders each: one flat (all children of the root), one a chain six levels deep.
+        [$flatOwner, $deepOwner] = User::factory()->count(2)->create()->all();
+        $flatRoot = $this->service->createRoot($flatOwner, 'Root');
+        $deep = $this->service->createRoot($deepOwner, 'Root');
+        foreach (range(1, 5) as $i) {
+            $this->service->createSubfolder($flatOwner, $flatRoot, 'Match ' . $i);
+            $deep = $this->service->createSubfolder($deepOwner, $deep, 'Match ' . $i);
+        }
+
+        $search = fn (User $user) => fn () => Livewire::actingAs($user)->test(FoldersPage::class, ['name' => 'match']);
+        $this->assertSame($this->queriesFor($search($flatOwner)), $this->queriesFor($search($deepOwner)), 'Folders page search');
+        Livewire::actingAs($deepOwner)->test(FoldersPage::class, ['name' => 'match'])->assertSee('Root / Match 1 / Match 2 / Match 3 / Match 4');
+
+        $manage = fn (User $user) => fn () => $this->actingAs($user)->get(route('manage.albums'))->assertOk();
+        $this->assertSame($this->queriesFor($manage($flatOwner)), $this->queriesFor($manage($deepOwner)), 'Manage folders page');
+    }
+
+    public function test_old_album_wording_is_gone_from_the_screens(): void
+    {
+        $this->actingAs($this->owner)->get(route('collection'))->assertOk()->assertSee('Unsorted only (not in any folder)')->assertDontSee('not in any album');
+        $this->actingAs($this->owner)->get(route('upload'))->assertOk()
+            ->assertDontSee('Remove album', false)->assertDontSee("' albums'", false)->assertSee("'Remove folder '", false);
     }
 }

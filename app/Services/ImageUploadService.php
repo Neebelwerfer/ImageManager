@@ -158,7 +158,7 @@ class ImageUploadService
             try {
                 $this->albums->addImage($user, $image, (int) $albumId);
             } catch (ModelNotFoundException | AuthorizationException) {
-                throw ValidationException::withMessages(['albums' => 'You can not add images to that album.']);
+                throw ValidationException::withMessages(['albums' => 'You can not add images to that folder.']);
             }
         }
     }

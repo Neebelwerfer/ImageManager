@@ -131,6 +131,19 @@ class Details extends ModalComponent
         return $this->image->albums()->accessibleBy(Auth::id())->get();
     }
 
+    /**
+     * The folders of getAlbums() with their full path ("Family / 2025 / Holiday"), since two folders may share a name.
+     * All paths come from one query.
+     * @return array<int, array{album: Album, path: string}>
+     */
+    public function foldersWithPaths(): array
+    {
+        $albums = $this->getAlbums();
+        $paths = app(AlbumService::class)->fullPaths($albums);
+
+        return $albums->map(fn (Album $album) => ['album' => $album, 'path' => $paths[$album->id]])->all();
+    }
+
     public function canRemoveFromAlbum(Album $album): bool
     {
         $access = app(ImageAccess::class);

@@ -46,14 +46,14 @@ class DeletedImageService
      * around the album rules. Missing trait rows are created (traits made while the image was deleted skipped it).
      *
      * @param  array<int, string>  $uuids
-     * @return array{restored: int, dropped_albums: array<int, string>} names of the albums that were skipped
+     * @return array{restored: int, dropped_albums: array<int, string>} full paths ("Family / 2025") of the folders that were skipped
      */
     public function restore(User $user, array $uuids): array
     {
         $restoredCount = 0;
-        $droppedAlbumNames = [];
+        $droppedAlbums = [];
 
-        DB::transaction(function () use ($user, $uuids, &$restoredCount, &$droppedAlbumNames) {
+        DB::transaction(function () use ($user, $uuids, &$restoredCount, &$droppedAlbums) {
             // Locked, so a second tab restoring the same image waits and then finds nothing left to restore.
             foreach ($this->listFor($user)->whereIn('uuid', $this->validUuids($uuids))->lockForUpdate()->get() as $image) {
                 $image->restore();
@@ -62,7 +62,7 @@ class DeletedImageService
                 foreach ($image->albums()->get() as $album) {
                     if (! $this->access->albumCan($user, $album, AlbumAbility::AddImages)) {
                         $image->albums()->detach($album->id);
-                        $droppedAlbumNames[$album->id] = $album->name;
+                        $droppedAlbums[$album->id] = $album;
                     }
                 }
 
@@ -70,7 +70,8 @@ class DeletedImageService
             }
         });
 
-        return ['restored' => $restoredCount, 'dropped_albums' => array_values($droppedAlbumNames)];
+        // Paths, not names: two dropped folders may share a name.
+        return ['restored' => $restoredCount, 'dropped_albums' => array_values(app(AlbumService::class)->fullPaths(array_values($droppedAlbums)))];
     }
 
     /**

@@ -150,19 +150,20 @@ class DeletedPageTest extends TestCase
     public function test_restore_names_the_albums_it_left_out(): void
     {
         $albumOwner = User::factory()->create();
-        $album = Album::factory()->create(['owner_id' => $albumOwner->id, 'name' => 'Holiday']);
         $albums = app(AlbumService::class);
-        $albums->share($albumOwner, $album, $this->owner, AlbumRole::Contributor);
+        $album = $albums->createRoot($albumOwner, 'Family');
+        $sub = $albums->createSubfolder($albumOwner, $album, 'Holiday');
+        $albums->share($albumOwner, $album, $this->owner, AlbumRole::Viewer);
         $image = Image::factory()->create(['owner_id' => $this->owner->id]);
-        $albums->addImage($this->owner, $image, $album);
         $image->delete();
-        $albums->changeRole($albumOwner, $album, $this->owner, AlbumRole::Viewer);
+        // A left-over link to a folder the person may no longer add to (a demotion now removes such links itself).
+        \DB::table('album_images')->insert(['album_id' => $sub->id, 'image_uuid' => $image->uuid, 'added_by' => $this->owner->id]);
 
         Livewire::actingAs($this->owner)->test(Deleted::class)
             ->set('selected', [$image->uuid])
             ->call('restore')
             ->assertSee('1 image restored.')
-            ->assertSee('Holiday')
+            ->assertSee('these folders, because you may no longer add images to them: Family / Holiday.')
             ->call('dismissNotice')
             ->assertDontSee('Holiday');
     }

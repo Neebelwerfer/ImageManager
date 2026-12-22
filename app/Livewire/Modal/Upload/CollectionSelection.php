@@ -80,7 +80,13 @@ class CollectionSelection extends Component
             return ['error' => 'Unknown type.'];
         }
 
-        return ['entry' => ['id' => $created->id, 'name' => $created->name]];
+        // A folder also gets its full path, which the upload page shows (two folders may share a name).
+        $entry = ['id' => $created->id, 'name' => $created->name];
+        if ($type === 'album') {
+            $entry['path'] = app(AlbumService::class)->fullPaths([$created])[$created->id];
+        }
+
+        return ['entry' => $entry];
     }
 
     public function render()

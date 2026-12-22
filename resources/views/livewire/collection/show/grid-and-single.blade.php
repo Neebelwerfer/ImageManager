@@ -81,7 +81,15 @@
                         </x-grid.image-card-button>
                     @endforeach
                     @if($this->images->isEmpty())
-                        <div class="p-2 text-sm opacity-70" style="grid-column: 1 / -1" data-testid="no-images">{{ trim((string) $tags) !== '' ? 'No images match this search.' : 'No images in this ' . ($collectionType === 'albums' ? 'folder' : 'category') . ' yet.' }}</div>
+                        <div class="p-2 text-sm opacity-70" style="grid-column: 1 / -1" data-testid="no-images">
+                            @if(trim((string) $tags) !== '')
+                                No images match this search.
+                            @elseif($this->hasSubfolders())
+                                No images in this folder yet. Its subfolders are in the folder list on the left.
+                            @else
+                                No images in this {{ $collectionType === 'albums' ? 'folder' : 'category' }} yet.
+                            @endif
+                        </div>
                     @endif
                     <div style="grid-column: 1 / -1">{{ $this->images->links('pagination.pages') }}</div>
                 </x-grid>

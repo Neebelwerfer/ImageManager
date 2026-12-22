@@ -59,11 +59,11 @@
                         @endif
                     </div>
                     <div class="flex flex-wrap content-start gap-1 pt-2 overflow-y-auto max-h-28">
-                        @foreach ($this->getAlbums() as $album)
-                            <span class="inline-flex items-center gap-1 pl-2 pr-1 border border-gray-500 rounded bg-slate-500/75">
-                                {{ $album->name }}
+                        @foreach ($this->foldersWithPaths() as ['album' => $album, 'path' => $path])
+                            <span class="inline-flex items-center gap-1 pl-2 pr-1 border border-gray-500 rounded bg-slate-500/75" data-testid="details-folder">
+                                {{ $path }}
                                 @if($this->canRemoveFromAlbum($album))
-                                <button class="px-1 rounded hover:bg-slate-600" title="Remove from album" wire:click="removeAlbum({{ $album->id }})">&times;</button>
+                                <button class="px-1 rounded hover:bg-slate-600" title="Remove from folder" wire:click="removeAlbum({{ $album->id }})">&times;</button>
                                 @endif
                             </span>
                         @endforeach

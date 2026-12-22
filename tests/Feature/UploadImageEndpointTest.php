@@ -170,7 +170,7 @@ class UploadImageEndpointTest extends TestCase
         foreach ([$strangersAlbum->id, $viewerAlbum->id, 999999] as $albumId) {
             $payload = $this->payload(1, ['albums' => [$albumId]]);
 
-            $this->send($payload)->assertStatus(422)->assertJsonValidationErrors(['albums']);
+            $this->send($payload)->assertStatus(422)->assertJsonValidationErrors(['albums' => 'You can not add images to that folder.']);
 
             $this->assertNothingCreated($payload['id']);
         }

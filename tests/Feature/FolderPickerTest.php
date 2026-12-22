@@ -97,7 +97,7 @@ class FolderPickerTest extends TestCase
 
         $result = $picker->create('album', ' Summer ', $family->id);
         $summer = Album::where('name', 'Summer')->sole();
-        $this->assertSame(['entry' => ['id' => $summer->id, 'name' => 'Summer']], $result);
+        $this->assertSame(['entry' => ['id' => $summer->id, 'name' => 'Summer', 'path' => 'Family / Summer']], $result);
         $this->assertSame([$family->id, $family->id, $this->me->id], [$summer->parent_id, $summer->root_id, $summer->owner_id]);
 
         $this->assertArrayHasKey('error', $picker->create('album', 'summer', $family->id), 'same name among siblings, ignoring case');
