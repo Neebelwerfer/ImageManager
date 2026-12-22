@@ -1,6 +1,6 @@
 # Plan: private-first ImageManager with album sharing
 
-Depth: medium. Status: **approved. M0 (efafbff), M1 (edbb486), M1.5 (9c3c8c7) and M2 (438abf2) accepted and committed on `untangle`. Final whole-result review done (see decisions.md). M3 (browser-side upload) was approved for building on 2026-12-19; T3.1 to T3.8 are built and committed (2026-12-22) and the careful review plus Jakob's acceptance are still to do. M4 still needs a short interview.**
+Depth: medium. Status: **approved. M0 (efafbff), M1 (edbb486), M1.5 (9c3c8c7) and M2 (438abf2) and M3 (last commit b400831) accepted and committed on `untangle`. Final whole-result review done (see decisions.md). M3 (browser-side upload) was approved for building on 2026-12-19; T3.1 to T3.8 were built, passed the careful review (1 round) and were ACCEPTED by Jakob on 2026-12-22. M4 still needs a short interview.**
 Owner: Jakob. Branch for the work: `untangle` (local only).
 
 ## Goal
