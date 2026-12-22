@@ -164,17 +164,33 @@ Build in the main session (default model). Reviews use opus ("strongest" = opus,
 - T3.8 Docs: `CLAUDE.md`, `decisions.md`, notes, the Unknowns table.
 Not in M3: traits in upload, HEIC/RAW support, downloading originals, saving drafts across reloads, resumable single-file uploads, anything on the image page, Images list, sharing rules, login or admin.
 
-**M4 Recently deleted view (FUTURE; not approved for building until it has a short interview)**
+**M4 Recently deleted view** (U17-U20; interviewed 2026-12-22; written, waiting for Jakob's approval). Review level (Jakob, 2026-12-22): 1 Opus breaker and 1 review-fix round (the fix by 1 Opus agent, or by me for one-liners); no cold or fit review.
 Why: soft delete keeps files for `Image::SOFT_DELETE_GRACE_DAYS` (1 day) but nothing in the app can restore an image, so the grace period protects nothing yet.
-Idea (Jakob): a "Recently deleted" view listing the owner's soft-deleted images, with restore.
-Open questions, to settle before M4 starts:
-- Restore only, or also "delete now" per image? Owner: Jakob.
-- Show how long each image has left before it is purged? Owner: Jakob.
-- Does a restored image return to its albums, tags and category? (The rows stay during the grace period, so it can; confirm and test, including images in shared albums.) Owner: Jakob.
-- Only the image owner sees and restores their deleted images (no role may). Proposed, to confirm.
-- Fits the same page style as Images/Albums; no new nav concepts beyond one entry.
-- Known traps for M4 (from the opus code review): the admin "delete soft-deleted" button ignores the grace period; traits created while an image was deleted have no rows for it (`CreateTrait` skips deleted images), so a restored image needs them backfilled; never add `withTrashed()` to `Image::visibleTo` (file routes rely on the soft-delete scope).
-
+- **U17 See what I deleted.** On the Images page a "Recently deleted" button opens `/collection/deleted`: my soft-deleted images as cards (thumbnail, deleted time, "Removed in N h" until the purge), newest first, with a line at the top saying images are removed for good after 1 day. Empty state: "Nothing deleted recently." Only the owner sees an image here; nobody else, whatever their album role.
+- **U18 Restore.** I select one or many (same select tools as the Images page) and press Restore. The image is back in Images with its category, tags and albums. A link to an album I may no longer add to (demoted to viewer, removed, album gone) is dropped, and a short note says which albums were skipped. Restoring something already restored or already purged is harmless (no error page, the card just goes).
+- **U19 Delete now.** Same selection, button Delete now with a confirm. It removes the files and rows at once (`forceDelete`), the same end state as the purge. Owner only.
+- **U20 Safety.** A deleted image is still invisible everywhere else: not in Images, albums, search, shared views, `/images/{uuid}` or `/thumbnail/{uuid}` for anyone (including me). The deleted page gets thumbnails through its own owner-only route; `Image::visibleTo` and the file routes are not changed.
+Decisions (Jakob, 2026-12-22): actions are Restore and Delete now per selection (no "Empty all"); show time left; restore without albums I can no longer add to; the entry is a button on the Images page (no new top-bar item); the admin "delete soft-deleted" button stays as it is (it ignores the grace period and removes every user's deleted images; Jakob chose to keep it, flagged as a risk for other users' restorable images).
+Contract:
+- Route `GET collection/deleted` (`collection.deleted`, auth) renders a Livewire page that lists `Image::onlyTrashed()->where('owner_id', me)`, newest `deleted_at` first, paged like the other collection pages. Route `GET deleted-thumbnail/{uuid}` returns the thumbnail only when the image is trashed and mine (404 otherwise); the existing `thumbnail/{uuid}` stays 404 for trashed images.
+- Restore: owner only; clears `deleted_at`; keeps `category_id` and `image_tags`; keeps an `album_images` row only if the album still exists and I may add images to it (`Album::addableBy`); backfills missing `image_traits` rows for the owner's traits (traits created while the image was deleted have none; `CreateTrait` skips deleted images). Returns which albums were dropped.
+- Delete now: owner only, only for trashed images; goes through `forceDelete` so the model hook removes the three files.
+- Another user's image id, a non-deleted image id or an unknown id: ignored, never an error that reveals existence.
+- Unchanged: `Image::SOFT_DELETE_GRACE_DAYS = 1`, the hourly `purgeExpired`, `Image::visibleTo`, the admin button.
+Checks:
+- V19 (U17) a user sees only their own deleted images; a stranger and an album sharee get nothing; non-deleted images never listed; time-left text is right at 1 h, 23 h and just past the limit (images past the limit are not listed).
+- V20 (U18) restore brings back category and tags; albums I can still add to; drops an album after demotion to viewer and after the album was deleted (with the note); a restored image is in Images again and its thumbnail works; restoring twice and restoring another user's id change nothing.
+- V21 (U19) Delete now removes rows and the three files; refused for another user's image and for a non-deleted image.
+- V22 (U20) while deleted: `/thumbnail/{uuid}`, `/images/{uuid}` and the image page are 404 for owner and others; `/deleted-thumbnail/{uuid}` works for the owner only; `Image::visibleTo` unchanged (existing tests stay green).
+- V23 (traits) a restored image gets rows for traits created while it was deleted.
+- V24 browser check by Claude in headless Chrome: delete an image in the app, find it on the page, restore it, delete another and Delete now; selection tools and the confirm work; the page looks like the other collection pages.
+Tasks:
+- T4.1 Service and rules: `ImageService::restoreImage` / `purgeImage` (or a small `DeletedImageService`), album drop rule, trait backfill, owner checks. Tests V20, V21, V23.
+- T4.2 Routes and the owner-only thumbnail route. Tests V22.
+- T4.3 The page: Livewire component and view (cards, time left, select many, Restore, Delete now with confirm, empty state, note about skipped albums) in the existing collection style; the "Recently deleted" button on the Images page. Tests V19 plus a render test.
+- T4.4 Check in headless Chrome (V24); docs (`CLAUDE.md`, `decisions.md`, notes, this plan's Unknowns).
+Unknowns and guesses (M4): paging 50 per page like the other collection pages (guess); the time-left text rounds down to hours and shows minutes under one hour (guess); a skipped-album note stays on screen until dismissed (guess); the admin button keeps removing every user's deleted images (Jakob's call, risk accepted).
+Permissions: none beyond the existing ones (commit to `untangle` per accepted milestone, no push or merge, tests only against the throwaway DB). No file deletions are needed.
 **M5 Collections: groups of albums (FUTURE; not approved; needs its own interview, asked for by Jakob 2026-12-22)**
 Idea (Jakob): a Collection is a group of albums. Open questions for the interview: organising your own albums only, or shareable too? If shared, does the person see albums added later? Can an album sit in several Collections? Can Collections nest? Suggestion from Claude: start with organising your own albums only, so it cannot tangle the settled sharing rules. Owner: Jakob.
 
