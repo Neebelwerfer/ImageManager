@@ -14,8 +14,8 @@ final class UploadLimits
     public const SCALED_SHORT_SIDE_PX = 1080;
     public const THUMBNAIL_MAX_SIDE_PX = 256;
 
-    /** `images.width` and `images.height` are unsigned smallints. */
-    public const ORIGINAL_MAX_SIDE_PX = 65535;
+    /** `images.width` and `images.height` are Postgres smallints, which are always signed (max 32767). */
+    public const ORIGINAL_MAX_SIDE_PX = 32767;
 
     /** The visual hash is a square grid of this many cells per side: 16 x 16 = 256 bits. */
     public const HASH_GRID_SIDE_CELLS = 16;

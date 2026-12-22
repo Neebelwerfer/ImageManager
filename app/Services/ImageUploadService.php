@@ -9,12 +9,13 @@ use App\Support\Enums\DuplicateMode;
 use App\Support\UploadedImageData;
 use Illuminate\Auth\Access\AuthorizationException;
 use Illuminate\Database\Eloquent\ModelNotFoundException;
+use Illuminate\Database\UniqueConstraintViolationException;
 use Illuminate\Http\UploadedFile;
-use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Crypt;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Validation\ValidationException;
+use InvalidArgumentException;
 use RuntimeException;
 use Throwable;
 
@@ -51,15 +52,21 @@ class ImageUploadService
                 $existing = Image::withTrashed()->find($data->id);
                 if ($existing !== null) {
                     if ($existing->owner_id !== $user->id) {
-                        // Same answer as for a badly formed id: do not reveal that someone else has this id.
-                        throw ValidationException::withMessages(['id' => 'This id can not be used.']);
+                        // A plain 422 on `id`, the same field as a badly formed id, that does not say the id
+                        // belongs to someone: ids must not become a way to probe for other users' images.
+                        throw $this->unusableIdError();
                     }
                     return ['status' => 'already_done', 'uuid' => $existing->uuid];
                 }
 
                 $originalSha256 = hash_file('sha256', $data->original->getRealPath());
                 $thumbnailBytes = file_get_contents($data->thumbnail->getRealPath());
-                $visualHash = $this->hasher->visualHash($thumbnailBytes);
+                try {
+                    $visualHash = $this->hasher->visualHash($thumbnailBytes);
+                } catch (InvalidArgumentException) {
+                    // The request only checked the webp header; a broken body is the client's fault, not a server error.
+                    throw ValidationException::withMessages(['thumbnail' => 'The thumbnail could not be read.']);
+                }
 
                 if (!$data->force && $data->duplicateMode !== DuplicateMode::Off) {
                     $matches = $this->duplicates->find($user, $data->duplicateMode, $data->duplicatePercent, $originalSha256, $visualHash);
@@ -79,12 +86,18 @@ class ImageUploadService
                     'format' => explode('/', $mime)[1],
                     'image_hash' => $visualHash,
                     'original_sha256' => $originalSha256,
-                ])->save();
+                ]);
+                try {
+                    $image->save();
+                } catch (UniqueConstraintViolationException) {
+                    // The lock above is per user, so another user's upload with the same id can win the race
+                    // between the existence check and this insert. Same answer as the sequential case.
+                    throw $this->unusableIdError();
+                }
 
                 $this->attachMetadata($user, $image, $data);
                 $this->writeFiles($image, $data, $thumbnailBytes, $writtenPaths);
 
-                Cache::forget('image-hashes.user-' . $user->id);
                 return ['status' => 'created', 'uuid' => $image->uuid];
             });
         } catch (Throwable $e) {
@@ -98,6 +111,11 @@ class ImageUploadService
             }
             throw $e;
         }
+    }
+
+    private function unusableIdError(): ValidationException
+    {
+        return ValidationException::withMessages(['id' => 'This id can not be used.']);
     }
 
     /**

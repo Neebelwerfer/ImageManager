@@ -2,23 +2,26 @@
 // ImageProcessor.js and the sending rules in UploadQueue.js, both tested with Node.
 import { prepareThumbnail, prepareScaledCopy, UnsupportedImageError } from './ImageProcessor';
 import { UploadQueue, resultFromResponse } from './UploadQueue';
+import { tagProblem, fileProblem, csrfTokenFromHtml } from './UploadChecks';
+import { findBatchCopies, sha256Hex } from './BatchCopies';
 
 const THUMBNAILS_AT_ONCE = 2; // decoding is memory hungry; two keeps the tab responsive with hundreds of files
 const DUP_PERCENT_MIN = 50;
 const DUP_PERCENT_MAX = 100;
 const DUP_PERCENT_DEFAULT = 95;
-// Same rules as TagService (the server stays the authority; this only saves a round trip).
-const TAG_MIN_CHARS = 3;
-const TAG_MAX_CHARS = 50;
 
 // Page-only card states (before Upload is pressed); after that the queue's states are used.
 const Preparing = 'preparing';
 const Ready = 'ready';
 const Unsupported = 'unsupported';
+const Skipped = 'skipped'; // same name as the queue's state, so the card looks the same
+const BATCH_COPY_NOTE = 'Identical to another image in this batch';
 
 export default (config) => {
 // The queue stays outside Alpine's reactivity: Alpine wraps data in proxies, and a proxy can not call the queue's private methods.
 let queue = null;
+// SHA-256 per card id, made only when two files have the same size; outside Alpine for the same reason as the queue.
+const fileHashes = new Map();
 
 return {
     cards: [],
@@ -31,8 +34,10 @@ return {
     tagInput: '',
     tagError: '',
     needsLogin: false,
+    loginCheckMessage: '',
     version: 0, // bumped on every queue change so the summary and buttons re-evaluate (the queue itself is not reactive)
     thumbnailsRunning: 0,
+    batchChecksRunning: 0,
     csrf: document.querySelector('meta[name="csrf-token"]').content,
 
     init() {
@@ -67,14 +72,43 @@ return {
 
     addFiles(fileList) {
         if (this.started) return;
+        const limits = { originalMaxBytes: config.originalMaxBytes, originalMimeTypes: config.originalMimeTypes };
         for (const file of fileList) {
+            // Too big or a known wrong type: refuse before spending time and memory on decoding it.
+            const problem = fileProblem(file, limits);
             this.cards.push({
                 id: crypto.randomUUID(), file, thumbUrl: null, thumbnail: null,
-                state: Preparing, error: null, progress: 0, matches: [], showMatches: false,
+                state: problem ? Unsupported : Preparing, error: problem, retryable: false, progress: 0, matches: [], showMatches: false,
                 selected: false, detailsOpen: false, category: null, tags: [], albums: [],
             });
         }
         this.pumpThumbnails();
+        this.markBatchCopies();
+    },
+
+    /** A file byte-identical to one already in the list is skipped, so one batch never sends the same file twice. */
+    async markBatchCopies() {
+        this.batchChecksRunning++;
+        try {
+            const candidates = this.cards.filter((c) => c.state === Preparing || c.state === Ready);
+            const hashOf = async (entry) => {
+                if (!fileHashes.has(entry.id)) {
+                    // Any failure (no crypto.subtle, unreadable file) just means "not checked": the server still checks Exact.
+                    fileHashes.set(entry.id, entry.file.arrayBuffer().then((bytes) => sha256Hex(bytes)).catch(() => null));
+                }
+                return fileHashes.get(entry.id);
+            };
+            const copyIds = await findBatchCopies(candidates.map((c) => ({ id: c.id, sizeBytes: c.file.size, file: c.file })), hashOf);
+            for (const card of this.cards) {
+                if (copyIds.has(card.id) && (card.state === Preparing || card.state === Ready)) {
+                    card.state = Skipped;
+                    card.error = BATCH_COPY_NOTE;
+                    card.selected = false;
+                }
+            }
+        } finally {
+            this.batchChecksRunning--;
+        }
     },
 
     pumpThumbnails() {
@@ -84,8 +118,18 @@ return {
             card.preparing = true;
             this.thumbnailsRunning++;
             prepareThumbnail(card.file)
-                .then(({ thumbnail }) => { card.thumbnail = thumbnail; card.thumbUrl = URL.createObjectURL(thumbnail); card.state = Ready; })
-                .catch((e) => { card.state = Unsupported; card.error = e instanceof UnsupportedImageError ? e.message : 'This file type is not supported'; })
+                .then(({ thumbnail }) => {
+                    // Removed while its thumbnail was made: no object URL, it would never be revoked.
+                    if (!this.cards.some((c) => c.id === card.id)) return;
+                    card.thumbnail = thumbnail;
+                    card.thumbUrl = URL.createObjectURL(thumbnail);
+                    if (card.state === Preparing) card.state = Ready; // a batch copy stays skipped, but shows its picture
+                })
+                .catch((e) => {
+                    if (card.state !== Preparing) return;
+                    card.state = Unsupported;
+                    card.error = e instanceof UnsupportedImageError ? e.message : 'This file type is not supported';
+                })
                 .finally(() => { this.thumbnailsRunning--; this.pumpThumbnails(); });
         }
     },
@@ -94,7 +138,7 @@ return {
 
     selectAll(on) { this.cards.forEach((c) => (c.selected = on)); },
     clickCard(card) { if (!this.started) card.selected = !card.selected; },
-    selectedCards() { return this.cards.filter((c) => c.selected && c.state !== Unsupported); },
+    selectedCards() { return this.cards.filter((c) => c.selected && c.state !== Unsupported && c.state !== Skipped); },
     selectedCount() { return this.cards.filter((c) => c.selected).length; },
     allSelected() { return this.cards.length > 0 && this.cards.every((c) => c.selected); },
 
@@ -109,15 +153,10 @@ return {
     openTagModal() { this.tagInput = ''; this.tagError = ''; this.tagModalOpen = true; this.$nextTick(() => this.$refs.tagInput?.focus()); },
     submitTag() {
         const tag = this.tagInput.trim().toLowerCase();
-        if (/\s/.test(tag)) this.tagError = "A tag can't have a space in the middle";
-        else if (tag.startsWith('-')) this.tagError = "A tag can't start with a dash";
-        else if (tag.length < TAG_MIN_CHARS) this.tagError = `A tag needs at least ${TAG_MIN_CHARS} characters`;
-        else if (tag.length > TAG_MAX_CHARS) this.tagError = `A tag can be at most ${TAG_MAX_CHARS} characters`;
-        else {
-            this.selectedCards().forEach((c) => { if (!c.tags.includes(tag)) c.tags.push(tag); });
-            this.tagModalOpen = false;
-            return;
-        }
+        this.tagError = tagProblem(tag) ?? '';
+        if (this.tagError) return;
+        this.selectedCards().forEach((c) => { if (!c.tags.includes(tag)) c.tags.push(tag); });
+        this.tagModalOpen = false;
     },
     settingsSummary() {
         return this.dupMode === 'off' ? 'Duplicate check: off' : this.dupMode === 'exact' ? 'Duplicate check: exact' : `Duplicate check: ${this.normalisedPercent()}%`;
@@ -137,7 +176,9 @@ return {
     readyCount() { return this.cards.filter((c) => c.state === Ready).length; },
     preparingCount() { return this.cards.filter((c) => c.state === Preparing).length; },
     unsupportedCount() { return this.cards.filter((c) => c.state === Unsupported).length; },
-    canUpload() { return !this.started && this.readyCount() > 0 && this.preparingCount() === 0; },
+    batchCopyCount() { return this.cards.filter((c) => c.state === Skipped && c.error === BATCH_COPY_NOTE).length; },
+    // Waits for the batch copy check too, so a copy can not be sent before it is found.
+    canUpload() { return !this.started && this.readyCount() > 0 && this.preparingCount() === 0 && this.batchChecksRunning === 0; },
 
     normalisedPercent() {
         const value = Math.round(Number(this.dupPercent));
@@ -165,7 +206,7 @@ return {
         for (const card of this.cards) {
             const item = queue.items.get(card.id);
             if (!item) continue;
-            card.state = item.state; card.error = item.error; card.matches = item.matches;
+            card.state = item.state; card.error = item.error; card.retryable = item.retryable; card.matches = item.matches;
             if (item.state === 'done') card.progress = 100;
         }
         this.needsLogin = queue.pausedForLogin;
@@ -179,7 +220,28 @@ return {
     skipReviewed() { const card = this.reviewCard; this.reviewCard = null; if (card) this.skip(card); },
     uploadAnywayReviewed() { const card = this.reviewCard; this.reviewCard = null; if (card) this.uploadAnyway(card); },
     skipAllDuplicates() { queue.skipAllDuplicates(); },
-    continueAfterLogin() { this.needsLogin = false; queue.resume(); },
+    /**
+     * Logging in again (in another tab) makes a new session and CSRF token, so resending with the old token would
+     * get 419 forever. Load this page again to read the new token; a redirect means the user is still logged out.
+     */
+    async continueAfterLogin() {
+        this.loginCheckMessage = '';
+        let token = null;
+        try {
+            const response = await fetch(window.location.href, { credentials: 'same-origin', headers: { Accept: 'text/html' } });
+            if (response.ok && !response.redirected) token = csrfTokenFromHtml(await response.text());
+        } catch {
+            this.loginCheckMessage = 'Could not reach the server. Check your connection and press Continue again.';
+            return;
+        }
+        if (!token) {
+            this.loginCheckMessage = 'Still logged out. Log in first, then press Continue.';
+            return;
+        }
+        this.csrf = token;
+        this.needsLogin = false;
+        queue.resume();
+    },
     duplicateCount() { return this.cards.filter((c) => c.state === 'duplicate').length; },
 
     finished() { this.version; return this.started && queue.isIdle() && !this.needsLogin; },
@@ -191,6 +253,7 @@ return {
         if (s.failed) parts.push(`${s.failed} failed`);
         if (s.duplicate) parts.push(`${s.duplicate} possible duplicates waiting for you`);
         if (this.unsupportedCount()) parts.push(`${this.unsupportedCount()} not supported`);
+        if (this.batchCopyCount()) parts.push(`${this.batchCopyCount()} identical copies left out`);
         return parts.join(', ');
     },
 
@@ -199,6 +262,7 @@ return {
         try {
             scaled = await prepareScaledCopy(item.file);
         } catch (e) {
+            // Not retryable: the same file decodes the same way next time.
             return { kind: 'invalid', message: e instanceof UnsupportedImageError ? e.message : 'The image could not be prepared' };
         }
 
@@ -228,7 +292,7 @@ return {
                 try { body = JSON.parse(xhr.responseText); } catch { /* not JSON, e.g. an error page */ }
                 resolve(resultFromResponse(xhr.status, body));
             };
-            xhr.onerror = () => resolve({ kind: 'error', message: 'Network error. Check your connection and press Retry.' });
+            xhr.onerror = () => resolve({ kind: 'error', message: 'Network error. Check your connection and press Retry.', retryable: true });
             xhr.send(form);
         });
     },

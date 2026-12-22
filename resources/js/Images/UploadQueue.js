@@ -4,12 +4,14 @@
 // send(item) resolves to one of:
 //   { kind: 'ok' }                      created, or the server already had this id
 //   { kind: 'duplicate', matches }      409, matches = [{uuid, score}] best first
-//   { kind: 'invalid', message }        422, resending gives the same answer
+//   { kind: 'invalid', message }        422, resending gives the same answer: no Retry
 //   { kind: 'auth', message }           401/419, the whole queue pauses
-//   { kind: 'error', message }          network or server failure, Retry is manual
-// A rejected promise counts as { kind: 'error' }.
+//   { kind: 'error', message, retryable }  failure; retryable = resending can help (network, 5xx, 429),
+//                                       other refusals (403, 404, 413, ...) are permanent. Retry is manual.
+// A rejected promise counts as { kind: 'error', retryable: true }.
 
 export const DEFAULT_CONCURRENCY = 3;
+const TOO_MANY_REQUESTS = 429;
 
 export const State = Object.freeze({
     Waiting: 'waiting',
@@ -29,7 +31,8 @@ export function resultFromResponse(status, body) {
         return { kind: 'invalid', message: first ?? body?.message ?? 'The server refused this image' };
     }
     if (status === 401 || status === 419) return { kind: 'auth', message: 'You were logged out. Log in again, then continue.' };
-    return { kind: 'error', message: `The server answered ${status}` };
+    const retryable = status >= 500 || status === TOO_MANY_REQUESTS;
+    return { kind: 'error', message: retryable ? `The server answered ${status}` : `The server refused this image (${status})`, retryable };
 }
 
 export class UploadQueue {
@@ -43,10 +46,10 @@ export class UploadQueue {
         this.activeCount = 0;
     }
 
-    /** Item: { id, ...anything the sender needs }. The queue adds state, error, matches, force. */
+    /** Item: { id, ...anything the sender needs }. The queue adds state, error, retryable, matches, force. */
     add(newItems) {
         for (const item of newItems) {
-            this.items.set(item.id, { ...item, state: State.Waiting, error: null, matches: [], force: false });
+            this.items.set(item.id, { ...item, state: State.Waiting, error: null, retryable: false, matches: [], force: false });
         }
         this.#changed();
     }
@@ -70,7 +73,7 @@ export class UploadQueue {
 
     retry(id) {
         const item = this.items.get(id);
-        if (item?.state !== State.Failed) return;
+        if (item?.state !== State.Failed || !item.retryable) return;
         this.#requeue(item, false);
     }
 
@@ -114,6 +117,7 @@ export class UploadQueue {
     #requeue(item, force) {
         item.state = State.Waiting;
         item.error = null;
+        item.retryable = false;
         item.force = force;
         this.#changed();
         if (this.running) this.#fill();
@@ -136,7 +140,7 @@ export class UploadQueue {
         try {
             result = await this.send(item);
         } catch (e) {
-            result = { kind: 'error', message: e?.message || 'The upload failed' };
+            result = { kind: 'error', message: e?.message || 'The upload failed', retryable: true };
         }
 
         this.activeCount--;
@@ -147,9 +151,12 @@ export class UploadQueue {
                 // Not the image's fault: back to waiting, and stop starting new sends until the user logs in again.
                 item.state = State.Waiting;
                 this.pausedForLogin = true;
-                this.authMessage = result.message;
                 break;
-            default: item.state = State.Failed; item.error = result.message ?? 'The upload failed';
+            default:
+                item.state = State.Failed;
+                item.error = result.message ?? 'The upload failed';
+                // Only an 'error' the sender marks retryable can change on a resend; a refusal ('invalid') never does.
+                item.retryable = result.kind === 'error' && result.retryable !== false;
         }
         this.#changed();
         this.#fill();

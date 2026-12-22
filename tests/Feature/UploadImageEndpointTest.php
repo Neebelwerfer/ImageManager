@@ -12,6 +12,7 @@ use App\Support\Enums\AlbumRole;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\Crypt;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Str;
 use PHPUnit\Framework\Attributes\DataProvider;
@@ -367,12 +368,64 @@ class UploadImageEndpointTest extends TestCase
 
     public function test_images_without_a_hash_are_never_matched(): void
     {
-        $old = Image::factory()->create(['owner_id' => $this->user->id, 'image_hash' => null, 'original_sha256' => null]);
+        // An image from before M3: same bytes as the upload below, but no stored hashes.
+        $old = $this->payload(5);
+        $this->send($old)->assertStatus(201);
+        Image::whereKey($old['id'])->update(['image_hash' => null, 'original_sha256' => null]);
 
-        $first = $this->payload(5, ['dup_mode' => 'confidence']);
-        $this->send($first)->assertStatus(201);
-        $this->send($this->payload(5, ['dup_mode' => 'confidence']))->assertStatus(409)->assertJson(['existing' => ['uuid' => $first['id']]]);
-        $this->assertNotSame($old->uuid, $first['id']);
+        $this->send($this->payload(5, ['dup_mode' => 'confidence']))->assertStatus(201);
+    }
+
+    // ---------- review round 1 ----------
+
+    public function test_an_original_wider_than_the_database_can_hold_is_refused_on_the_original_field(): void
+    {
+        // 40000 px does not fit a Postgres smallint (max 32767); a 40000x16 PNG is still only a few KB.
+        $payload = $this->payload(1, ['original' => UploadedFile::fake()->createWithContent('wide.png', $this->pngBytes(imagecreatetruecolor(40000, 16)))]);
+
+        $this->send($payload)->assertStatus(422)->assertJsonValidationErrors(['original']);
+
+        $this->assertNothingCreated($payload['id']);
+    }
+
+    public function test_an_original_exactly_at_the_side_limit_is_accepted(): void
+    {
+        $payload = $this->payload(1, ['original' => UploadedFile::fake()->createWithContent('wide.png', $this->pngBytes(imagecreatetruecolor(32767, 4)))]);
+
+        $this->send($payload)->assertStatus(201);
+
+        $this->assertSame(32767, Image::findOrFail($payload['id'])->width);
+    }
+
+    public function test_a_thumbnail_with_a_webp_header_but_a_broken_body_is_refused_not_a_server_error(): void
+    {
+        $whole = $this->thumbnailBytes($this->photo(1));
+        $truncated = substr($whole, 0, intdiv(strlen($whole), 2));
+        $payload = $this->payload(1, ['thumbnail' => UploadedFile::fake()->createWithContent('thumb.webp', $truncated), 'dup_mode' => 'confidence']);
+
+        $this->send($payload)->assertStatus(422)->assertJsonValidationErrors(['thumbnail']);
+
+        $this->assertNothingCreated($payload['id']);
+    }
+
+    public function test_another_user_winning_the_race_for_the_same_id_gives_the_id_refusal_not_a_server_error(): void
+    {
+        $other = User::factory()->create();
+        $payload = $this->payload(3);
+        // Simulate the other user's insert landing between our existence check and our insert (their lock is not ours).
+        Image::creating(function (Image $image) use ($other, $payload) {
+            if ($image->uuid === $payload['id'] && $image->owner_id !== $other->id) {
+                DB::table('images')->insert([
+                    'uuid' => $image->uuid, 'owner_id' => $other->id, 'width' => 5, 'height' => 5,
+                    'format' => 'png', 'image_hash' => str_repeat('0', 256), 'created_at' => now(), 'updated_at' => now(),
+                ]);
+            }
+        });
+
+        $this->send($payload)->assertStatus(422)->assertJsonValidationErrors(['id']);
+
+        // The stand-in row was written inside our transaction, so the rollback took it too; no files were written.
+        $this->assertNothingCreated($payload['id']);
     }
 
     public function test_another_users_images_and_deleted_images_are_never_matched(): void

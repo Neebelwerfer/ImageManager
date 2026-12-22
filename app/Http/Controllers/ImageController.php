@@ -3,7 +3,6 @@
 namespace App\Http\Controllers;
 
 use App\Models\Image;
-use App\Models\ImageCategory;
 use App\Services\ImageService;
 use Exception;
 use Illuminate\Http\Request;
@@ -11,11 +10,6 @@ use Illuminate\Support\Facades\App;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Crypt;
-use Illuminate\Support\Facades\Storage;
-use Illuminate\Support\Str;
-use Intervention\Image\ImageManager;
-use Livewire\Features\SupportFileUploads\TemporaryUploadedFile;
-use SapientPro\ImageComparator\ImageComparator;
 
 class ImageController extends Controller
 {

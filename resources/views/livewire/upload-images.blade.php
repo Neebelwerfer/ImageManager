@@ -4,7 +4,7 @@
     </h2>
 </x-slot>
 
-<div x-data="uploadPage({ endpoint: @js(route('upload.image.store')), concurrency: @js($concurrency) })" class="flex flex-col w-full">
+<div x-data="uploadPage({ endpoint: @js(route('upload.image.store')), concurrency: @js($concurrency), originalMaxBytes: @js($originalMaxBytes), originalMimeTypes: @js($originalMimeTypes) })" class="flex flex-col w-full">
 
     {{-- top bar, centred: one split button, Upload | cogwheel (Upload settings) --}}
     <div class="flex flex-row justify-center mx-4 mt-3">
@@ -23,10 +23,11 @@
     </div>
     {{-- login pause and summary --}}
     <div class="flex flex-col items-center gap-2 mx-4 mt-2">
-        <div x-show="needsLogin" x-cloak class="flex flex-row items-center gap-3 p-2 text-black bg-yellow-300 rounded">
+        <div x-show="needsLogin" x-cloak class="flex flex-row flex-wrap items-center gap-3 p-2 text-black bg-yellow-300 rounded">
             <span>You were logged out. Log in again in another tab, then continue.</span>
             <a href="{{ route('login') }}" target="_blank" class="underline">Log in</a>
-            <button class="px-2 py-1 text-white bg-gray-700 rounded" x-on:click="continueAfterLogin()">Continue</button>
+            <button class="px-2 py-1 text-white bg-gray-700 rounded" data-testid="continue-after-login" x-on:click="continueAfterLogin()">Continue</button>
+            <span x-show="loginCheckMessage" class="font-semibold" data-testid="login-check-message" x-text="loginCheckMessage"></span>
         </div>
         <div x-show="started" x-cloak class="flex flex-row flex-wrap items-center justify-center gap-3">
             <span data-testid="summary" x-text="(finished() ? 'Finished: ' : 'Uploading: ') + summaryText()"></span>
@@ -112,7 +113,7 @@
                         </div>
                     </div>
                     <div x-show="card.state === 'preparing'" class="flex items-center justify-center" style="height: 240px"><x-spinning-loader /></div>
-                    <div x-show="card.state === 'unsupported'" class="flex items-center justify-center p-3 text-center text-red-400" style="height: 240px">This file type is not supported</div>
+                    <div x-show="card.state === 'unsupported'" class="flex items-center justify-center p-3 text-center text-red-400" style="height: 240px" data-testid="unsupported-reason" x-text="card.error || 'This file type is not supported'"></div>
 
                     {{-- bottom strip: what is set, or what is happening --}}
                     <div class="absolute bottom-0 left-0 w-full p-1 text-xs text-white bg-black/80" style="min-height: 60px">
@@ -126,10 +127,11 @@
                             <div class="w-full h-2 mt-2 bg-gray-700 rounded"><div class="h-2 bg-blue-500 rounded" :style="'width:' + card.progress + '%'"></div></div>
                         </template>
                         <div x-show="card.state === 'done'" class="text-green-400">Uploaded</div>
-                        <div x-show="card.state === 'skipped'">Skipped</div>
+                        <div x-show="card.state === 'skipped'" data-testid="skipped-text" x-text="card.error || 'Skipped'"></div>
+                        {{-- Retry only where resending can help (network, 5xx, 429); a refusal shows its reason only --}}
                         <template x-if="card.state === 'failed'">
-                            <div><div class="text-red-400" x-text="card.error"></div>
-                                <button class="px-2 mt-1 bg-gray-700 rounded" x-on:click.stop="retry(card)">Retry</button></div>
+                            <div><div class="text-red-400" data-testid="failed-reason" x-text="card.error"></div>
+                                <button x-show="card.retryable" data-testid="retry-button" class="px-2 mt-1 bg-gray-700 rounded" x-on:click.stop="retry(card)">Retry</button></div>
                         </template>
                         <template x-if="card.state === 'duplicate'">
                             <div>

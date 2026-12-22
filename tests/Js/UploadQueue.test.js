@@ -135,3 +135,35 @@ test('HTTP answers map to results', () => {
     assert.equal(resultFromResponse(500, {}).kind, 'error');
     assert.equal(resultFromResponse(503, null).kind, 'error');
 });
+
+test('only answers where resending can help are retryable', () => {
+    for (const status of [500, 502, 503, 429]) assert.equal(resultFromResponse(status, null).retryable, true, `status ${status}`);
+    for (const status of [403, 404, 413]) assert.equal(resultFromResponse(status, null).retryable, false, `status ${status}`);
+});
+
+test('a refused card offers no retry; a network failure does', async () => {
+    let calls = 0;
+    const answers = { img0: { kind: 'invalid', message: 'That category can not be used.' }, img1: { kind: 'error', message: 'Network error', retryable: true }, img2: { kind: 'error', message: 'refused (403)', retryable: false } };
+    const q = new UploadQueue({ send: async (item) => { calls++; return answers[item.id]; } });
+    q.add(ids(3));
+    q.start();
+    while (!q.isIdle()) await tick();
+    assert.deepEqual(['img0', 'img1', 'img2'].map((id) => q.items.get(id).retryable), [false, true, false]);
+    assert.equal(q.items.get('img0').error, 'That category can not be used.');
+
+    q.retry('img0');
+    q.retry('img2');
+    assert.equal(q.items.get('img0').state, State.Failed, 'retry of a refusal is ignored');
+    assert.equal(q.items.get('img2').state, State.Failed);
+    q.retry('img1');
+    while (!q.isIdle()) await tick();
+    assert.equal(calls, 4, 'only the network failure was sent again');
+});
+
+test('a sender that throws counts as a retryable failure', async () => {
+    const q = new UploadQueue({ send: async () => { throw new Error('boom'); } });
+    q.add(ids(1));
+    q.start();
+    while (!q.isIdle()) await tick();
+    assert.deepEqual([q.items.get('img0').state, q.items.get('img0').retryable], [State.Failed, true]);
+});

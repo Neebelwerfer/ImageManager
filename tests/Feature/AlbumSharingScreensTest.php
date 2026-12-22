@@ -273,10 +273,12 @@ class AlbumSharingScreensTest extends TestCase
     public function test_name_rules_reject_any_whitespace_and_a_leading_dash(): void
     {
         $service = app(TagService::class);
-        foreach (["tab\tbed", "line\nbreak", "nbsp\u{00A0}x", '-cat', 'ab', str_repeat('a', 51)] as $bad) {
+        // Look-alike spaces (no-break, thin, ideographic, line separator) count as spaces too.
+        foreach (["tab\tbed", "line\nbreak", "nbsp\u{00A0}x", "thin\u{2009}x", "wide\u{3000}x", "sep\u{2028}x", '-cat', 'ab', str_repeat('a', 51)] as $bad) {
             $this->assertNotNull($service->nameProblem($bad), 'should be refused: ' . json_encode($bad));
         }
-        foreach (['abc', 'a-b', str_repeat('a', 50), 'Österreich'] as $good) {
+        // Length counts characters, not bytes: 50 two-byte letters still fit.
+        foreach (['abc', 'a-b', str_repeat('a', 50), 'Österreich', str_repeat('é', 50)] as $good) {
             $this->assertNull($service->nameProblem($good), 'should be accepted: ' . $good);
         }
     }

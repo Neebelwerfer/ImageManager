@@ -9,7 +9,6 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\BelongsToMany;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Database\Eloquent\SoftDeletes;
-use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Storage;
 
 class Image extends Model
@@ -114,7 +113,6 @@ class Image extends Model
                 Storage::disk('local')->delete($image->getThumbnailPath());
                 Storage::disk('local')->delete($image->getOriginalImagePath());
             }
-            Cache::forget('image-hashes.user-'. $image->owner_id);
         });
     }
 
