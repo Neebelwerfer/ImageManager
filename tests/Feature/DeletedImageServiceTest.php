@@ -162,6 +162,29 @@ class DeletedImageServiceTest extends TestCase
         $this->assertNotNull(Image::find($image->uuid), 'the image itself is back');
     }
 
+    public function test_restore_into_a_subfolder_follows_the_role_on_its_root(): void
+    {
+        $albumOwner = User::factory()->create();
+        $albums = app(AlbumService::class);
+        $root = $albums->createRoot($albumOwner, 'Family');
+        $sub = $albums->createSubfolder($albumOwner, $root, '2025');
+        $albums->share($albumOwner, $root, $this->owner, AlbumRole::Contributor);
+
+        $kept = Image::factory()->create(['owner_id' => $this->owner->id]);
+        $albums->addImage($this->owner, $kept, $sub);
+        $kept->delete();
+        $this->assertSame(['restored' => 1, 'dropped_albums' => []], array_intersect_key($this->service->restore($this->owner, [$kept->uuid]), ['restored' => 1, 'dropped_albums' => 1]));
+        $this->assertSame(1, \DB::table('album_images')->where('image_uuid', $kept->uuid)->count(), 'a contributor keeps the subfolder link');
+
+        $dropped = Image::factory()->create(['owner_id' => $this->owner->id]);
+        $albums->addImage($this->owner, $dropped, $sub);
+        $dropped->delete();
+        $albums->changeRole($albumOwner, $root, $this->owner, AlbumRole::Viewer);
+        $result = $this->service->restore($this->owner, [$dropped->uuid]);
+        $this->assertSame(['2025'], $result['dropped_albums']);
+        $this->assertSame(0, \DB::table('album_images')->where('image_uuid', $dropped->uuid)->count());
+    }
+
     public function test_restore_after_the_album_was_deleted_and_after_a_contributor_stays_contributor(): void
     {
         $albumOwner = User::factory()->create();

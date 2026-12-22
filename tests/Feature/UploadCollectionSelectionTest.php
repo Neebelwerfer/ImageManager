@@ -58,13 +58,13 @@ class UploadCollectionSelectionTest extends TestCase
     public function test_pages_outside_the_range_land_on_the_first_or_last_page(): void
     {
         foreach (range(1, 13) as $i) {
-            Album::factory()->create(['owner_id' => $this->user->id, 'name' => sprintf('album %02d', $i)]);
+            ImageCategory::factory()->create(['owner_id' => $this->user->id, 'name' => sprintf('category %02d', $i)]);
         }
 
-        $this->assertSame(1, $this->picker()->getEntries('album', 0)['page']);
-        $this->assertSame(1, $this->picker()->getEntries('album', -5)['page']);
-        $tooFar = $this->picker()->getEntries('album', 99);
-        $this->assertSame([2, ['album 13']], [$tooFar['page'], $this->names($tooFar)]);
+        $this->assertSame(1, $this->picker()->getEntries('category', 0)['page']);
+        $this->assertSame(1, $this->picker()->getEntries('category', -5)['page']);
+        $tooFar = $this->picker()->getEntries('category', 99);
+        $this->assertSame([2, ['category 13']], [$tooFar['page'], $this->names($tooFar)]);
     }
 
     public function test_no_entries_is_one_empty_page(): void
@@ -84,7 +84,8 @@ class UploadCollectionSelectionTest extends TestCase
         ImageCategory::factory()->create(['owner_id' => $this->user->id, 'name' => 'mine']);
 
         $this->assertSame(['mine'], $this->names($this->picker()->getEntries('category', 1)));
-        $this->assertSame(['contributor album'], $this->names($this->picker()->getEntries('album', 1)), 'only albums the user may add to');
+        $this->assertSame(['contributor album'], array_column($this->picker()->getFolders(), 'name'), 'only folders the user may add to');
+        $this->assertSame([], $this->picker()->getEntries('album', 1)['entries'], 'folders are not a paged list any more');
     }
 
     public function test_creating_a_category_returns_it_for_selection(): void

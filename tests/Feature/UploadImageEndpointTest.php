@@ -176,6 +176,29 @@ class UploadImageEndpointTest extends TestCase
         }
     }
 
+    public function test_a_subfolder_is_accepted_through_the_role_on_its_root_and_refused_without_one(): void
+    {
+        $owner = User::factory()->create();
+        $albums = app(AlbumService::class);
+        $root = $albums->createRoot($owner, 'Family');
+        $sub = $albums->createSubfolder($owner, $root, '2025');
+        $albums->share($owner, $root, $this->user, AlbumRole::Contributor);
+
+        $payload = $this->payload(1, ['albums' => [$sub->id]]);
+        $this->send($payload)->assertSuccessful();
+        $this->assertSame([$sub->id], DB::table('album_images')->where('image_uuid', $payload['id'])->pluck('album_id')->all());
+
+        $albums->changeRole($owner, $root, $this->user, AlbumRole::Viewer);
+        $refused = $this->payload(2, ['albums' => [$sub->id]]);
+        $this->send($refused)->assertStatus(422)->assertJsonValidationErrors(['albums']);
+        $this->assertNothingCreated($refused['id']);
+
+        $stranger = $albums->createSubfolder($owner, $albums->createRoot($owner, 'Private'), 'Inner');
+        $other = $this->payload(3, ['albums' => [$stranger->id]]);
+        $this->send($other)->assertStatus(422)->assertJsonValidationErrors(['albums']);
+        $this->assertNothingCreated($other['id']);
+    }
+
     public function test_tags_that_break_the_rules_are_refused(): void
     {
         foreach ([['ab'], ['two words'], ['-minus'], [str_repeat('x', 51)]] as $tags) {

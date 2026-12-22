@@ -2,8 +2,8 @@
 
 namespace App\Livewire\Modal\Upload;
 
-use App\Models\Album;
 use App\Models\ImageCategory;
+use App\Services\AlbumService;
 use Illuminate\Support\Facades\Auth;
 use Livewire\Attributes\Computed;
 use Livewire\Attributes\On;
@@ -39,7 +39,7 @@ class EditRelations extends ModalComponent
 
     #[On('refresh')]
     public function refresh() {
-        unset($this->entries);
+        unset($this->entries, $this->folders);
     }
 
     #[Computed()]
@@ -48,9 +48,13 @@ class EditRelations extends ModalComponent
         if($this->type == 'category') {
             return ImageCategory::owned(Auth::id())->paginate(20);
         }
-        else if ($this->type == 'album') {
-            return Album::addableBy(Auth::id())->paginate(20);
-        }
+    }
+
+    /** Folders are picked in a tree: every folder the user may add images to, as a flat list for the browser. */
+    #[Computed()]
+    public function folders(): array
+    {
+        return app(AlbumService::class)->addableFolders(Auth::user());
     }
 
     public function render()

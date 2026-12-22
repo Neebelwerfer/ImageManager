@@ -125,6 +125,35 @@ class AlbumService
         $this->guardingNameClash(fn () => $folder->update(['parent_id' => $newParent->id]), $folder->name);
     }
 
+    /**
+     * Every folder the user may put images into, for the folder picker: their own, and whole trees where they are
+     * contributor or manager (viewer-only trees are left out). One flat list; the browser builds the tree.
+     * canAdd = may create a subfolder there (owner and managers, and not on the deepest level).
+     * @return array<int, array{id: int, name: string, parentId: ?int, section: string, note: string, canAdd: bool}>
+     */
+    public function addableFolders(User $user): array
+    {
+        $folders = Album::addableBy($user->id)->with('owner:id,name')->get(['albums.id', 'albums.name', 'albums.parent_id', 'albums.root_id', 'albums.owner_id']);
+        $parentOf = $folders->pluck('parent_id', 'id');
+        $roleByRootId = AlbumShare::where('shared_with_user_id', $user->id)->get()->mapWithKeys(fn ($share) => [$share->album_id => $share->role]);
+
+        return $folders->map(function (Album $folder) use ($user, $parentOf, $roleByRootId) {
+            $level = 1;
+            for ($walker = $folder->parent_id; $walker !== null && $level <= Album::MAX_DEPTH_LEVELS; $walker = $parentOf->get($walker)) $level++;
+            $mine = $folder->owner_id === $user->id;
+            $role = $roleByRootId->get($folder->root_id);
+
+            return [
+                'id' => $folder->id,
+                'name' => $folder->name,
+                'parentId' => $folder->parent_id,
+                'section' => $mine ? 'mine' : 'shared',
+                'note' => !$mine && $folder->isRoot() ? $folder->owner->name . ' · ' . ($role?->value ?? '') : '',
+                'canAdd' => ($mine || ($role?->can(AlbumAbility::ManageFolders) ?? false)) && $level < Album::MAX_DEPTH_LEVELS,
+            ];
+        })->values()->all();
+    }
+
     /** This folder's id plus the ids of every folder below it (all levels), for searching a tree. */
     public function idsInTree(User $actor, Album $folder): array
     {

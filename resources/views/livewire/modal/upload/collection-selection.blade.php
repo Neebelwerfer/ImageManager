@@ -1,10 +1,24 @@
 <x-simple-modal class="z-10" name="collection-selection">
     <x-slot name="title">
-        <p x-text="context.type"></p>
+        <p x-text="context.type === 'album' ? 'Choose a folder' : context.type"></p>
     </x-slot>
 
     <x-slot name="content">
-        <template x-if="context.type != null">
+        {{-- Folders are chosen in a tree; categories keep the sorted, paged list below. --}}
+        <template x-if="context.type === 'album'">
+            <div
+                x-data="{
+                    folders: null,
+                    async init() { this.folders = await this.$wire.getFolders(); }
+                }"
+                x-on:folder-picked="$dispatch('album' + (context.event ?? 'Selected'), {selection: $event.detail}); closeModal()"
+                x-on:folder-add="$dispatch('modalOpen', {name: 'collection-create', context: {...context, parentId: $event.detail.parentId, parentName: $event.detail.parentName}})"
+            >
+                <p x-show="folders === null">Loading...</p>
+                <template x-if="folders !== null"><x-folder-picker source="folders" /></template>
+            </div>
+        </template>
+        <template x-if="context.type != null && context.type !== 'album'">
             <div
                 x-data="{
                     data: [],
@@ -52,14 +66,14 @@
 
     <x-slot name="buttons">
         <x-button x-on:click="closeModal()">Close</x-button>
-        <x-button x-on:click="$dispatch('modalOpen', {name: 'collection-create', context: context})" class="flex gap-1" data-testid="collection-create-button">Create <span x-text="context.type"></span></x-button>
+        <x-button x-on:click="$dispatch('modalOpen', {name: 'collection-create', context: {...context, parentId: null, parentName: null}})" class="flex gap-1" data-testid="collection-create-button">Create <span x-text="context.type === 'album' ? 'a top-level folder' : context.type"></span></x-button>
     </x-slot>
     <x-slot name="modals">
         {{-- Opened from the picker on top of it (the picker hides while it is open). After creating, the new entry is
              selected exactly like a click in the list, and both modals close. --}}
         <x-simple-modal name="collection-create">
             <x-slot name="title">
-                <p x-text="'Create ' + (context.type ?? '')"></p>
+                <p x-text="context.type === 'album' ? (context.parentName ? 'New folder in ' + context.parentName : 'New top-level folder') : 'Create ' + (context.type ?? '')"></p>
             </x-slot>
 
             <x-slot name="content">
@@ -83,7 +97,7 @@
                             {
                                 if(this.busy) return;
                                 this.busy = true;
-                                const result = await this.$wire.create(this.context.type, this.name);
+                                const result = await this.$wire.create(this.context.type, this.name, this.context.parentId ?? null);
                                 this.busy = false;
                                 if(result.error)
                                 {

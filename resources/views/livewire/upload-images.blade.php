@@ -52,7 +52,7 @@
             <button class="p-1 bg-gray-700 border rounded dark:bg-slate-700 disabled:opacity-50" :disabled="cards.length === 0" x-on:click="allSelected() ? selectAll(false) : selectAll(true)" x-text="allSelected() ? 'Deselect all' : 'Select all'"></button>
             <button data-testid="set-category" :disabled="selectedCount() === 0" class="p-1 bg-gray-700 border rounded dark:bg-slate-700 disabled:opacity-50" x-on:click="$dispatch('modalOpen', {name: 'collection-selection', context: { type: 'category', noOption: true, event: 'UploadPage'}})">Set category</button>
             <button data-testid="add-tag" :disabled="selectedCount() === 0" class="p-1 bg-gray-700 border rounded dark:bg-slate-700 disabled:opacity-50" x-on:click="openTagModal()">Add tag</button>
-            <button data-testid="add-album" :disabled="selectedCount() === 0" class="p-1 bg-gray-700 border rounded dark:bg-slate-700 disabled:opacity-50" x-on:click="$dispatch('modalOpen', {name: 'collection-selection', context: { type: 'album', event: 'UploadPage'}})">Add album</button>
+            <button data-testid="add-album" :disabled="selectedCount() === 0" class="p-1 bg-gray-700 border rounded dark:bg-slate-700 disabled:opacity-50" x-on:click="$dispatch('modalOpen', {name: 'collection-selection', context: { type: 'album', event: 'UploadPage'}})">Add folder</button>
             <button :disabled="selectedCount() === 0" class="p-1 bg-red-700 border rounded disabled:opacity-50" x-on:click="removeSelected()">Remove</button>
             <span class="ml-2 text-sm" x-text="cards.length + ' images' + (selectedCount() > 0 ? ' · ' + selectedCount() + ' selected' : '') + (unsupportedCount() ? ' · ' + unsupportedCount() + ' can\'t be used' : '')"></span>
         </div>
