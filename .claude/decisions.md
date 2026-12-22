@@ -202,3 +202,8 @@ Tasks T3.1 to T3.7 are built and committed on `untangle` (`T3.2` 88c9847, `T3.3`
 
 ## 2026-12-22 M3 accepted
 Jakob accepted M3 after the careful review (1 cold Sonnet review, Opus breaker and fit reviews, 1 Opus fix round, then checks in headless Chrome). Bugs found later while using the page are for later work, and what was tested is acceptable for now. Accepted with the known gaps listed above (Firefox, Safari, phones, light mode, 128M memory, lock scope, junk bodies with valid headers, rotated PNG/WebP/AVIF sizes, flat-image hash matches, the `$persist` Alpine error on `/`). Next: M4 (recently deleted view with restore) needs a short interview first.
+
+## 2026-12-22 after M3 acceptance
+- Removed the unused `sapientpro/image-comparator` package and the unused `storage/app/temp` folder (throwaway stack only; on the real install it can be emptied by hand).
+- Fixed the `Cannot redefine property: $persist` error on the home page: it lacked `@livewireScriptConfig` (and the modal host), so Livewire injected a second Alpine. It now matches the app layout.
+- Plan: added M5 Collections (groups of albums, needs its own interview) and M6 Traits (decide whether to keep them) as future milestones, not approved.

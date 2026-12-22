@@ -175,6 +175,12 @@ Open questions, to settle before M4 starts:
 - Fits the same page style as Images/Albums; no new nav concepts beyond one entry.
 - Known traps for M4 (from the opus code review): the admin "delete soft-deleted" button ignores the grace period; traits created while an image was deleted have no rows for it (`CreateTrait` skips deleted images), so a restored image needs them backfilled; never add `withTrashed()` to `Image::visibleTo` (file routes rely on the soft-delete scope).
 
+**M5 Collections: groups of albums (FUTURE; not approved; needs its own interview, asked for by Jakob 2026-12-22)**
+Idea (Jakob): a Collection is a group of albums. Open questions for the interview: organising your own albums only, or shareable too? If shared, does the person see albums added later? Can an album sit in several Collections? Can Collections nest? Suggestion from Claude: start with organising your own albums only, so it cannot tangle the settled sharing rules. Owner: Jakob.
+
+**M6 Traits (FUTURE; not approved)**
+Traits are a whole milestone of their own (Jakob 2026-12-22): first decide whether to keep them at all (they stay owner-private until then), then build, change or remove. Owner: Jakob.
+
 ## Verification
 - V0 `php artisan test` runs in Sail against a throwaway Postgres DB; baseline green with skipped known-bug tests listed. Fails if the app cannot boot.
 - V1 B requests A's `/images`, `/thumbnail`, `/temp` and gets 404; A gets 200 (U1).

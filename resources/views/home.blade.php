@@ -14,6 +14,7 @@
 
     <!-- Styles -->
     @vite(['resources/css/app.css', 'resources/js/app.js'])
+    @livewireStyles
 </head>
 
 <body class="font-sans antialiased">
@@ -51,6 +52,9 @@
             Laravel v{{ Illuminate\Foundation\Application::VERSION }} (PHP v{{ PHP_VERSION }})
         </footer>
     </div>
+
+    @livewire('wire-elements-modal')
+    @livewireScriptConfig
 </body>
 
 </html>
