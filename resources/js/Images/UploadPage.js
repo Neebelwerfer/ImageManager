@@ -4,6 +4,7 @@ import { prepareThumbnail, prepareScaledCopy, UnsupportedImageError } from './Im
 import { UploadQueue, resultFromResponse } from './UploadQueue';
 import { tagProblem, fileProblem, csrfTokenFromHtml } from './UploadChecks';
 import { findBatchCopies, sha256Hex } from './BatchCopies';
+import { newId } from './NewId';
 
 const THUMBNAILS_AT_ONCE = 2; // decoding is memory hungry; two keeps the tab responsive with hundreds of files
 const DUP_PERCENT_MIN = 50;
@@ -77,7 +78,7 @@ return {
             // Too big or a known wrong type: refuse before spending time and memory on decoding it.
             const problem = fileProblem(file, limits);
             this.cards.push({
-                id: crypto.randomUUID(), file, thumbUrl: null, thumbnail: null,
+                id: newId(), file, thumbUrl: null, thumbnail: null,
                 state: problem ? Unsupported : Preparing, error: problem, retryable: false, progress: 0, matches: [], showMatches: false,
                 selected: false, detailsOpen: false, category: null, tags: [], albums: [],
             });
