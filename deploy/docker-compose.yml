@@ -1,0 +1,121 @@
+# ImageManager on one machine (made for the Raspberry Pi 5; also used on the PC to test it).
+# Run from this folder:  docker compose up -d
+# Settings come from deploy/.env (copy .env.example; the real .env is never committed).
+#
+# Four containers: app (web), scheduler (same image), db (Postgres), redis (cache).
+# Nothing but the app is reachable from outside the machine, and the app only on the machine's own loopback:
+# Caddy (already on the Pi) forwards to it. The database and redis publish no ports at all, so they cannot clash
+# with the Postgres/Redis that already run on the Pi itself.
+name: ${COMPOSE_PROJECT_NAME:-imagemanager}
+
+x-app-environment: &app-environment
+  APP_ENV: production
+  APP_DEBUG: "false"
+  LOG_CHANNEL: stderr
+  LOG_LEVEL: warning
+  DB_CONNECTION: pgsql
+  DB_HOST: db
+  DB_PORT: "5432"
+  DB_DATABASE: ${DB_DATABASE:-imagemanager}
+  DB_USERNAME: ${DB_USERNAME:-imagemanager}
+  DB_PASSWORD: ${DB_PASSWORD:?set DB_PASSWORD in deploy/.env}
+  REDIS_CLIENT: phpredis
+  REDIS_HOST: redis
+  REDIS_PASSWORD: "null"
+  CACHE_STORE: redis
+  SESSION_DRIVER: database
+  # Lean stack: no queue worker, no Reverb, no Meilisearch (see the M8 plan).
+  QUEUE_CONNECTION: sync
+  BROADCAST_CONNECTION: "null"
+  SCOUT_DRIVER: "null"
+  APP_KEY: ${APP_KEY:?set APP_KEY in deploy/.env}
+  APP_URL: ${APP_URL:-http://localhost}
+  TZ: ${TZ:-Europe/Copenhagen}
+  PHP_DATE_TIMEZONE: ${TZ:-Europe/Copenhagen}
+
+services:
+  app:
+    build:
+      context: ..
+      dockerfile: deploy/Dockerfile
+    image: imagemanager:${IMAGE_TAG:-local}
+    restart: unless-stopped
+    environment:
+      <<: *app-environment
+      # Build the config/route/view caches when the container starts; the database is migrated by the update
+      # script (or the install guide), never automatically, so a migration only runs after a backup.
+      AUTORUN_ENABLED: "true"
+      AUTORUN_LARAVEL_MIGRATION: "false"
+      AUTORUN_LARAVEL_STORAGE_LINK: "false"
+      # One upload is up to 40 MB original + 8 MB scaled copy + thumbnail; some room on top.
+      PHP_UPLOAD_MAX_FILE_SIZE: 64M
+      PHP_POST_MAX_SIZE: 64M
+      NGINX_CLIENT_MAX_BODY_SIZE: 64M
+      PHP_FPM_PM_CONTROL: dynamic
+      PHP_FPM_PM_MAX_CHILDREN: "10"
+    ports:
+      # Host side: this machine only. Container side: the image's own port 8080 (inside the container, so it
+      # does not collide with the 8080 that is already taken on the Pi).
+      - "127.0.0.1:${APP_PORT:-8090}:8080"
+    volumes:
+      - storage:/var/www/html/storage
+    depends_on:
+      db:
+        condition: service_healthy
+      redis:
+        condition: service_started
+    healthcheck:
+      test: ["CMD-SHELL", "curl -fsS http://127.0.0.1:8080/up > /dev/null || exit 1"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 40s
+
+  scheduler:
+    image: imagemanager:${IMAGE_TAG:-local}
+    # Built by the app service above; never look for it on Docker Hub.
+    pull_policy: never
+    restart: unless-stopped
+    command: ["php", "/var/www/html/artisan", "schedule:work"]
+    environment:
+      <<: *app-environment
+      AUTORUN_ENABLED: "false"
+    # The image's own health check is for the web server; this container is healthy while its scheduler process runs.
+    healthcheck:
+      test: ["CMD-SHELL", "pgrep -f 'artisan schedule:work' > /dev/null || exit 1"]
+      interval: 60s
+      timeout: 5s
+      retries: 3
+    volumes:
+      - storage:/var/www/html/storage
+    depends_on:
+      db:
+        condition: service_healthy
+      redis:
+        condition: service_started
+
+  db:
+    image: postgres:15-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: ${DB_DATABASE:-imagemanager}
+      POSTGRES_USER: ${DB_USERNAME:-imagemanager}
+      POSTGRES_PASSWORD: ${DB_PASSWORD}
+      TZ: ${TZ:-Europe/Copenhagen}
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${DB_USERNAME:-imagemanager} -d ${DB_DATABASE:-imagemanager}"]
+      interval: 10s
+      timeout: 5s
+      retries: 6
+
+  redis:
+    image: redis:7-alpine
+    restart: unless-stopped
+    # Only a cache: nothing is saved to the card, and memory is capped.
+    command: ["redis-server", "--save", "", "--appendonly", "no", "--maxmemory", "128mb", "--maxmemory-policy", "allkeys-lru"]
+
+volumes:
+  pgdata:
+  storage:

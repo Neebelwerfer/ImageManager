@@ -1,0 +1,9 @@
+# User service (no root needed): writes one backup bundle. Started by imagemanager-backup.timer, or by hand:
+#   systemctl --user start imagemanager-backup.service
+# Expects the repo at ~/imagemanager (change the path below if it lives elsewhere).
+[Unit]
+Description=ImageManager backup bundle
+
+[Service]
+Type=oneshot
+ExecStart=%h/imagemanager/deploy/backup.sh

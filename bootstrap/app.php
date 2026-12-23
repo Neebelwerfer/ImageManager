@@ -13,7 +13,9 @@ return Application::configure(basePath: dirname(__DIR__))
         health: '/up',
     )
     ->withMiddleware(function (Middleware $middleware) {
-        //
+        // The app sits behind Caddy (see deploy/): its forwarded client address is the real one (login activity, login rate limit).
+        // Safe because the container's port is published on the Pi's own loopback only; nothing else reaches it.
+        $middleware->trustProxies(at: '*');
     })
     ->withExceptions(function (Exceptions $exceptions) {
         //

@@ -1,0 +1,11 @@
+# Weekly: Sunday 03:00. Persistent=true means a run missed because the Pi was off happens at the next start.
+[Unit]
+Description=Weekly ImageManager backup
+
+[Timer]
+OnCalendar=Sun *-*-* 03:00:00
+Persistent=true
+RandomizedDelaySec=10min
+
+[Install]
+WantedBy=timers.target

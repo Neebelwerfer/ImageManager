@@ -1,0 +1,19 @@
+# Keep the image small and free of secrets: only what the app needs is copied in (see deploy/Dockerfile).
+.git
+.github
+.claude
+.devcontainer
+.env
+.env.*
+node_modules
+vendor
+public/build
+public/hot
+storage/*
+!storage/**/.gitignore
+bootstrap/cache/*
+!bootstrap/cache/.gitignore
+tests
+deploy/.env
+docker-compose*.yml
+*.md
