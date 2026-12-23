@@ -22,8 +22,8 @@
             @foreach ($categories as $category)
                 <x-grid.image-card :image="$this->getImageFromCategory($category)" owned="{{ $category->owner_id == Auth::user()->id }}" route="{{ route('collection.type.show', [ 'categories', $category->id]) }}">
                     <div class="absolute inset-0 flex items-end">
-                        <div class="flex justify-center w-full border-t border-white/20 bg-black/70">
-                        {{ $category->name }}
+                        <div class="flex justify-center w-full min-w-0 px-1 text-center break-words border-t border-white/20 bg-black/70">
+                        <span class="max-w-full line-clamp-2" title="{{ $category->name }}">{{ $category->name }}</span>
                         </div>
                     </div>
                 </x-grid.image-card>

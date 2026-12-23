@@ -84,8 +84,8 @@
                     <div x-show="card.detailsOpen && card.state === 'ready'" data-testid="details-panel" class="absolute left-0 w-full p-3 overflow-y-auto text-xs text-white bg-black/90" style="top: 0; height: 240px" x-on:click.stop="card.detailsOpen = false">
                         <div class="mb-1 font-semibold">Category</div>
                         <div class="flex flex-wrap gap-1 mb-3">
-                            <span x-show="card.category" class="flex items-center gap-1 py-1 pl-2 pr-1 text-sm bg-white/20 rounded">
-                                <span x-text="card.category?.name"></span>
+                            <span x-show="card.category" class="flex items-center max-w-full gap-1 py-1 pl-2 pr-1 text-sm bg-white/20 rounded">
+                                <span class="truncate" x-text="card.category?.name"></span>
                                 <button class="flex items-center justify-center w-6 h-6 rounded hover:bg-red-700" title="Remove category" aria-label="Remove category" data-testid="remove-category" x-on:click.stop="clearCategory(card)">×</button>
                             </span>
                             <span x-show="!card.category" class="text-sm">None</span>
@@ -93,8 +93,8 @@
                         <div class="mb-1 font-semibold">Tags</div>
                         <div class="flex flex-wrap gap-1 mb-3">
                             <template x-for="tag in card.tags" :key="tag">
-                                <span class="flex items-center gap-1 py-1 pl-2 pr-1 text-sm bg-white/20 rounded">
-                                    <span x-text="tag.charAt(0).toUpperCase() + tag.slice(1)"></span>
+                                <span class="flex items-center max-w-full gap-1 py-1 pl-2 pr-1 text-sm bg-white/20 rounded">
+                                    <span class="truncate" x-text="tag.charAt(0).toUpperCase() + tag.slice(1)"></span>
                                     <button class="flex items-center justify-center w-6 h-6 rounded hover:bg-red-700" x-bind:title="'Remove tag ' + tag" x-bind:aria-label="'Remove tag ' + tag" data-testid="remove-tag" x-on:click.stop="removeTag(card, tag)">×</button>
                                 </span>
                             </template>
@@ -103,8 +103,8 @@
                         <div class="mb-1 font-semibold">Folders</div>
                         <div class="flex flex-wrap gap-1">
                             <template x-for="album in card.albums" :key="album.id">
-                                <span class="flex items-center gap-1 py-1 pl-2 pr-1 text-sm bg-white/20 rounded">
-                                    <span class="truncate" style="max-width: 14rem" x-text="album.path || album.name" x-bind:title="album.path || album.name" data-testid="album-chip"></span>
+                                <span class="flex items-center max-w-full gap-1 py-1 pl-2 pr-1 text-sm bg-white/20 rounded">
+                                    <span class="truncate" style="max-width: 100%" x-text="album.path || album.name" x-bind:title="album.path || album.name" data-testid="album-chip"></span>
                                     <button class="flex items-center justify-center w-6 h-6 rounded hover:bg-red-700" x-bind:title="'Remove folder ' + (album.path || album.name)" x-bind:aria-label="'Remove folder ' + (album.path || album.name)" data-testid="remove-album" x-on:click.stop="removeAlbum(card, album.id)">×</button>
                                 </span>
                             </template>

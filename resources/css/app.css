@@ -8,7 +8,7 @@
     .image-grid {
         width: 97.5%;
         grid-template-columns: repeat(auto-fill, 256px);
-        justify-content: start;
+        justify-content: center;
         align-content: start;
     }
 
