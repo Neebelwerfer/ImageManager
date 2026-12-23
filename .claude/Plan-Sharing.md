@@ -288,8 +288,45 @@ Unknowns and guesses (M7): the palette values above are a first try; System stay
 Out of scope (noted): pinch zoom, an installable app (PWA), offline use, a separate phone design for the Manage and admin pages, changing any rule or data.
 Permissions: as M5; no dependency changes; no file deletions expected.
 
-**M8 Deploy on the Raspberry Pi 5 (FUTURE; not approved)**
-Jakob wants the site running on his Raspberry Pi 5 as the final milestone. Needs its own interview first: how it is installed (Docker or plain), which services stay (Postgres, Redis, queue worker, scheduler, Reverb, Meilisearch or not), where files and backups live, how it is reached (home network only, or the internet with HTTPS), updates, and moving the WSL data over (copy first: M6 drops the Traits tables). Merging `untangle` into `main` and pushing is part of getting there. Owner: Jakob.
+**M8 Deploy on the Raspberry Pi 5** (U34-U38; interviewed 2026-12-23, medium depth; approved by Jakob 2026-12-23). Review level: 2 Opus reviewers (one breaker, one fit), 1 round.
+Why (Jakob): the family should be able to use the app 24/7 from a machine of his own, without his PC being on.
+- **U34 Clean install.** On the Pi, from the repo and a written guide, the app is installed in Docker as a clean install (no data moved from the WSL copy). The first user is created with the `MakeUser` command.
+- **U35 Family use.** The family opens the app from phones and PCs on the home network (and through WireGuard from outside) through the Pi's Caddy. It runs 24/7 and comes back by itself after a reboot or a power cut.
+- **U36 Weekly backup.** Once a week the Pi writes a backup bundle (database dump, photos, `.env`); the last few are kept. A scheduled task on Jakob's PC pulls new bundles when the PC is on. A bundle can be restored.
+- **U37 Update.** One script on the Pi brings a new version from GitHub: backup first, pull, rebuild, migrate, restart; any failed step stops it and leaves the running version alone.
+- **U38 Speed.** How fast the app is on the Pi is measured and the numbers recorded, so "too slow" becomes something visible (Jakob's biggest worry).
+Decisions (Jakob, 2026-12-23):
+- Goal: for the family now; reached on the home network first (WireGuard from outside); the domain that already points at the Pi is for later; clean install; Docker for isolation from the rest of the Pi.
+- Services (lean): web app, Postgres, Redis (cache), scheduler. No Reverb (nothing in the browser listens to it), no Meilisearch (no search model), no queue worker (nothing queues jobs). Each can be added back later.
+- Storage: SD card only (8 GB RAM Pi 5, Raspberry Pi OS 64-bit). Risk named: the card wears out; the backup copy on the PC is what protects the photos. Photos are encrypted with `APP_KEY`, so a bundle must hold the `.env`.
+- Backup: weekly (not nightly), pulled by a PC task; also runnable on demand and run before every update. Up to a week of new photos can be lost if the card dies (accepted).
+- Updates: the Pi pulls from GitHub with one update script; `untangle` is merged into `main` and pushed at T8.6 (the lead asks again right before).
+- Working on the Pi: "I write, you run": all in the repo (compose file, scripts, guide); Jakob runs each step over SSH and pastes the output; no Claude Code on the Pi for now.
+- Approach: app image on `serversideup/php` (PHP 8.3, nginx + FPM, ARM, pinned version). Rejected: official php + own nginx, FrankenPHP.
+- Reach: through Caddy, which is already on the Pi (Docker too). The app listens only on `127.0.0.1:<port>` (default 8080, configurable); a block in the Caddyfile forwards to it. Rejected: direct port on the network.
+Contract:
+- A `deploy/` folder in the repo with: the Dockerfile (assets built in a first stage, `composer install --no-dev`), `docker-compose.yml` (web, scheduler, Postgres, Redis; `restart: unless-stopped`; Postgres healthy before the app; named volumes for the database and the photo storage), `.env.example` for the Pi, the backup, restore and update scripts, a Caddy example block, and the install guide. The real `.env`, backups and keys are never in git.
+- The app code and rules are unchanged except what the lean stack needs in configuration: broadcasting off, queue `sync`, Scout off (see Unknowns).
+- Same image for the web container and the scheduler container.
+- HTTPS and the internet domain are NOT part of M8 (a later block in Caddy).
+Checks:
+- V43 (U34) the image builds on the PC and starts against throwaway volumes: login page loads, `MakeUser` creates a user, a log-in works, an upload lands (synthetic image), the scheduler container runs `schedule:run` without errors. An ARM build is tried on the PC (buildx with emulation) to find ARM-only problems early.
+- V44 (U35) on the Pi: `docker compose up -d`, open from a phone on the home network through Caddy; reboot the Pi; the app is back without any command; the browser console shows no errors from the missing Reverb.
+- V45 (U36) the weekly job writes a bundle and prunes old ones; the PC task fetches a new bundle; the restore script restores a bundle on a scratch copy and the photos open (log-in works with the same `.env`).
+- V46 (U37) an update with a deliberately broken migration stops, says which step failed, and the previous version keeps serving; a normal update runs through and keeps the data.
+- V47 (U38) on the Pi: upload 20 photos and open a folder of 100: record seconds and CPU/RAM in the plan; compare with what Jakob finds acceptable; tune only if he says it is too slow.
+- V48 (all) PC suites (PHP and Node) stay green; the Pi install guide is followed by the lead on a clean throwaway Docker environment on the PC as far as it can be.
+- V49 (Permissions) nothing is run on the Pi by the lead; every Pi step is written out and explained first.
+Tasks:
+- T8.1 Check the Pi (commands written, Jakob pastes the output): Docker and Compose versions, Caddy (host service or container, config path, what it serves), free SD space, ports in use, time zone, SSH from the PC.
+- T8.2 Image and compose in `deploy/`, lean configuration; check V43.
+- T8.3 Backup bundle, retention, on-demand run, PC pull script (Windows scheduled task), restore script; check V45.
+- T8.4 Update script; check V46.
+- T8.5 Install guide, first user, reboot, phone, speed measurement; checks V44, V47.
+- T8.6 Review round (2 Opus), docs, merge `untangle` into `main` and push (ask first), acceptance.
+Unknowns and guesses (M8): SD card size and free space; how Caddy is run and set up (decides the Caddy block and whether the app port can be 8080); with Reverb gone the browser's Echo client may log connection errors (`resources/js/echo.js`): guess a config-only fix (`BROADCAST_CONNECTION=null`, no `VITE_REVERB_*`), and if the console still shows errors, a small change in `echo.js` to skip when no key is set; the queue setting `sync` is safe because broadcasts for tag edits are cheap; ARM-only build problems may only show on the Pi; the pinned `serversideup/php` tag is chosen when building; the Pi's speed with many large uploads (browser-side processing is on the phone, the Pi stores and validates).
+Out of scope (noted): HTTPS and the internet domain, Reverb and Meilisearch on the Pi, a queue worker, monitoring and alerts, off-site backup beyond the PC, a second SD card or SSD (suggested later: an SSD would remove the SD wear risk), changing any app rule or data.
+Permissions: as M7 (no mutating git unless Jakob says so; commits on `untangle` when he says; merge and push only at T8.6 with his explicit yes); no file deletions expected; no commands on the Pi by the lead.
 
 ## Verification
 - V0 `php artisan test` runs in Sail against a throwaway Postgres DB; baseline green with skipped known-bug tests listed. Fails if the app cannot boot.
