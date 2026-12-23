@@ -5,13 +5,14 @@
 # Any failed step stops the script. Before step 5 the running containers are never touched, so a failure up to
 # there leaves the old version serving. If the new version does not come up healthy, the old image is put back.
 #
-#   ./update.sh                 follows the branch in UPDATE_BRANCH (default: main)
+#   ./update.sh                 follows the branch named by UPDATE_BRANCH in the settings file (default: main)
 #   ./update.sh --force         rebuild and restart even if there is nothing new
 set -euo pipefail
 source "$(dirname "${BASH_SOURCE[0]}")/lib.sh"
 
 REPO_DIR="$(cd "$DEPLOY_DIR/.." && pwd)"
-UPDATE_BRANCH="${UPDATE_BRANCH:-main}"
+# Order: shell variable, then the UPDATE_BRANCH line in the settings file, then main.
+UPDATE_BRANCH="${UPDATE_BRANCH:-$(env_value UPDATE_BRANCH)}"; UPDATE_BRANCH="${UPDATE_BRANCH:-main}"
 HEALTH_WAIT_SECONDS="${HEALTH_WAIT_SECONDS:-120}"
 IMAGE_NAME="imagemanager"
 IMAGE_TAG="$(env_value IMAGE_TAG)"; IMAGE_TAG="${IMAGE_TAG:-local}"
