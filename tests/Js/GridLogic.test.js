@@ -114,6 +114,13 @@ test('a snapshot of the drawn list is kept and read back, and an old, damaged or
     assert.equal(saveSnapshot(storage, key, big), false);
     assert.equal(storage.getItem(key), null, 'an oversized one also removes the old one');
     assert.equal(saveSnapshot(broken, key, snapshot), false);
+    // A full store: the old snapshot is removed instead of staying behind with a newer place.
+    const full = { ...memory(), setItem() { throw new Error('quota'); } };
+    full.data = { [key]: 'old' };
+    const removed = [];
+    full.removeItem = (k) => removed.push(k);
+    assert.equal(saveSnapshot(full, key, snapshot), false);
+    assert.deepEqual(removed, [key]);
     assert.equal(loadSnapshot(broken, key), null);
 });
 

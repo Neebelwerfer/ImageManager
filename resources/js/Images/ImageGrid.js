@@ -5,7 +5,7 @@ import { CARD_CHUNK_SIZE, LOAD_AHEAD_PX, buildQuery, countToShow, firstVisibleIn
 
 /**
  * config = { listUrl, cardsUrl, params: { source, id?, tags?, view?, unsorted?, shared? }, thumbnailUrl: '/thumbnail/',
- *            imageUrl: '/images/' (the full-size picture), details?: false hides the round "i", alwaysSelect?: true makes every click a tick }
+ *            imageUrl: '/images/' (the full-size picture), chunkSize? (cards per request, from the server), userId? (whose snapshot may be shown), details?: false hides the round "i", alwaysSelect?: true makes every click a tick }
  * deps are for tests: fetch, storage, window-like (location, setTimeout), observer factory.
  */
 export default (config, deps = {}) => {
@@ -19,6 +19,9 @@ export default (config, deps = {}) => {
     const preload = deps.preload ?? ((uuid) => { const img = new Image(); img.src = config.imageUrl + uuid; });
     // The marker is watched by the browser; a test hands in a fake that just remembers the callback.
     const makeObserver = deps.makeObserver ?? ((onNear) => new IntersectionObserver((entries) => entries.some((e) => e.isIntersecting) && onNear(), { rootMargin: `0px 0px ${LOAD_AHEAD_PX}px 0px` }));
+
+    // The server fixes how many cards one request may carry; it sends the number, so both sides cannot drift apart.
+    const chunkSize = config.chunkSize ?? CARD_CHUNK_SIZE;
 
     const askLivewire = deps.livewire ?? ((name, payload) => window.Livewire.dispatch(name, payload));
 
@@ -58,7 +61,9 @@ export default (config, deps = {}) => {
             // its saved copy of the page, which would reload the grid and lose the scroll. Entries of other pages stay Livewire's.
             // app.js owns the one popstate listener (registered before Livewire's, so it runs first) and asks us.
             this.onPop = () => {
-                if (where().pathname !== this.pagePath) return false;
+                // Same page AND same list (search, view): two entries of one path with different lists, such as a search and the
+                // unfiltered page opened from a link, are two pages for Livewire.
+                if (where().pathname !== this.pagePath || listAddress(where().pathname, where().search) !== this.ownAddress) return false;
                 this.syncSingleFromAddress();
 
                 return true;
@@ -98,22 +103,36 @@ export default (config, deps = {}) => {
                 this.ids = answer.ids;
                 this.total = answer.total;
                 this.truncated = answer.truncated;
-                this.cards = [];
-                this.consumed = 0;
+                // A new search starts empty. A reload that keeps the extent (after a bulk action, a delete, a change found on Back) draws
+                // into a side list and swaps it in when ready: emptying the grid first collapses the page and throws the scroll to the top.
+                if (!keepExtent) {
+                    this.cards = [];
+                    this.consumed = 0;
+                }
                 this.pruneSelection();
                 this.listReady = true;
-                if (wasSingle !== null) this.single = indexAfterReload(openUuid, wasSingle, this.ids);
-                else this.syncSingleFromAddress();
-                if (wasSingle !== null && this.single === null) this.leaveSingleAddress();
+                if (wasSingle !== null) {
+                    this.single = indexAfterReload(openUuid, wasSingle, this.ids);
+                    if (this.single === null) this.leaveSingleAddress();
+                    else if (this.ids[this.single] !== openUuid) this.afterSingleMoved('replace'); // the address must name the image now shown
+                } else {
+                    this.syncSingleFromAddress();
+                }
 
                 const place = restore ? this.takeRememberedPlace() : null;
-                await this.drawUntil(Math.max(keepCount, place === null ? 0 : countToShow(place, this.ids.length)) || CARD_CHUNK_SIZE, mine);
+                const target = keepExtent ? { cards: [], consumed: 0 } : this;
+                await this.drawUntil(Math.max(keepCount, place === null ? 0 : countToShow(place, this.ids.length, chunkSize)) || chunkSize, mine, target);
+                if (target !== this && mine === generation) {
+                    this.cards = target.cards;
+                    this.consumed = target.consumed;
+                }
                 if (place !== null && mine === generation) this.scrollToCard(place);
             } catch (e) {
                 if (mine === generation) this.error = e.message || 'The images could not be loaded.';
             } finally {
                 if (mine === generation) {
                     this.loading = false;
+                    this.ownAddress = addressNow();
                     this.watchAgain();
                 }
             }
@@ -125,7 +144,8 @@ export default (config, deps = {}) => {
          */
         applySnapshot() {
             const snapshot = loadSnapshot(storage, snapshotKey(addressNow()));
-            if (!snapshot) return false; // too big to keep, or old: the page loads as usual and still finds its place
+            // Too big to keep, old, or kept by another person who used this tab before: the page loads as usual.
+            if (!snapshot || (snapshot.userId ?? null) !== (config.userId ?? null)) return false;
             const place = this.takeRememberedPlace();
             if (place === null) return false;
             this.ids = snapshot.ids;
@@ -171,20 +191,21 @@ export default (config, deps = {}) => {
         },
 
         /** Draws chunks one after the other until `count` cards are on the page. */
-        async drawUntil(count, mine) {
-            while (mine === generation && this.consumed < Math.min(count, this.ids.length)) await this.drawChunk(mine);
+        async drawUntil(count, mine, target = this) {
+            while (mine === generation && target.consumed < Math.min(count, this.ids.length)) await this.drawChunk(mine, target);
         },
 
-        async drawChunk(mine) {
-            const first = this.consumed;
-            const chunk = nextChunk(this.ids, first, CARD_CHUNK_SIZE);
+        /** Draws the next chunk into `target` (the grid itself, or a side list that is swapped in later). */
+        async drawChunk(mine, target = this) {
+            const first = target.consumed;
+            const chunk = nextChunk(this.ids, first, chunkSize);
             if (chunk.length === 0) return;
             const answer = await this.ask(`${config.cardsUrl}?${buildQuery(this.params, chunk)}`);
             if (mine !== generation) return;
             const byId = new Map(answer.cards.map((card) => [card.uuid, card]));
             // An id the server no longer shows (deleted meanwhile) leaves no card, but is used up, so the next chunk starts after it.
-            this.cards.push(...chunk.flatMap((uuid, i) => (byId.has(uuid) ? [{ ...byId.get(uuid), index: first + i }] : [])));
-            this.consumed = first + chunk.length;
+            target.cards.push(...chunk.flatMap((uuid, i) => (byId.has(uuid) ? [{ ...byId.get(uuid), index: first + i }] : [])));
+            target.consumed = first + chunk.length;
         },
 
         async ask(url) {
@@ -411,7 +432,7 @@ export default (config, deps = {}) => {
             const first = cards[firstVisibleIndex(cards.map((el) => el.getBoundingClientRect().bottom))];
             const address = this.placeAddress();
             rememberPlace(storage, placeKey(address), Number(first.dataset.gridIndex));
-            saveSnapshot(storage, snapshotKey(address), { ids: this.ids, cards: this.cards, consumed: this.consumed, total: this.total, truncated: this.truncated });
+            saveSnapshot(storage, snapshotKey(address), { userId: config.userId ?? null, ids: this.ids, cards: this.cards, consumed: this.consumed, total: this.total, truncated: this.truncated });
         },
 
         /** A place exists only when the page was left without a link click being involved later (see app.js): Back/Forward restores, a link starts at the top. */
@@ -427,7 +448,8 @@ export default (config, deps = {}) => {
             this.$nextTick?.(() => {
                 this.$root?.querySelector?.(`[data-grid-index="${index}"]`)?.scrollIntoView({ block: 'start' });
                 // The sticky toolbar would cover the first row of cards.
-                const toolbarPx = typeof document === 'undefined' ? 0 : document.querySelector?.('[data-grid-header]')?.offsetHeight ?? 0;
+                // Measured on screen: on a phone the toolbar may have slid away, then it covers nothing.
+                const toolbarPx = typeof document === 'undefined' ? 0 : Math.max(0, document.querySelector?.('[data-grid-header]')?.getBoundingClientRect().bottom ?? 0);
                 if (toolbarPx > 0) window.scrollBy(0, -toolbarPx);
             });
         },

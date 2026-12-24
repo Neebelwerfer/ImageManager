@@ -16,7 +16,6 @@ class Images extends Component
 
     #[Url('tags', except:'')]
     public $tags = '';
-    public $minRating = 0;
 
     // "Unsorted" is a filter, not an album: my images that are in no album (U10).
     #[Url('unsorted', except: false)]
@@ -26,8 +25,6 @@ class Images extends Component
     #[Url('shared', except: false)]
     public bool $includeShared = false;
 
-    public $showOptions = false;
-    public $collection;
 
 
     /** A new search or filter: the grid asks for its list again (the browser listens for grid-reload). */
@@ -39,7 +36,7 @@ class Images extends Component
     /** What the grid sends to the list and cards endpoints. */
     private function gridParams(): array
     {
-        return ['source' => 'images', 'tags' => trim((string) $this->tags), 'unsorted' => $this->unsorted, 'shared' => $this->includeShared];
+        return ['source' => 'images', 'tags' => ImageListService::cleanTags($this->tags), 'unsorted' => $this->unsorted, 'shared' => $this->includeShared];
     }
 
     public function updateImages()
@@ -52,6 +49,7 @@ class Images extends Component
         return view('livewire.collection.images', ['gridConfig' => [
             'listUrl' => route('grid.list'), 'cardsUrl' => route('grid.cards'), 'thumbnailUrl' => url('thumbnail') . '/', 'imageUrl' => url('images') . '/',
             'params' => $this->gridParams(),
+            'chunkSize' => ImageListService::CARD_CHUNK_SIZE, 'userId' => auth()->id(),
         ]]);
     }
 }

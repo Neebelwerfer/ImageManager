@@ -317,4 +317,16 @@ class BulkImageActionsTest extends TestCase
         $this->actingAs($this->me)->get(route('collection.type.show', ['albums', $folder->id]))->assertOk()
             ->assertSee('data-testid="bulk-category"', false)->assertSee('data-testid="bulk-folder"', false)
             ->assertSee('data-testid="bulk-delete"', false)->assertSee('collection-selection');
-    }}
+    }
+    public function test_a_selection_longer_than_one_action_handles_is_cut_and_the_toast_says_so(): void
+    {
+        $mine = Image::factory()->create(['owner_id' => $this->me->id]);
+        $ids = array_map(fn () => (string) \Illuminate\Support\Str::uuid(), range(1, BulkImageService::MAX_IDS_PER_ACTION + 5));
+        $ids[] = $mine->uuid; // beyond the cut: not handled this time
+
+        $page = Livewire::actingAs($this->me)->test(\App\Livewire\Collection\Images::class)->call('deleteSelected', $ids);
+
+        $page->assertDispatched('toast', fn ($name, $params) => str_contains($params['message'], 'Only the first ' . BulkImageService::MAX_IDS_PER_ACTION . ' were handled'));
+        $this->assertNull(Image::onlyTrashed()->find($mine->uuid), 'the image past the cut stays untouched');
+    }
+}

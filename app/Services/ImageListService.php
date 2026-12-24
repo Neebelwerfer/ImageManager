@@ -23,6 +23,13 @@ class ImageListService
     /** Most ids one cards request may carry; more is a tampered request and the rest is ignored. */
     public const CARD_CHUNK_SIZE = 60;
 
+    /** The two views of a folder page: only the folder's own images, or everything below it too. Anything else counts as VIEW_FOLDER. */
+    public const VIEW_FOLDER = 'folder';
+    public const VIEW_ALL = 'all';
+
+    /** Longest search text the endpoints accept; the pages cut what a person typed to this before sending it. */
+    public const TAGS_MAX_CHARS = 200;
+
     /** A list longer than this is cut (newest kept) and reported as truncated, so one request can never become huge. */
     public const LIST_MAX_IDS = 20000;
 
@@ -59,7 +66,18 @@ class ImageListService
     /** Does a folder list reach into the subfolders? A search always does; browsing only in the "all" view. */
     public static function includesSubfolders(string $view, string $tags): bool
     {
-        return trim($tags) !== '' || $view === 'all';
+        return trim($tags) !== '' || $view === self::VIEW_ALL;
+    }
+
+    /** The search text as a page sends it to the endpoints: trimmed and not longer than they accept. */
+    public static function cleanTags(?string $tags): string
+    {
+        return mb_substr(trim((string) $tags), 0, self::TAGS_MAX_CHARS);
+    }
+
+    public static function cleanView(?string $view): string
+    {
+        return $view === self::VIEW_ALL ? self::VIEW_ALL : self::VIEW_FOLDER;
     }
 
     /** A folder I can open (404 otherwise): its own images, or also everything below it. */

@@ -2,6 +2,7 @@
 
 namespace App\Component;
 
+use App\Services\ImageListService;
 use Livewire\Attributes\Layout;
 use Livewire\Attributes\Locked;
 use Livewire\Attributes\Url;
@@ -47,6 +48,7 @@ abstract class CollectionView extends Component
                 'listUrl' => route('grid.list'), 'cardsUrl' => route('grid.cards'),
                 'thumbnailUrl' => url('thumbnail') . '/', 'imageUrl' => url('images') . '/',
                 'params' => $this->gridParams(),
+                'chunkSize' => ImageListService::CARD_CHUNK_SIZE, 'userId' => auth()->id(),
             ],
         ]);
     }

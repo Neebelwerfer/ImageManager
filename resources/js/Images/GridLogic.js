@@ -68,6 +68,13 @@ export function saveSnapshot(storage, key, snapshot, nowMs = Date.now()) {
 
         return true;
     } catch {
+        // Full or unavailable: an older snapshot must not stay behind and be shown with the newer place.
+        try {
+            storage.removeItem(key);
+        } catch {
+            // nothing more to do
+        }
+
         return false;
     }
 }

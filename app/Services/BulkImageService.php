@@ -22,6 +22,9 @@ class BulkImageService
 {
     private const LOOKUP_CHUNK_SIZE = 500;
 
+    /** "Select all" can now mean thousands; one request (one transaction per image) handles at most this many, the rest is asked again. */
+    public const MAX_IDS_PER_ACTION = 1000;
+
     public function __construct(private CategoryService $categories, private AlbumService $albums) {}
 
     /**

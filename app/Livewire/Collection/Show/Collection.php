@@ -3,7 +3,6 @@
 namespace App\Livewire\Collection\Show;
 
 use App\Livewire\Concerns\BulkImageActions;
-use App\Models\Image;
 use App\Component\CollectionView;
 use App\Models\Album;
 use App\Services\AlbumService;
@@ -12,8 +11,6 @@ use App\Services\ImageAccess;
 use App\Support\Enums\AlbumAbility;
 use App\Support\Enums\AlbumRole;
 use App\Models\ImageCategory;
-use App\Models\Tags;
-use Exception;
 use Illuminate\Support\Facades\Auth;
 use Livewire\Attributes\Computed;
 use Livewire\Attributes\Layout;
@@ -26,19 +23,15 @@ class Collection extends CollectionView
 {
     use BulkImageActions;
 
-    public $minRating = 0;
-
     // What a folder page lists: only the images filed in this folder ('folder', the default) or also everything below it
     // ('all'). It decides nothing else on the page (tree, rights, folder actions). Anything but 'all' counts as 'folder'.
-    public const VIEW_FOLDER = 'folder';
-    public const VIEW_ALL = 'all';
+    public const VIEW_FOLDER = ImageListService::VIEW_FOLDER;
+    public const VIEW_ALL = ImageListService::VIEW_ALL;
     // More subfolder cards than this are cut off, with a line pointing to the folder tree.
     public const SUBFOLDER_CARDS_MAX = 24;
 
     #[Url('view', except: 'folder')]
     public string $subfolderView = self::VIEW_FOLDER;
-
-    public $showOptions = false;
 
     #[Locked()]
     public $collectionID;
@@ -112,20 +105,18 @@ class Collection extends CollectionView
 
     public function setSubfolderView(string $view): void
     {
-        $this->subfolderView = $view === self::VIEW_ALL ? self::VIEW_ALL : self::VIEW_FOLDER;
+        $view = ImageListService::cleanView($view);
+        // Asked again with the view it already has (the browser re-applies a remembered view after Back): nothing to reload.
+        if ($view === $this->subfolderView) return;
+        $this->subfolderView = $view;
         // A new list: the grid starts at the top, not at the old extent.
         $this->dispatch('grid-reload', params: $this->gridParams(), clearSelection: true);
-    }
-
-    private function searching(): bool
-    {
-        return trim((string) $this->tags) !== '';
     }
 
     /** Does the image list reach into the subfolders? A search always does; browsing only in the "with subfolders" view. */
     public function listsSubfolderImages(): bool
     {
-        return $this->collectionType === 'albums' && ($this->searching() || $this->subfolderView === self::VIEW_ALL);
+        return $this->collectionType === 'albums' && ImageListService::includesSubfolders($this->subfolderView, (string) $this->tags);
     }
 
     /** Subfolder cards: only while browsing this folder's own images. */
@@ -207,8 +198,8 @@ class Collection extends CollectionView
     protected function gridParams(): array
     {
         return $this->collectionType === 'categories'
-            ? ['source' => 'category', 'id' => (int) $this->collectionID, 'tags' => trim((string) $this->tags)]
-            : ['source' => 'album', 'id' => (int) $this->collectionID, 'tags' => trim((string) $this->tags), 'view' => $this->subfolderView === self::VIEW_ALL ? self::VIEW_ALL : self::VIEW_FOLDER];
+            ? ['source' => 'category', 'id' => (int) $this->collectionID, 'tags' => ImageListService::cleanTags($this->tags)]
+            : ['source' => 'album', 'id' => (int) $this->collectionID, 'tags' => ImageListService::cleanTags($this->tags), 'view' => ImageListService::cleanView($this->subfolderView)];
     }
 
     /** The line under an empty grid, chosen from what the folder holds. */

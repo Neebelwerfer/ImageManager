@@ -453,11 +453,16 @@ test('Back/Forward inside the page is answered by the grid (so app.js keeps it f
     g.$refs = {};
     await g.loadList();
     g.init();
+    g.ownAddress = '/collection/albums/7'; // the list this page shows
     assert.equal(typeof window.__gridPopHandler, 'function');
 
     location.search = '?image=id0003';
     assert.equal(window.__gridPopHandler(), true);
     assert.equal(g.single, 3);
+
+    location.search = '?tags=beach'; // the same path but another list (a search): not this page's entry
+    assert.equal(window.__gridPopHandler(), false, 'Livewire swaps the page');
+    location.search = '';
 
     location.pathname = '/collection/images'; // the entry belongs to another page
     assert.equal(window.__gridPopHandler(), false, 'Livewire swaps the page');
@@ -492,4 +497,66 @@ test('alwaysSelect (Recently deleted): a click always ticks and select mode cann
     g.toggleSelectMode();
     assert.equal(g.selectMode, true);
     assert.equal(g.selectedCount, 1);
+});
+
+test('a reload that keeps the extent never empties the grid while it draws (the page must not collapse)', async () => {
+    const ids = idsOf(130);
+    const lengths = [];
+    let g;
+    const base = server(ids);
+    const fetch = async (url) => {
+        if (g) lengths.push(g.cards.length);
+        return base.fetch(url);
+    };
+    g = imageGrid(config, { fetch, storage: memory(), address: () => '/x' });
+    g.$nextTick = (fn) => fn();
+    await g.loadList();
+    await g.loadMore();
+    assert.equal(g.cards.length, 120);
+    lengths.length = 0;
+    await g.loadList({ keepExtent: true });
+    assert.equal(g.cards.length, 120);
+    assert.ok(lengths.every((length) => length === 120), `the grid kept its ${120} cards while redrawing: ${lengths}`);
+});
+
+test('the chunk size comes from the server when it says so', async () => {
+    const s = server(idsOf(50));
+    const g = imageGrid({ ...config, chunkSize: 20 }, { fetch: s.fetch, storage: memory(), address: () => '/x' });
+    g.$nextTick = (fn) => fn();
+    await g.loadList();
+    assert.equal(g.cards.length, 20);
+    assert.equal(s.calls.cards[0].length, 20);
+});
+
+test('after a reload moved Single view to another image the address names that image', async () => {
+    const ids = idsOf(10);
+    const { g, log } = singleGrid(ids);
+    await g.loadList();
+    g.openSingle(4);
+    log.length = 0;
+    g.ids = ids; // the list as the server will answer it, minus the open image
+    const without = ids.filter((id) => id !== 'id0004');
+    const answered = singleGrid(without);
+    g.params = { source: 'images' };
+    const original = g.ask.bind(g);
+    g.ask = async (url) => (url.includes('/grid/list') ? { ids: without, total: 9, truncated: false } : original(url));
+    await g.loadList({ keepExtent: true });
+    assert.equal(g.singleUuid(), 'id0005');
+    assert.deepEqual(log.at(-1), ['replace', '/collection/albums/7?image=id0005']);
+    void answered;
+});
+
+test('a snapshot kept by another person is not shown', async () => {
+    const storage = memory();
+    const key = snapshotKey('/collection/images');
+    saveSnapshot(storage, key, { userId: 7, ids: ['a'], cards: [{ uuid: 'a', owned: true, label: null, index: 0 }], consumed: 1, total: 1, truncated: false });
+    rememberPlace(storage, placeKey('/collection/images'), 0);
+    const mine = imageGrid({ ...config, userId: 7 }, { fetch: server(['a']).fetch, storage, address: () => '/collection/images' });
+    mine.$nextTick = (fn) => fn();
+    mine.$root = { querySelector: () => null };
+    assert.equal(mine.applySnapshot(), true);
+
+    rememberPlace(storage, placeKey('/collection/images'), 0);
+    const other = imageGrid({ ...config, userId: 8 }, { fetch: server(['a']).fetch, storage, address: () => '/collection/images' });
+    assert.equal(other.applySnapshot(), false);
 });

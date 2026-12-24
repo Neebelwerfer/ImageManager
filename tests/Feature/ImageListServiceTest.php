@@ -295,6 +295,38 @@ class ImageListServiceTest extends TestCase
         $this->assertSame($queries(array_slice($uuids, 0, 5)), $queries($uuids));
     }
 
+    public function test_cards_of_someone_elses_or_a_missing_category_are_404_like_the_list(): void
+    {
+        $category = ImageCategory::factory()->create(['owner_id' => $this->me->id]);
+        $image = $this->image($this->me);
+
+        $this->actingAs($this->other)->getJson(route('grid.cards', ['source' => 'category', 'id' => $category->id, 'ids' => [$image->uuid]]))->assertNotFound();
+        $this->actingAs($this->me)->getJson(route('grid.cards', ['source' => 'category', 'id' => 999999, 'ids' => [$image->uuid]]))->assertNotFound();
+        $this->actingAs($this->me)->getJson(route('grid.cards', ['source' => 'category', 'id' => $category->id, 'ids' => [$image->uuid]]))->assertOk();
+    }
+
+    public function test_the_pages_cut_a_search_text_the_endpoint_would_refuse_and_say_the_chunk_size_and_user(): void
+    {
+        $page = \Livewire\Livewire::actingAs($this->me)->test(\App\Livewire\Collection\Images::class)->set('tags', str_repeat('x', 500));
+        $config = $page->viewData('gridConfig');
+
+        $this->assertSame(ImageListService::TAGS_MAX_CHARS, mb_strlen($config['params']['tags']));
+        $this->getJson(route('grid.list', $config['params']))->assertOk();
+        $this->assertSame(ImageListService::CARD_CHUNK_SIZE, $config['chunkSize']);
+        $this->assertSame($this->me->id, $config['userId']);
+    }
+
+    public function test_images_deleted_in_the_same_second_keep_a_fixed_order(): void
+    {
+        $at = now()->subHour();
+        $images = collect(range(1, 6))->map(fn () => $this->image($this->me));
+        $images->each(fn ($image) => $image->forceFill(['deleted_at' => $at])->saveQuietly());
+
+        $expected = $images->pluck('uuid')->sortDesc()->values()->all();
+
+        $this->assertSame($expected, $this->ids($this->lists->forDeleted($this->me)));
+    }
+
     public function test_the_thumbnail_may_be_kept_by_the_browser_but_not_by_shared_caches(): void
     {
         $image = $this->image($this->me);
@@ -304,6 +336,7 @@ class ImageListServiceTest extends TestCase
 
         $this->assertStringContainsString('private', $cache);
         $this->assertStringContainsString('max-age=86400', $cache);
+        $this->assertStringContainsString('Cookie', (string) $this->actingAs($this->me)->get('/thumbnail/' . $image->uuid)->headers->get('Vary'), 'kept per login, not shared between people of one browser');
         $this->deleteImageFiles($image);
     }
 }

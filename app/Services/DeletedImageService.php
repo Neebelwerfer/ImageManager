@@ -18,7 +18,7 @@ use Illuminate\Support\Str;
 class DeletedImageService
 {
     /** More ids than a page can show means a tampered request; the rest are ignored instead of becoming a huge query. */
-    public const MAX_IDS_PER_ACTION = 1000;
+    public const MAX_IDS_PER_ACTION = BulkImageService::MAX_IDS_PER_ACTION;
 
     public function __construct(private readonly ImageAccess $access)
     {
@@ -50,7 +50,7 @@ class DeletedImageService
     /** The user's own soft-deleted images that can still be restored, newest deletion first. */
     public function listFor(User $user): Builder
     {
-        return Image::restorable()->ownedBy($user->id)->orderByDesc('deleted_at');
+        return Image::restorable()->ownedBy($user->id)->orderByDesc('deleted_at')->orderByDesc('images.uuid'); // images deleted in the same second keep a fixed place
     }
 
     /**

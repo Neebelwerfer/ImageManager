@@ -1,15 +1,13 @@
-@props(['buttonLabel' => 'Select images', 'actions' => true])
+@props(['buttonLabel' => 'Select images'])
 
 {{-- The selection controls of an endless grid page: the button that turns select mode on and, while it is on, how many are
-     ticked, Select all N / Clear, and the Options menu (category, folder, delete). Lives inside the page's x-data="imageGrid(...)".
-     `actions` = false hides Options (a page with its own actions). --}}
+     ticked, Select all N / Clear, and the Options menu (category, folder, delete). Lives inside the page's x-data="imageGrid(...)". --}}
 <x-tool-button x-on:click="toggleSelectMode()" x-bind:class="selectMode ? '!bg-accent !text-on-accent' : ''" data-testid="select-images">{{ $buttonLabel }}</x-tool-button>
 <template x-if="selectMode">
     <div class="flex flex-row flex-wrap items-center w-full gap-2" data-testid="selection-bar">
         <span class="text-sm" data-testid="selection-count" x-text="selectedCount + ' selected'"></span>
         <x-tool-button x-show="!allSelected()" x-on:click="selectAllMatching()" data-testid="select-all"><span x-text="'Select all ' + ids.length"></span></x-tool-button>
         <x-tool-button x-show="selectedCount > 0" x-on:click="clearSelection()" data-testid="clear-selection">Clear</x-tool-button>
-        @if($actions)
             <x-dropdown align="left">
                 <x-slot name="trigger">
                     <x-tool-button data-testid="options">Options</x-tool-button>
@@ -25,6 +23,5 @@
                     </div>
                 </x-slot>
             </x-dropdown>
-        @endif
     </div>
 </template>

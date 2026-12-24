@@ -40,6 +40,10 @@ class ImageGridController extends Controller
         $input = $this->validated($request);
         $request->validate(['ids' => ['required', 'array', 'max:' . ImageListService::CARD_CHUNK_SIZE], 'ids.*' => ['string', 'max:40']]);
         $user = $request->user();
+        // The same 404 as the list gives for a category that is not the person's (cards of such a list are never asked for).
+        if ($input['source'] === 'category') {
+            $this->lists->forCategory($user, (int) $input['id']);
+        }
 
         $cards = $this->lists->cards(
             $user,
@@ -57,10 +61,10 @@ class ImageGridController extends Controller
         return $request->validate([
             'source' => ['required', Rule::in(self::SOURCES)],
             'id' => ['required_if:source,album,category', 'nullable', 'integer'],
-            'tags' => ['nullable', 'string', 'max:200'],
+            'tags' => ['nullable', 'string', 'max:' . ImageListService::TAGS_MAX_CHARS],
             'unsorted' => ['nullable', 'boolean'],
             'shared' => ['nullable', 'boolean'],
-            'view' => ['nullable', Rule::in(['folder', 'all'])],
+            'view' => ['nullable', Rule::in([ImageListService::VIEW_FOLDER, ImageListService::VIEW_ALL])],
         ]);
     }
 

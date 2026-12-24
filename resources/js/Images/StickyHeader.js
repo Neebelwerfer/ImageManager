@@ -31,6 +31,15 @@ export function watchHeader(win = window, doc = document) {
         }
     };
     win.addEventListener('scroll', onScroll, { passive: true });
+    // A page change brings a new toolbar that is shown: forget that the old one was hidden.
+    const onNavigated = () => {
+        hidden = false;
+        previousY = win.scrollY;
+    };
+    doc.addEventListener('livewire:navigated', onNavigated);
 
-    return () => win.removeEventListener('scroll', onScroll);
+    return () => {
+        win.removeEventListener('scroll', onScroll);
+        doc.removeEventListener('livewire:navigated', onNavigated);
+    };
 }

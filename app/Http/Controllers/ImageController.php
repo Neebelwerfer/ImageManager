@@ -78,7 +78,7 @@ class ImageController extends Controller
                 return Crypt::decryptString(file_get_contents(storage_path('app/' . $image->getThumbnailPath())));
             });
             // A thumbnail never changes for its uuid, so the browser may keep it: scrolling back must not decrypt it again.
-            return response()->make($data, 200, ['Content-Type' => 'image/webp;base64', 'Cache-Control' => 'private, max-age=' . self::THUMBNAIL_BROWSER_CACHE_SECONDS]);
+            return response()->make($data, 200, ['Content-Type' => 'image/webp;base64', 'Cache-Control' => 'private, max-age=' . self::THUMBNAIL_BROWSER_CACHE_SECONDS, 'Vary' => 'Cookie']);
         } catch (Exception $e) {
             return response()->noContent('404', ['m' => $e->getMessage()]);
         }

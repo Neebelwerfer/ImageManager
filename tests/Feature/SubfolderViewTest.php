@@ -256,6 +256,16 @@ class SubfolderViewTest extends TestCase
 
     // ---- M9 review fixes
 
+    public function test_asking_for_the_view_the_page_already_has_reloads_nothing(): void
+    {
+        // The browser re-applies a remembered view after Back; that must not throw the grid away.
+        $page = Livewire::actingAs($this->owner)->test(FolderPage::class, ['collectionType' => 'albums', 'collectionID' => $this->family->id]);
+
+        $page->call('setSubfolderView', 'folder')->assertNotDispatched('grid-reload');
+        $page->call('setSubfolderView', 'all')->assertDispatched('grid-reload');
+        $page->call('setSubfolderView', 'all')->assertSet('subfolderView', 'all');
+    }
+
     public function test_a_new_search_or_view_clears_the_ticks_in_the_browser(): void
     {
         $page = $this->page($this->owner, $this->family, 'all');

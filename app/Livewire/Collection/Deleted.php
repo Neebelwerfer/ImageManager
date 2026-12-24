@@ -58,6 +58,7 @@ class Deleted extends Component
             // The thumbnail route of this page is owner-only and the only one that serves deleted images.
             'thumbnailUrl' => url('deleted-thumbnail') . '/',
             'params' => ['source' => 'deleted'], 'details' => false, 'alwaysSelect' => true,
+            'chunkSize' => \App\Services\ImageListService::CARD_CHUNK_SIZE, 'userId' => auth()->id(),
         ]]);
     }
 }
