@@ -53,8 +53,27 @@
             <button data-testid="set-category" :disabled="selectedCount() === 0" class="p-1 bg-control border rounded  disabled:opacity-50" x-on:click="$dispatch('modalOpen', {name: 'collection-selection', context: { type: 'category', noOption: true, event: 'UploadPage'}})">Set category</button>
             <button data-testid="add-tag" :disabled="selectedCount() === 0" class="p-1 bg-control border rounded  disabled:opacity-50" x-on:click="openTagModal()">Add tag</button>
             <button data-testid="add-album" :disabled="selectedCount() === 0" class="p-1 bg-control border rounded  disabled:opacity-50" x-on:click="$dispatch('modalOpen', {name: 'collection-selection', context: { type: 'album', event: 'UploadPage'}})">Add folder</button>
-            <button :disabled="selectedCount() === 0" class="p-1 text-white bg-red-700 border rounded disabled:opacity-50" x-on:click="removeSelected()">Remove</button>
+            <button data-testid="bulk-remove-tag" :disabled="selectedCount() === 0" class="p-1 bg-control border rounded  disabled:opacity-50" x-on:click="toggleBulkRemove('tag')" title="Take one tag off the selected images">Remove tag…</button>
+            <button data-testid="bulk-remove-folder" :disabled="selectedCount() === 0" class="p-1 bg-control border rounded  disabled:opacity-50" x-on:click="toggleBulkRemove('folder')" title="Take one folder off the selected images">Remove folder…</button>
+            <button :disabled="selectedCount() === 0" class="p-1 text-white bg-red-700 border rounded disabled:opacity-50" title="Remove the selected images from this list" x-on:click="removeSelected()">Remove</button>
             <span class="ml-2 text-sm" x-text="cards.length + ' images' + (selectedCount() > 0 ? ' · ' + selectedCount() + ' selected' : '') + (unsupportedCount() ? ' · ' + unsupportedCount() + ' can\'t be used' : '')"></span>
+        </div>
+
+        <div class="flex flex-row flex-wrap items-center gap-2 p-2 border-b border-line" x-show="bulkRemove && !started && selectedCount() > 0" x-cloak data-testid="bulk-remove-row">
+            <span class="text-sm" x-text="bulkRemove === 'tag' ? 'Take a tag off the selected images:' : 'Take a folder off the selected images:'"></span>
+            <template x-if="bulkRemove === 'tag'">
+                <div class="flex flex-wrap gap-1">
+                    <template x-for="tag in bulkTags()" :key="tag"><button type="button" data-testid="bulk-tag-chip" class="flex items-center gap-1 px-2 py-1 text-sm bg-control border rounded hover:bg-control-hover" x-on:click="removeTagFromSelected(tag)"><span x-text="tag.charAt(0).toUpperCase() + tag.slice(1)"></span><span aria-hidden="true">×</span></button></template>
+                    <span class="text-sm" x-show="bulkTags().length === 0">The selected images have no tags.</span>
+                </div>
+            </template>
+            <template x-if="bulkRemove === 'folder'">
+                <div class="flex flex-wrap gap-1">
+                    <template x-for="album in bulkAlbums()" :key="album.id"><button type="button" data-testid="bulk-folder-chip" class="flex items-center max-w-full gap-1 px-2 py-1 text-sm bg-control border rounded hover:bg-control-hover" x-on:click="removeAlbumFromSelected(album.id)"><span class="truncate" x-text="album.path || album.name"></span><span aria-hidden="true">×</span></button></template>
+                    <span class="text-sm" x-show="bulkAlbums().length === 0">The selected images are in no folder.</span>
+                </div>
+            </template>
+            <button type="button" class="px-2 py-1 text-sm underline" x-on:click="bulkRemove = null">Close</button>
         </div>
 
         <div class="p-8 text-center" x-show="cards.length === 0" data-testid="empty-hint">Add images to begin. Click a card to select it, then set category, tags and folders for the selection.</div>
@@ -82,7 +101,7 @@
                             :class="card.detailsOpen ? '!opacity-100' : ''"
                             x-on:click.stop="card.detailsOpen = !card.detailsOpen">i</button>
                     <div x-show="card.detailsOpen && card.state === 'ready'" data-testid="details-panel" class="absolute left-0 w-full p-3 overflow-y-auto text-xs text-white bg-black/90" style="top: 0; height: 240px" x-on:click.stop="card.detailsOpen = false">
-                        <div class="mb-1 font-semibold">Category</div>
+                        <div class="flex items-center gap-2 mb-1 font-semibold"><span>Category</span><button type="button" data-testid="card-add-category" title="Set or change the category" aria-label="Set or change the category" class="relative flex items-center justify-center w-6 h-6 text-base leading-none border rounded-full tap-compact border-white/60 hover:bg-white/20 before:absolute before:-inset-2.5" x-on:click.stop="pickForCard(card, 'category')">+</button></div>
                         <div class="flex flex-wrap gap-1 mb-3">
                             <span x-show="card.category" class="flex items-center max-w-full gap-1 py-1 pl-2 pr-1 text-sm bg-white/20 rounded">
                                 <span class="truncate" x-text="card.category?.name"></span>
@@ -90,7 +109,7 @@
                             </span>
                             <span x-show="!card.category" class="text-sm">None</span>
                         </div>
-                        <div class="mb-1 font-semibold">Tags</div>
+                        <div class="flex items-center gap-2 mb-1 font-semibold"><span>Tags</span><button type="button" data-testid="card-add-tag" title="Add a tag" aria-label="Add a tag" class="relative flex items-center justify-center w-6 h-6 text-base leading-none border rounded-full tap-compact border-white/60 hover:bg-white/20 before:absolute before:-inset-2.5" x-on:click.stop="openTagModalFor(card)">+</button></div>
                         <div class="flex flex-wrap gap-1 mb-3">
                             <template x-for="tag in card.tags" :key="tag">
                                 <span class="flex items-center max-w-full gap-1 py-1 pl-2 pr-1 text-sm bg-white/20 rounded">
@@ -100,7 +119,7 @@
                             </template>
                             <span x-show="card.tags.length === 0" class="text-sm">None</span>
                         </div>
-                        <div class="mb-1 font-semibold">Folders</div>
+                        <div class="flex items-center gap-2 mb-1 font-semibold"><span>Folders</span><button type="button" data-testid="card-add-folder" title="Add a folder" aria-label="Add a folder" class="relative flex items-center justify-center w-6 h-6 text-base leading-none border rounded-full tap-compact border-white/60 hover:bg-white/20 before:absolute before:-inset-2.5" x-on:click.stop="pickForCard(card, 'album')">+</button></div>
                         <div class="flex flex-wrap gap-1">
                             <template x-for="album in card.albums" :key="album.id">
                                 <span class="flex items-center max-w-full gap-1 py-1 pl-2 pr-1 text-sm bg-white/20 rounded">
@@ -194,7 +213,7 @@
     {{-- add tag modal --}}
     <div x-show="tagModalOpen" x-cloak style="position: fixed; inset: 0" class="z-50 flex items-center justify-center bg-black/60" x-on:keydown.escape.window="tagModalOpen = false">
         <div class="flex flex-col gap-3 p-5 text-modal-ink rounded bg-modal md:min-w-96" x-on:click.outside="tagModalOpen = false" style="max-width: calc(100vw - 1rem)">
-            <h3 class="text-lg font-medium">Add tag to <span x-text="selectedCount()"></span> images</h3>
+            <h3 class="text-lg font-medium" x-text="tagTargetId ? 'Add tag to this image' : 'Add tag to ' + selectedCount() + (selectedCount() === 1 ? ' image' : ' images')"></h3>
             <input type="text" x-ref="tagInput" x-model="tagInput" data-testid="tag-input" placeholder="Name..." class=" rounded" x-on:keydown.enter.prevent="submitTag()">
             <span class="text-red-700" x-text="tagError"></span>
             <div class="flex justify-end gap-2">

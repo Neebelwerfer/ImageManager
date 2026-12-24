@@ -4,7 +4,7 @@
     "scripts": {
         "dev": "vite",
         "build": "vite build",
-        "test:js": "node --test tests/Js/ImageProcessor.test.js tests/Js/UploadQueue.test.js tests/Js/Modal.test.js tests/Js/UploadChecks.test.js tests/Js/BatchCopies.test.js tests/Js/FolderPicker.test.js tests/Js/Theme.test.js tests/Js/Palette.test.js tests/Js/Swipe.test.js tests/Js/NewId.test.js tests/Js/Toast.test.js tests/Js/MultiSelect.test.js"
+        "test:js": "node --test tests/Js/ImageProcessor.test.js tests/Js/UploadQueue.test.js tests/Js/Modal.test.js tests/Js/UploadChecks.test.js tests/Js/BatchCopies.test.js tests/Js/FolderPicker.test.js tests/Js/Theme.test.js tests/Js/Palette.test.js tests/Js/Swipe.test.js tests/Js/NewId.test.js tests/Js/Toast.test.js tests/Js/MultiSelect.test.js tests/Js/CardEdits.test.js"
     },
     "devDependencies": {
         "@tailwindcss/forms": "^0.5.2",

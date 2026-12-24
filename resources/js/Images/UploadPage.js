@@ -2,9 +2,10 @@
 // ImageProcessor.js and the sending rules in UploadQueue.js, both tested with Node.
 import { prepareThumbnail, prepareScaledCopy, UnsupportedImageError } from './ImageProcessor';
 import { UploadQueue, resultFromResponse } from './UploadQueue';
-import { tagProblem, fileProblem, csrfTokenFromHtml } from './UploadChecks';
+import { fileProblem, csrfTokenFromHtml } from './UploadChecks';
 import { findBatchCopies, sha256Hex } from './BatchCopies';
 import { newId } from './NewId';
+import { categoryFrom, addAlbumTo, addTagTo, distinctTags, distinctAlbums, removeTagFrom, removeAlbumFrom } from './CardEdits';
 
 const THUMBNAILS_AT_ONCE = 2; // decoding is memory hungry; two keeps the tab responsive with hundreds of files
 const DUP_PERCENT_MIN = 50;
@@ -34,6 +35,9 @@ return {
     tagModalOpen: false,
     tagInput: '',
     tagError: '',
+    tagTargetId: null, // the card the tag modal was opened for from its panel; null = the selected cards (toolbar)
+    pendingCardId: null, // the card whose category/folder picker is open (set by pickForCard)
+    bulkRemove: null, // 'tag' or 'folder' while the row for taking one off the selected cards is open
     needsLogin: false,
     loginCheckMessage: '',
     version: 0, // bumped on every queue change so the summary and buttons re-evaluate (the queue itself is not reactive)
@@ -54,11 +58,16 @@ return {
         };
         this.onCategory = (e) => this.setCategory(e.detail?.selection);
         this.onAlbum = (e) => this.addAlbum(e.detail?.selection);
+        // The pickers opened from one card's panel answer with their own event names, so they never touch the selection.
+        this.onCardCategory = (e) => this.setCardCategory(e.detail?.selection);
+        this.onCardAlbum = (e) => this.addCardAlbum(e.detail?.selection);
         window.addEventListener('beforeunload', this.onBeforeUnload);
         document.addEventListener('livewire:navigate', this.onNavigate);
         // The category/album picker names its event "<type><context.event>"; the plain names are what it sends without a context.
         for (const name of ['categoryUploadPage', 'categorySelected']) window.addEventListener(name, this.onCategory);
         for (const name of ['albumUploadPage', 'albumSelected']) window.addEventListener(name, this.onAlbum);
+        window.addEventListener('categoryUploadCard', this.onCardCategory);
+        window.addEventListener('albumUploadCard', this.onCardAlbum);
     },
 
     destroy() {
@@ -66,6 +75,8 @@ return {
         document.removeEventListener('livewire:navigate', this.onNavigate);
         for (const name of ['categoryUploadPage', 'categorySelected']) window.removeEventListener(name, this.onCategory);
         for (const name of ['albumUploadPage', 'albumSelected']) window.removeEventListener(name, this.onAlbum);
+        window.removeEventListener('categoryUploadCard', this.onCardCategory);
+        window.removeEventListener('albumUploadCard', this.onCardAlbum);
         this.cards.forEach((c) => c.thumbUrl && URL.revokeObjectURL(c.thumbUrl));
     },
 
@@ -144,24 +155,39 @@ return {
     allSelected() { return this.cards.length > 0 && this.cards.every((c) => c.selected); },
 
     setCategory(selection) {
-        const category = selection && selection.id ? { id: selection.id, name: selection.name } : null;
+        const category = categoryFrom(selection);
         this.selectedCards().forEach((c) => (c.category = category));
     },
     addAlbum(selection) {
-        if (!selection?.id) return;
-        this.selectedCards().forEach((c) => { if (!c.albums.some((a) => a.id === selection.id)) c.albums.push({ id: selection.id, name: selection.name, path: selection.path ?? selection.name }); });
+        this.selectedCards().forEach((c) => addAlbumTo(c, selection));
     },
-    openTagModal() { this.tagInput = ''; this.tagError = ''; this.tagModalOpen = true; this.$nextTick(() => this.$refs.tagInput?.focus()); },
+    openTagModal() { this.tagTargetId = null; this.showTagModal(); },
+    openTagModalFor(card) { this.tagTargetId = card.id; this.showTagModal(); },
+    showTagModal() { this.tagInput = ''; this.tagError = ''; this.tagModalOpen = true; this.$nextTick(() => this.$refs.tagInput?.focus()); },
+    tagTargets() { return this.tagTargetId ? this.cards.filter((c) => c.id === this.tagTargetId) : this.selectedCards(); },
     submitTag() {
-        const tag = this.tagInput.trim().toLowerCase();
-        this.tagError = tagProblem(tag) ?? '';
-        if (this.tagError) return;
-        this.selectedCards().forEach((c) => { if (!c.tags.includes(tag)) c.tags.push(tag); });
-        this.tagModalOpen = false;
+        let problem = '';
+        this.tagTargets().forEach((c) => { problem = addTagTo(c, this.tagInput) || problem; });
+        this.tagError = problem;
+        if (!problem) this.tagModalOpen = false;
     },
     settingsSummary() {
         return this.dupMode === 'off' ? 'Duplicate check: off' : this.dupMode === 'exact' ? 'Duplicate check: exact' : `Duplicate check: ${this.normalisedPercent()}%`;
     },
+    // Details panel, one card: change or add a value (the pickers answer with the *UploadCard events above).
+    pickForCard(card, type) {
+        this.pendingCardId = card.id;
+        this.$dispatch('modalOpen', { name: 'collection-selection', context: type === 'category' ? { type, noOption: true, event: 'UploadCard' } : { type, event: 'UploadCard' } });
+    },
+    pendingCard() { return this.started ? null : (this.cards.find((c) => c.id === this.pendingCardId) ?? null); },
+    setCardCategory(selection) { const card = this.pendingCard(); if (card) card.category = categoryFrom(selection); this.pendingCardId = null; },
+    addCardAlbum(selection) { const card = this.pendingCard(); if (card) addAlbumTo(card, selection); this.pendingCardId = null; },
+    // The multiselect bar: take one tag or folder off every selected card (a wrong bulk choice, undone in one step).
+    toggleBulkRemove(kind) { this.bulkRemove = this.bulkRemove === kind ? null : kind; },
+    bulkTags() { return distinctTags(this.selectedCards()); },
+    bulkAlbums() { return distinctAlbums(this.selectedCards()); },
+    removeTagFromSelected(tag) { removeTagFrom(this.selectedCards(), tag); },
+    removeAlbumFromSelected(albumId) { removeAlbumFrom(this.selectedCards(), albumId); },
     // Details panel: take one value off a single, still unsent card.
     removeTag(card, tag) { card.tags = card.tags.filter((t) => t !== tag); },
     removeAlbum(card, albumId) { card.albums = card.albums.filter((a) => a.id !== albumId); },
