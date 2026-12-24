@@ -221,7 +221,7 @@ class Collection extends CollectionView
                 $query->where('category_id', $this->collectionID);
             });
 
-            $images = Tags::sortTags($query, $this->tags)->paginate(20);
+            $images = Tags::sortTags($query, $this->tags)->orderBy('images.created_at')->orderBy('images.uuid')->paginate(20);
         }
         else if($this->collectionType == 'albums') {
             // Browsing: the images filed in this folder itself, or also those below it in the "with subfolders" view. A search
@@ -235,9 +235,11 @@ class Collection extends CollectionView
                 $query->whereIn('albums.id', $folderIds);
             });
 
-            $images = Tags::sortTags($query, $this->tags)->paginate(20);
+            $images = Tags::sortTags($query, $this->tags)->orderBy('images.created_at')->orderBy('images.uuid')->paginate(20);
         }
 
+        // Only the images on screen can be ticked: ticks from another page, view or search must not stay behind as targets of a bulk action.
+        $this->selectedImages = [];
         foreach($images->items() as $image)
         {
             $this->selectedImages[$image->uuid] = false;

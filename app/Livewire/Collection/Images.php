@@ -60,7 +60,7 @@ class Images extends Component
         if($this->unsorted) {
             $query->whereDoesntHave('albums');
         }
-        $images = Tags::sortTags($query, $this->tags)->paginate(20);
+        $images = Tags::sortTags($query, $this->tags)->orderBy('images.created_at')->orderBy('images.uuid')->paginate(20);
 
         $this->selectedImages = [];
         foreach($images->items() as $image)

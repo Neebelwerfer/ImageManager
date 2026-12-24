@@ -20,6 +20,8 @@ use Throwable;
  */
 class BulkImageService
 {
+    private const LOOKUP_CHUNK_SIZE = 500;
+
     public function __construct(private CategoryService $categories, private AlbumService $albums) {}
 
     /**
@@ -109,7 +111,9 @@ class BulkImageService
         // Anything that is not a uuid cannot be an image of mine (and would make Postgres refuse the query).
         $requested = array_values(array_unique(array_filter($uuids, 'is_string')));
         $uuids = array_values(array_filter($requested, fn ($id) => Str::isUuid($id)));
-        $images = Image::ownedBy($user->id)->whereIn('uuid', $uuids)->get();
+        // Postgres refuses a query with more than about 65,000 values, so a very long selection is looked up in chunks.
+        $images = collect(array_chunk($uuids, self::LOOKUP_CHUNK_SIZE))
+            ->flatMap(fn (array $chunk) => Image::ownedBy($user->id)->whereIn('uuid', $chunk)->get());
         $result = ['changed' => 0, 'unchanged' => 0, 'skipped' => count($requested) - $images->count(), 'failed' => 0];
 
         foreach ($images as $image) {

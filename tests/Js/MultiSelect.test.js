@@ -33,3 +33,14 @@ test('with nothing ticked no request is made', () => {
     m.applyCategory({ id: 1 }); m.applyAlbum({ id: 1 });
     assert.deepEqual(calls, []);
 });
+
+test('Select All ticks every image on the page and counts them; Deselect All clears', () => {
+    const { m } = page({ a: false, b: false, c: false });
+    m.selectAll(true);
+    assert.deepEqual(m.selectedUuids(), ['a', 'b', 'c']);
+    assert.equal(m.selected, 3);
+    assert.equal(m.allSelected, true);
+    m.selectAll(false);
+    assert.deepEqual(m.selectedUuids(), []);
+    assert.equal(m.selected, 0);
+});

@@ -9,7 +9,7 @@ export default (selectedImagesArray) => ({
             this.selectedImages[key] = select;
         });
 
-        this.selected = select ? this.selectedImages.length : 0;
+        this.selected = select ? Object.keys(this.selectedImages).length : 0;
         this.allSelected = select;
     },
 

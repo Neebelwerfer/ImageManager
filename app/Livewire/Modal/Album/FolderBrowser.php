@@ -4,6 +4,7 @@ namespace App\Livewire\Modal\Album;
 
 use App\Services\AlbumService;
 use Illuminate\Support\Facades\Auth;
+use Livewire\Attributes\On;
 use LivewireUI\Modal\ModalComponent;
 
 /**
@@ -15,6 +16,15 @@ use LivewireUI\Modal\ModalComponent;
 class FolderBrowser extends ModalComponent
 {
     public ?int $folderId = null;
+
+    // Bumped when a folder was created or changed, so the tree below is drawn again with the new folder in it.
+    public int $treeVersion = 0;
+
+    #[On('folderChanged')]
+    public function folderChanged(): void
+    {
+        $this->treeVersion++;
+    }
 
     /** Every folder I can see, as one flat list; the browser builds the tree (see AlbumService::accessibleFolders). */
     public function folders(): array

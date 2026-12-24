@@ -272,4 +272,57 @@ class SubfolderViewTest extends TestCase
 
         $this->assertLessThanOrEqual($queries($few), $queries($many) , '18 labelled images must not cost more queries than 2');
     }
-}
+
+    // ---- M9 review fixes
+
+    public function test_ticks_do_not_stay_behind_when_the_page_view_or_search_changes(): void
+    {
+        foreach (range(1, 25) as $ignored) $this->image($this->holiday);
+        $page = $this->page($this->owner, $this->family, 'all');
+        $firstPage = $page->instance()->images->pluck('uuid')->all();
+        $page->set('selectedImages', array_fill_keys($firstPage, true));
+
+        $page->call('nextPage');
+        $this->assertEmpty(array_intersect(array_keys($page->get('selectedImages')), $firstPage), 'page 1 ticks are gone on page 2');
+        $this->assertNotContains(true, $page->get('selectedImages'));
+
+        $page->set('selectedImages', array_fill_keys(array_keys($page->get('selectedImages')), true))->call('setSubfolderView', 'folder');
+        $this->assertSame([], $page->get('selectedImages'), 'images no longer listed are not ticked');
+    }
+
+    public function test_the_lists_have_a_fixed_order_so_pages_never_repeat_or_skip(): void
+    {
+        $images = collect(range(1, 5))->map(fn () => $this->image($this->family));
+        // Two share a time (ties go by id), the others are out of insertion order.
+        $times = ['2026-01-03 10:00:00', '2026-01-01 10:00:00', '2026-01-02 10:00:00', '2026-01-02 10:00:00', '2026-01-04 10:00:00'];
+        $images->each(fn ($image, $i) => $image->forceFill(['created_at' => $times[$i]])->saveQuietly());
+        $expected = Image::whereIn('uuid', $images->pluck('uuid'))->orderBy('created_at')->orderBy('uuid')->pluck('uuid')->all();
+
+        $this->assertSame($expected, $this->uuids($this->page($this->owner, $this->family)));
+        $this->assertSame($expected, $this->uuids($this->page($this->owner, $this->family, 'all')));
+
+        // A change to an image (a bulk edit rewrites its row) must not move it in the list.
+        $images[0]->update(['category_id' => null]);
+        $images[0]->touch();
+        $this->assertSame($expected, $this->uuids($this->page($this->owner, $this->family)));
+    }
+    public function test_a_very_long_selection_is_looked_up_in_chunks(): void
+    {
+        $mine = Image::factory()->create(['owner_id' => $this->owner->id]);
+        $ids = array_map(fn () => (string) \Illuminate\Support\Str::uuid(), range(1, 1300));
+        $ids[700] = $mine->uuid;
+
+        $result = app(\App\Services\BulkImageService::class)->setCategory($this->owner, $ids, null);
+
+        $this->assertSame(1, $result['changed'] + $result['unchanged']);
+        $this->assertSame(1299, $result['skipped']);
+    }
+
+    public function test_the_select_folder_tree_is_drawn_again_when_a_folder_is_created(): void
+    {
+        $page = Livewire::actingAs($this->owner)->test(\App\Livewire\Modal\Album\FolderBrowser::class, ['folderId' => $this->family->id]);
+        $page->assertDontSee('Brand New');
+
+        $this->service->createSubfolder($this->owner, $this->family, 'Brand New');
+        $page->dispatch('folderChanged')->assertSee('Brand New')->assertSet('treeVersion', 1);
+    }}
