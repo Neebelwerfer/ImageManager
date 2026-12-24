@@ -24,6 +24,16 @@ class Collection extends CollectionView
 {
     public $minRating = 0;
 
+    // What a folder page lists: only the images filed in this folder ('folder', the default) or also everything below it
+    // ('all'). It decides nothing else on the page (tree, rights, folder actions). Anything but 'all' counts as 'folder'.
+    public const VIEW_FOLDER = 'folder';
+    public const VIEW_ALL = 'all';
+    // More subfolder cards than this are cut off, with a line pointing to the folder tree.
+    public const SUBFOLDER_CARDS_MAX = 24;
+
+    #[Url('view', except: 'folder')]
+    public string $subfolderView = self::VIEW_FOLDER;
+
     public $showOptions = false;
 
     #[Locked()]
@@ -97,6 +107,55 @@ class Collection extends CollectionView
         return $this->album !== null && $this->may($this->album->isRoot() ? AlbumAbility::Delete : AlbumAbility::ManageFolders);
     }
 
+    public function setSubfolderView(string $view): void
+    {
+        $this->subfolderView = $view === self::VIEW_ALL ? self::VIEW_ALL : self::VIEW_FOLDER;
+        $this->resetPage();
+        $this->count = 0;
+        $this->updateImages();
+    }
+
+    private function searching(): bool
+    {
+        return trim((string) $this->tags) !== '';
+    }
+
+    /** Does the image list reach into the subfolders? A search always does; browsing only in the "with subfolders" view. */
+    public function listsSubfolderImages(): bool
+    {
+        return $this->collectionType === 'albums' && ($this->searching() || $this->subfolderView === self::VIEW_ALL);
+    }
+
+    /** Subfolder cards: only while browsing this folder's own images. */
+    public function showsSubfolderCards(): bool
+    {
+        return $this->collectionType === 'albums' && !$this->listsSubfolderImages();
+    }
+
+    /** The cards of the folders directly below this one, with their counts (the same numbers as on the Folders page). */
+    #[Computed()]
+    public function subfolders()
+    {
+        if($this->album === null) return collect();
+
+        return $this->album->children()->with('owner')->withCount(['children', 'images'])
+            ->orderByRaw('lower(name)')->limit(self::SUBFOLDER_CARDS_MAX + 1)->get();
+    }
+
+    public function subfolderTotal(): int
+    {
+        return $this->album === null ? 0 : $this->album->children()->count();
+    }
+
+    /** Where each listed image really sits, for the small label on cards from a subfolder. Empty while the list is only this folder's own. */
+    #[Computed()]
+    public function subfolderLabels(): array
+    {
+        if(!$this->listsSubfolderImages() || $this->album === null) return [];
+
+        return app(AlbumService::class)->subfolderLabels(Auth::user(), $this->album, $this->images->pluck('uuid')->all());
+    }
+
     /** For the empty-folder text: a folder that only holds subfolders points to them in the left bar. */
     public function hasSubfolders(): bool
     {
@@ -134,7 +193,7 @@ class Collection extends CollectionView
     #[On('folderChanged')]
     public function folderChanged()
     {
-        unset($this->breadcrumb, $this->album);
+        unset($this->breadcrumb, $this->album, $this->subfolders);
         $this->updateImages();
     }
 
@@ -162,12 +221,13 @@ class Collection extends CollectionView
             $images = Tags::sortTags($query, $this->tags)->paginate(20);
         }
         else if($this->collectionType == 'albums') {
-            // No search: the images filed in this folder itself. A search looks in this folder and everything below it.
+            // Browsing: the images filed in this folder itself, or also those below it in the "with subfolders" view. A search
+            // always looks in this folder and everything below it.
             $album = $this->album;
             abort_if($album === null, 404);
-            $folderIds = trim((string) $this->tags) === ''
-                ? [$album->id]
-                : app(AlbumService::class)->idsInTree(Auth::user(), $album);
+            $folderIds = $this->listsSubfolderImages()
+                ? app(AlbumService::class)->idsInTree(Auth::user(), $album)
+                : [$album->id];
             $query = Image::visibleTo(Auth::id())->whereHas('albums', function ($query) use ($folderIds) {
                 $query->whereIn('albums.id', $folderIds);
             });

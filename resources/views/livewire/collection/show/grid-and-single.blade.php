@@ -55,6 +55,14 @@
                                     </div>
                                 </div>
                                 @if($collectionType === 'albums')
+                                    {{-- Which images the page lists. Only that: the tree, the folder actions and the rights are the same in both views. A search always covers the whole tree. --}}
+                                    <div class="flex flex-col" x-data="subfolderView({{ request()->has('view') ? 'true' : 'false' }})" data-testid="subfolder-view-switch">
+                                        <span class="text-xs opacity-80">Show</span>
+                                        <div class="flex flex-row">
+                                            <x-tool-button class="rounded-r-none" data-testid="view-folder" x-on:click="choose('folder')" :class="$subfolderView !== 'all' ? '!bg-accent !text-on-accent' : ''">This folder</x-tool-button>
+                                            <x-tool-button class="-ml-px rounded-l-none" data-testid="view-all" x-on:click="choose('all')" :class="$subfolderView === 'all' ? '!bg-accent !text-on-accent' : ''">With subfolders</x-tool-button>
+                                        </div>
+                                    </div>
                                     {{-- Phones have no left bar with the folder tree: this opens it as a modal where a tap opens the folder. --}}
                                     <x-tool-button class="md:hidden" data-testid="phone-folders" wire:click="$dispatch('openModal', {component: 'modal.album.folder-browser'})">Folders</x-tool-button>
                                 @endif
@@ -81,16 +89,33 @@
                         </div>
                     </x-slot>
 
+                    @if($this->showsSubfolderCards() && $this->subfolders->isNotEmpty())
+                        <h2 class="col-span-full text-lg font-semibold text-ink" data-testid="subfolders-heading">Subfolders</h2>
+                        @foreach ($this->subfolders->take(\App\Livewire\Collection\Show\Collection::SUBFOLDER_CARDS_MAX) as $subfolder)
+                            <x-folder-card :album="$subfolder" wire:key="subfolder-{{ $subfolder->id }}" />
+                        @endforeach
+                        @if($this->subfolders->count() > \App\Livewire\Collection\Show\Collection::SUBFOLDER_CARDS_MAX)
+                            <div class="col-span-full text-sm opacity-70" data-testid="subfolders-more">Showing the first {{ \App\Livewire\Collection\Show\Collection::SUBFOLDER_CARDS_MAX }} of {{ $this->subfolderTotal() }} subfolders. The rest are in the folder tree.</div>
+                        @endif
+                        @if($this->images->isNotEmpty())
+                            <h2 class="col-span-full text-lg font-semibold text-ink" data-testid="images-heading">Images</h2>
+                        @endif
+                    @endif
                     @foreach ($this->images as $key => $image)
                         <x-grid.image-card-button :image="$image" wire:model="selectedImages.{{ $image->uuid }}" owned="{{ $image->owner_id == Auth::user()->id }}" wire:key='grid-{{ $image->uuid }}' x-on:click="onClick('{{ $image->uuid }}', () => $wire.show('{{ $key }}'))">
+                            @if(isset($this->subfolderLabels[$image->uuid]))
+                                <span class="absolute inset-x-0 bottom-0 px-1 text-xs text-left truncate border-t border-white/20 bg-black/70" data-testid="subfolder-label" title="In {{ $this->subfolderLabels[$image->uuid] }}">{{ $this->subfolderLabels[$image->uuid] }}</span>
+                            @endif
                         </x-grid.image-card-button>
                     @endforeach
                     @if($this->images->isEmpty())
                         <div class="p-2 text-sm opacity-70" style="grid-column: 1 / -1" data-testid="no-images">
                             @if(trim((string) $tags) !== '')
                                 No images match this search.
+                            @elseif($this->showsSubfolderCards() && $this->subfolders->isNotEmpty())
+                                This folder has no images of its own. Open a subfolder above, or choose "With subfolders" to see all images below it.
                             @elseif($this->hasSubfolders())
-                                No images in this folder yet. Its subfolders are in the folder tree.
+                                No images in this folder or below it yet.
                             @else
                                 No images in this {{ $collectionType === 'albums' ? 'folder' : 'category' }} yet.
                             @endif

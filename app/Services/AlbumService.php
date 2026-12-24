@@ -212,6 +212,51 @@ class AlbumService
         return [$folder->id, ...$this->descendantIds($this->treeRows($folder->root_id), $folder->id)];
     }
 
+    /**
+     * Where each image of a page really sits, when a folder is listed together with everything below it.
+     * An image filed in $viewed itself gets no entry; any other gets the path from $viewed down ("2025 / Holiday").
+     * Filed in several folders of the tree: the shallowest wins, then the first by name. Two queries for the whole page.
+     * @param  string[]  $imageUuids
+     * @return array<string, string> image uuid => path below $viewed
+     */
+    public function subfolderLabels(User $actor, Album $viewed, array $imageUuids): array
+    {
+        $viewed = $this->resolve($actor, $viewed);
+        if($imageUuids === []) return [];
+
+        $tree = Album::where('root_id', $viewed->root_id)->get(['id', 'name', 'parent_id'])->keyBy('id');
+        $pathBelowViewed = function (int $folderId) use ($tree, $viewed): ?array {
+            $names = [];
+            for($id = $folderId; $id !== $viewed->id; $id = $tree[$id]->parent_id)
+            {
+                if(!isset($tree[$id]) || count($names) >= Album::MAX_DEPTH_LEVELS) return null; // not below $viewed
+                array_unshift($names, $tree[$id]->name);
+            }
+
+            return $names;
+        };
+
+        $rows = DB::table('album_images')->whereIn('image_uuid', $imageUuids)->whereIn('album_id', $tree->keys())->get(['image_uuid', 'album_id']);
+        $labels = [];
+        $filedHere = [];
+        foreach($rows->groupBy('image_uuid') as $uuid => $imageRows)
+        {
+            $paths = [];
+            foreach($imageRows as $row)
+            {
+                if($row->album_id === $viewed->id) { $filedHere[$uuid] = true; continue; }
+                $names = $pathBelowViewed($row->album_id);
+                if($names !== null) $paths[] = $names;
+            }
+            if(isset($filedHere[$uuid]) || $paths === []) continue;
+
+            usort($paths, fn ($a, $b) => [count($a), mb_strtolower(implode(self::PATH_SEPARATOR, $a))] <=> [count($b), mb_strtolower(implode(self::PATH_SEPARATOR, $b))]);
+            $labels[$uuid] = implode(self::PATH_SEPARATOR, $paths[0]);
+        }
+
+        return $labels;
+    }
+
     /** Folders below $folder (all levels) whose name contains any of the terms, ignoring case. Empty terms match nothing. */
     public function searchBelow(User $actor, Album $folder, array $terms)
     {

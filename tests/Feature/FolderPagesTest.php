@@ -182,9 +182,9 @@ class FolderPagesTest extends TestCase
 
     public function test_an_empty_folder_with_subfolders_points_to_them(): void
     {
-        $this->folderPage($this->owner, $this->y2025)->assertSee('No images in this folder yet. Its subfolders are in the folder tree.');
-        $this->folderPage($this->owner, $this->holiday)->assertSee('No images in this folder yet.')->assertDontSee('Its subfolders');
-        $this->folderPage($this->owner, $this->y2025)->set('tags', 'nothing')->assertSee('No images match this search.')->assertDontSee('Its subfolders');
+        $this->folderPage($this->owner, $this->y2025)->assertSee('This folder has no images of its own.');
+        $this->folderPage($this->owner, $this->holiday)->assertSee('No images in this folder yet.')->assertDontSee('no images of its own');
+        $this->folderPage($this->owner, $this->y2025)->set('tags', 'nothing')->assertSee('No images match this search.')->assertDontSee('no images of its own');
     }
 
     public function test_search_and_select_sit_in_the_bar_right_above_the_grid(): void
