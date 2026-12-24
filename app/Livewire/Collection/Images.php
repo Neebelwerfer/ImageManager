@@ -67,7 +67,7 @@ class Images extends Component
     public function render()
     {
         return view('livewire.collection.images', ['gridConfig' => [
-            'listUrl' => route('grid.list'), 'cardsUrl' => route('grid.cards'), 'thumbnailUrl' => url('thumbnail') . '/',
+            'listUrl' => route('grid.list'), 'cardsUrl' => route('grid.cards'), 'thumbnailUrl' => url('thumbnail') . '/', 'imageUrl' => url('images') . '/',
             'params' => $this->gridParams(),
         ]]);
     }

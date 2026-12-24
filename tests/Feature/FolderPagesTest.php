@@ -59,6 +59,12 @@ class FolderPagesTest extends TestCase
         return Livewire::actingAs($user)->test(FolderPage::class, ['collectionType' => 'albums', 'collectionID' => $folder->id]);
     }
 
+    /** The ids the page's grid would list (the page's grid parameters sent to the list endpoint). */
+    private function listed($page): array
+    {
+        return $this->getJson(route('grid.list', $page->viewData('gridConfig')['params']))->assertOk()->json('ids');
+    }
+
     // ---- Folders page
 
     public function test_folders_page_lists_roots_with_counts_and_not_subfolders(): void
@@ -105,9 +111,9 @@ class FolderPagesTest extends TestCase
 
         $this->actingAs($this->owner)->get(route('collection.type.show', ['albums', $this->holiday->id]))->assertOk()
             ->assertSeeInOrder(['data-testid="breadcrumb"', 'Folders', 'Family', '2025', 'data-testid="breadcrumb-current"', 'Holiday'], false);
-        $this->assertSame([], $page->instance()->images->pluck('uuid')->all(), '2025 holds no image itself');
-        $this->assertSame([$inFamily->uuid], $this->folderPage($this->owner, $this->family)->instance()->images->pluck('uuid')->all());
-        $this->assertSame([$inHoliday->uuid], $this->folderPage($this->owner, $this->holiday)->instance()->images->pluck('uuid')->all());
+        $this->assertSame([], $this->listed($page), '2025 holds no image itself');
+        $this->assertSame([$inFamily->uuid], $this->listed($this->folderPage($this->owner, $this->family)));
+        $this->assertSame([$inHoliday->uuid], $this->listed($this->folderPage($this->owner, $this->holiday)));
         $this->assertSame(['Family'], collect($page->instance()->breadcrumb)->pluck('name')->all());
     }
 
@@ -130,12 +136,12 @@ class FolderPagesTest extends TestCase
 
         $page = $this->folderPage($this->owner, $this->family)->set('tags', 'bea');
 
-        $this->assertEqualsCanonicalizing([$below->uuid, $same->uuid], $page->instance()->images->pluck('uuid')->all(), 'this folder and everything below, not the other tree, not other tags');
+        $this->assertEqualsCanonicalizing([$below->uuid, $same->uuid], $this->listed($page), 'this folder and everything below, not the other tree, not other tags');
 
         $deep = $this->folderPage($this->owner, $this->family)->set('tags', 'holi');
-        $this->assertSame([], $deep->instance()->images->pluck('uuid')->all(), 'no image carries that tag');
+        $this->assertSame([], $this->listed($deep), 'no image carries that tag');
 
-        $this->assertSame([$below->uuid], $this->folderPage($this->owner, $this->y2025)->set('tags', 'bea')->instance()->images->pluck('uuid')->all(), 'a search from 2025 sees only below 2025');
+        $this->assertSame([$below->uuid], $this->listed($this->folderPage($this->owner, $this->y2025)->set('tags', 'bea')), 'a search from 2025 sees only below 2025');
     }
 
     public function test_clearing_the_search_returns_to_the_folders_own_images(): void
@@ -143,10 +149,10 @@ class FolderPagesTest extends TestCase
         $this->taggedImage('beach', $this->holiday);
 
         $page = $this->folderPage($this->owner, $this->family)->set('tags', 'bea');
-        $this->assertCount(1, $page->instance()->images);
+        $this->assertCount(1, $this->listed($page));
         $page->set('tags', '');
 
-        $this->assertCount(0, $page->instance()->images);
+        $this->assertCount(0, $this->listed($page));
     }
 
     public function test_folder_buttons_follow_the_role(): void
@@ -273,19 +279,35 @@ class FolderPagesTest extends TestCase
 
     // ---- Paging
 
-    public function test_the_paging_bar_is_at_the_bottom_with_short_text_and_hidden_for_one_page(): void
+    public function test_the_page_has_an_endless_grid_not_a_paging_bar_and_tells_it_the_list(): void
     {
         foreach (range(1, 21) as $i) {
             $this->taggedImage('many', $this->family);
         }
 
         $page = $this->folderPage($this->owner, $this->family);
-        $page->assertSeeHtml('data-testid="pagination-status"')->assertSee('Page 1 of 2')->assertDontSee('Showing');
-        $page->call('nextPage')->assertSee('Page 2 of 2');
 
-        $this->folderPage($this->owner, $this->y2025)->assertDontSeeHtml('data-testid="pagination"');
+        $page->assertSeeHtml('data-grid-header')->assertSeeHtml('data-testid="grid-sentinel"')->assertSeeHtml('data-testid="single-view"')
+            ->assertDontSeeHtml('data-testid="pagination"');
+        $this->assertSame(['source' => 'album', 'id' => $this->family->id, 'tags' => '', 'view' => 'folder'], $page->viewData('gridConfig')['params']);
+        $this->assertCount(21, $this->listed($page), 'all 21 are in the list; the browser draws them in chunks');
     }
 
+    public function test_the_category_page_asks_for_its_category(): void
+    {
+        $category = \App\Models\ImageCategory::factory()->create(['owner_id' => $this->owner->id]);
+        $page = Livewire::actingAs($this->owner)->test(FolderPage::class, ['collectionType' => 'categories', 'collectionID' => $category->id]);
+
+        $this->assertSame(['source' => 'category', 'id' => $category->id, 'tags' => ''], $page->viewData('gridConfig')['params']);
+    }
+
+    public function test_a_search_or_a_change_makes_the_grid_reload(): void
+    {
+        $page = $this->folderPage($this->owner, $this->family)->set('tags', ' beach ')->call('filter');
+
+        $page->assertDispatched('grid-reload', params: ['source' => 'album', 'id' => $this->family->id, 'tags' => 'beach', 'view' => 'folder'], clearSelection: true);
+        $page->dispatch('deleteImage')->assertDispatched('grid-reload', keepExtent: true);
+    }
     public function test_back_goes_to_the_parent_folder_and_from_a_root_to_the_folders_page(): void
     {
         $this->folderPage($this->owner, $this->holiday)->call('goBack')->assertRedirect(route('collection.type.show', ['albums', $this->y2025->id]));

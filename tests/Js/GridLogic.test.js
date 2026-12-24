@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { CARD_CHUNK_SIZE, SCROLL_MEMORY_MINUTES, buildQuery, countToShow, firstVisibleIndex, forgetAllPlaces, forgetPlace, nextChunk, placeKey, recallPlace, rememberPlace } from '../../resources/js/Images/GridLogic.js';
+import { SNAPSHOT_MAX_CHARS, loadSnapshot, saveSnapshot, snapshotKey, IMAGE_PARAM, imageFromSearch, indexAfterReload, listAddress, stepIndex, withImage, CARD_CHUNK_SIZE, SCROLL_MEMORY_MINUTES, buildQuery, countToShow, firstVisibleIndex, forgetAllPlaces, forgetPlace, nextChunk, placeKey, recallPlace, rememberPlace } from '../../resources/js/Images/GridLogic.js';
 
 const memory = () => { const data = {}; return { getItem: (k) => data[k] ?? null, setItem: (k, v) => { data[k] = v; }, removeItem: (k) => { delete data[k]; }, data }; };
 const broken = { getItem() { throw new Error('denied'); }, setItem() { throw new Error('denied'); }, removeItem() { throw new Error('denied'); } };
@@ -72,4 +72,56 @@ test('forgetAllPlaces removes every remembered place and nothing else', () => {
     forgetAllPlaces(store);
     assert.deepEqual(Object.keys(store), ['other']);
     assert.doesNotThrow(() => forgetAllPlaces(broken));
+});
+
+test('stepIndex moves by delta and stops at both ends; no list gives null', () => {
+    assert.equal(stepIndex(2, 1, 5), 3);
+    assert.equal(stepIndex(4, 1, 5), 4);
+    assert.equal(stepIndex(0, -1, 5), 0);
+    assert.equal(stepIndex(0, 1, 0), null);
+});
+
+test('the image parameter is read, set and removed without touching the rest of the address', () => {
+    assert.equal(IMAGE_PARAM, 'image');
+    assert.equal(imageFromSearch('?view=all&image=abc'), 'abc');
+    assert.equal(imageFromSearch('?view=all'), null);
+    assert.equal(imageFromSearch(''), null);
+    assert.equal(withImage('/c/1', '?view=all', 'abc'), '/c/1?view=all&image=abc');
+    assert.equal(withImage('/c/1', '?view=all&image=abc', 'def'), '/c/1?view=all&image=def');
+    assert.equal(withImage('/c/1', '?image=abc', null), '/c/1');
+    assert.equal(listAddress('/c/1', '?tags=x&image=abc'), '/c/1?tags=x');
+});
+
+test('indexAfterReload keeps the image, else the one in its place, else the last, else null', () => {
+    assert.equal(indexAfterReload('b', 1, ['a', 'b', 'c']), 1);
+    assert.equal(indexAfterReload('b', 1, ['x', 'a', 'b', 'c']), 2, 'it moved down the list');
+    assert.equal(indexAfterReload('b', 1, ['a', 'c']), 1);
+    assert.equal(indexAfterReload('c', 2, ['a', 'b']), 1);
+    assert.equal(indexAfterReload('a', 0, []), null);
+});
+test('a snapshot of the drawn list is kept and read back, and an old, damaged or oversized one is not', () => {
+    const storage = memory();
+    const key = snapshotKey('/collection/images');
+    const snapshot = { ids: ['a', 'b', 'c'], cards: [{ uuid: 'a', owned: true, label: null, index: 0 }], consumed: 1, total: 3, truncated: false };
+    assert.equal(saveSnapshot(storage, key, snapshot, 1000), true);
+    assert.deepEqual({ ...loadSnapshot(storage, key, 2000), at: undefined }, { ...snapshot, at: undefined });
+    assert.equal(loadSnapshot(storage, key, SCROLL_MEMORY_MINUTES * 60 * 1000 + 2000), null, 'old');
+    storage.setItem(key, JSON.stringify({ ids: 'x', cards: [], consumed: 0, at: 1000 }));
+    assert.equal(loadSnapshot(storage, key, 2000), null, 'wrong shape');
+    storage.setItem(key, JSON.stringify({ ids: ['a'], cards: [], consumed: 5, at: 1000 }));
+    assert.equal(loadSnapshot(storage, key, 2000), null, 'consumed beyond the list');
+    const big = { ...snapshot, ids: ['x'.repeat(SNAPSHOT_MAX_CHARS)] };
+    assert.equal(saveSnapshot(storage, key, big), false);
+    assert.equal(storage.getItem(key), null, 'an oversized one also removes the old one');
+    assert.equal(saveSnapshot(broken, key, snapshot), false);
+    assert.equal(loadSnapshot(broken, key), null);
+});
+
+test('forgetAllPlaces also removes snapshots', () => {
+    const methods = { getItem(k) { return this[k] ?? null; }, setItem(k, v) { this[k] = String(v); }, removeItem(k) { delete this[k]; } };
+    const store = Object.assign(Object.create(methods), { other: 'x' });
+    saveSnapshot(store, snapshotKey('/a'), { ids: [], cards: [], consumed: 0 });
+    rememberPlace(store, placeKey('/a'), 1);
+    forgetAllPlaces(store);
+    assert.deepEqual(Object.keys(store), ['other']);
 });

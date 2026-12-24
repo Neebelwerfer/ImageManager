@@ -72,7 +72,7 @@ class AlbumSharingScreensTest extends TestCase
     {
         $page = Livewire::actingAs($this->sharee)->test(AlbumPage::class, ['collectionType' => 'albums', 'collectionID' => $this->album->id])->assertOk();
         $this->assertSame('Holiday', $page->instance()->collectionName);
-        $this->assertSame([$this->shared->uuid], collect($page->instance()->images()->items())->pluck('uuid')->all());
+        $this->getJson(route('grid.list', $page->viewData('gridConfig')['params']))->assertJson(['ids' => [$this->shared->uuid]]);
         $this->assertSame(AlbumRole::Viewer, $page->instance()->albumRole());
         Livewire::actingAs($this->stranger)->test(AlbumPage::class, ['collectionType' => 'albums', 'collectionID' => $this->album->id])
             ->assertNotFound();

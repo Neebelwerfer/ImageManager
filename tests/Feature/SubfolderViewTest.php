@@ -55,9 +55,18 @@ class SubfolderViewTest extends TestCase
             ->call('setSubfolderView', $view);
     }
 
+    /** The ids the page's grid would ask for: the page says which list (its grid parameters), the list endpoint answers. */
     private function uuids($page): array
     {
-        return $page->instance()->images->pluck('uuid')->all();
+        return $this->getJson(route('grid.list', $page->viewData('gridConfig')['params']))->assertOk()->json('ids');
+    }
+
+    /** The subfolder labels the grid gets with the cards of these images (only images with a label are in the answer). */
+    private function labels($page, array $uuids): array
+    {
+        $cards = $this->getJson(route('grid.cards', $page->viewData('gridConfig')['params'] + ['ids' => $uuids]))->assertOk()->json('cards');
+
+        return collect($cards)->filter(fn ($card) => $card['label'] !== null)->pluck('label', 'uuid')->all();
     }
 
     public function test_this_folder_lists_only_its_own_images_and_cards_for_the_subfolders(): void
@@ -70,7 +79,8 @@ class SubfolderViewTest extends TestCase
 
         $this->assertSame([$own->uuid], $this->uuids($page));
         $page->assertSeeHtml('data-testid="subfolders-heading"')->assertSeeHtml('data-testid="images-heading"')
-            ->assertSee('2025')->assertSee('Trips')->assertDontSeeHtml('data-testid="subfolder-label"');
+            ->assertSee('2025')->assertSee('Trips');
+        $this->assertSame([], $this->labels($page, [$own->uuid]));
         $this->assertSame(['2025', 'Trips'], $page->instance()->subfolders->pluck('name')->all());
     }
 
@@ -91,8 +101,7 @@ class SubfolderViewTest extends TestCase
         $this->image($this->trips);
 
         $this->page($this->owner, $this->family)
-            ->assertSeeHtml('data-testid="folder-card"')->assertSee('This folder has no images of its own.')
-            ->assertDontSeeHtml('data-testid="images-heading"');
+            ->assertSeeHtml('data-testid="folder-card"')->assertSee('This folder has no images of its own.');
     }
 
     public function test_a_folder_without_subfolders_shows_no_cards_and_the_plain_empty_text(): void
@@ -127,7 +136,7 @@ class SubfolderViewTest extends TestCase
         $page = $this->page($this->owner, $this->family, 'all');
 
         $this->assertSame([$both->uuid], $this->uuids($page));
-        $this->assertSame([], $page->instance()->subfolderLabels, 'it sits in the viewed folder itself');
+        $this->assertSame([], $this->labels($page, [$both->uuid]), 'it sits in the viewed folder itself');
     }
 
     public function test_labels_name_the_folder_the_image_really_sits_in_below_the_viewed_one(): void
@@ -138,40 +147,33 @@ class SubfolderViewTest extends TestCase
         // Filed deep and shallow below the viewed folder: the shallow one is the label.
         $twice = $this->image($this->holiday);
         $this->service->addImage($this->owner, $twice, $this->trips);
+        $all = [$inHoliday->uuid, $inTrips->uuid, $own->uuid, $twice->uuid];
 
-        $labels = $this->page($this->owner, $this->family, 'all')->instance()->subfolderLabels;
+        $labels = $this->labels($this->page($this->owner, $this->family, 'all'), $all);
 
         $this->assertSame('2025 / Holiday', $labels[$inHoliday->uuid]);
         $this->assertSame('Trips', $labels[$inTrips->uuid]);
         $this->assertSame('Trips', $labels[$twice->uuid]);
         $this->assertArrayNotHasKey($own->uuid, $labels);
-        $this->assertSame('Holiday', $this->page($this->owner, $this->y2025, 'all')->instance()->subfolderLabels[$inHoliday->uuid], 'the path starts below the viewed folder');
-        $this->page($this->owner, $this->family, 'all')->assertSeeHtml('data-testid="subfolder-label"')->assertSee('2025 / Holiday');
+        $this->assertSame('Holiday', $this->labels($this->page($this->owner, $this->y2025, 'all'), $all)[$inHoliday->uuid], 'the path starts below the viewed folder');
     }
 
-    public function test_paging_and_the_total_include_the_subfolder_images(): void
+    public function test_the_total_includes_the_subfolder_images(): void
     {
         foreach (range(1, 13) as $ignored) $this->image($this->family);
         foreach (range(1, 14) as $ignored) $this->image($this->holiday);
 
-        $own = $this->page($this->owner, $this->family)->instance()->images;
-        $all = $this->page($this->owner, $this->family, 'all')->instance()->images;
+        $total = fn (string $view) => $this->getJson(route('grid.list', $this->page($this->owner, $this->family, $view)->viewData('gridConfig')['params']))->json('total');
 
-        $this->assertSame(13, $own->total());
-        $this->assertSame(27, $all->total());
-        $this->assertSame(20, $all->count());
-        $this->assertSame(2, $all->lastPage());
+        $this->assertSame(13, $total('folder'));
+        $this->assertSame(27, $total('all'));
     }
 
-    public function test_switching_view_goes_back_to_page_one_and_the_first_image(): void
+    public function test_switching_view_makes_the_grid_start_again_with_the_new_view_and_no_ticks(): void
     {
-        foreach (range(1, 25) as $ignored) $this->image($this->holiday);
+        $page = $this->page($this->owner, $this->family, 'all')->call('setSubfolderView', 'folder');
 
-        $page = $this->page($this->owner, $this->family, 'all')->call('nextPage')->set('count', 3);
-        $page->call('setSubfolderView', 'folder');
-
-        $this->assertSame(1, $page->instance()->getPage());
-        $this->assertSame(0, $page->get('count'));
+        $page->assertDispatched('grid-reload', params: ['source' => 'album', 'id' => $this->family->id, 'tags' => '', 'view' => 'folder'], clearSelection: true);
     }
 
     public function test_search_always_covers_the_whole_tree_in_both_views_with_labels_and_without_cards(): void
@@ -183,8 +185,8 @@ class SubfolderViewTest extends TestCase
         foreach (['folder', 'all'] as $view) {
             $page = $this->page($this->owner, $this->family, $view)->set('tags', 'bea');
             $this->assertEqualsCanonicalizing([$below->uuid, $own->uuid], $this->uuids($page), "view $view");
-            $page->assertSeeHtml('data-testid="subfolder-label"')->assertDontSeeHtml('data-testid="subfolders-heading"');
-            $this->assertSame('2025 / Holiday', $page->instance()->subfolderLabels[$below->uuid]);
+            $page->assertDontSeeHtml('data-testid="subfolders-heading"');
+            $this->assertSame('2025 / Holiday', $this->labels($page, [$below->uuid, $own->uuid])[$below->uuid]);
         }
     }
 
@@ -251,43 +253,15 @@ class SubfolderViewTest extends TestCase
         $this->assertSame(FolderPage::SUBFOLDER_CARDS_MAX, substr_count($page->html(), 'data-testid="folder-card"'));
     }
 
-    public function test_labels_cost_the_same_queries_however_many_images_come_from_subfolders(): void
-    {
-        $few = $this->service->createRoot($this->owner, 'Few');
-        $many = $this->service->createRoot($this->owner, 'Many');
-        $fewChild = $this->service->createSubfolder($this->owner, $few, 'Child');
-        $manyChild = $this->service->createSubfolder($this->owner, $many, 'Child');
-        foreach (range(1, 2) as $ignored) $this->image($fewChild);
-        foreach (range(1, 18) as $ignored) $this->image($manyChild);
-
-        $queries = fn (Album $folder) => (function () use ($folder) {
-            \DB::flushQueryLog();
-            \DB::enableQueryLog();
-            $this->page($this->owner, $folder, 'all')->html();
-            $count = count(\DB::getQueryLog());
-            \DB::disableQueryLog();
-
-            return $count;
-        })();
-
-        $this->assertLessThanOrEqual($queries($few), $queries($many) , '18 labelled images must not cost more queries than 2');
-    }
 
     // ---- M9 review fixes
 
-    public function test_ticks_do_not_stay_behind_when_the_page_view_or_search_changes(): void
+    public function test_a_new_search_or_view_clears_the_ticks_in_the_browser(): void
     {
-        foreach (range(1, 25) as $ignored) $this->image($this->holiday);
         $page = $this->page($this->owner, $this->family, 'all');
-        $firstPage = $page->instance()->images->pluck('uuid')->all();
-        $page->set('selectedImages', array_fill_keys($firstPage, true));
 
-        $page->call('nextPage');
-        $this->assertEmpty(array_intersect(array_keys($page->get('selectedImages')), $firstPage), 'page 1 ticks are gone on page 2');
-        $this->assertNotContains(true, $page->get('selectedImages'));
-
-        $page->set('selectedImages', array_fill_keys(array_keys($page->get('selectedImages')), true))->call('setSubfolderView', 'folder');
-        $this->assertSame([], $page->get('selectedImages'), 'images no longer listed are not ticked');
+        $page->set('tags', 'beach')->call('filter')->assertDispatched('grid-reload', clearSelection: true);
+        $page->call('setSubfolderView', 'folder')->assertDispatched('grid-reload', clearSelection: true);
     }
 
     public function test_the_lists_are_newest_first_with_a_fixed_order_so_pages_never_repeat_or_skip(): void
@@ -325,4 +299,5 @@ class SubfolderViewTest extends TestCase
 
         $this->service->createSubfolder($this->owner, $this->family, 'Brand New');
         $page->dispatch('folderChanged')->assertSee('Brand New')->assertSet('treeVersion', 1);
-    }}
+    }
+}

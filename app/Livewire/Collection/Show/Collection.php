@@ -76,7 +76,6 @@ class Collection extends CollectionView
             $this->parentFolderId = $res->parent_id;
         }
 
-        $this->updateImages();
     }
 
     // What the current user may do in this album; empty for categories (always owner-only).
@@ -114,9 +113,8 @@ class Collection extends CollectionView
     public function setSubfolderView(string $view): void
     {
         $this->subfolderView = $view === self::VIEW_ALL ? self::VIEW_ALL : self::VIEW_FOLDER;
-        $this->resetPage();
-        $this->count = 0;
-        $this->updateImages();
+        // A new list: the grid starts at the top, not at the old extent.
+        $this->dispatch('grid-reload', params: $this->gridParams(), clearSelection: true);
     }
 
     private function searching(): bool
@@ -149,15 +147,6 @@ class Collection extends CollectionView
     public function subfolderTotal(): int
     {
         return $this->album === null ? 0 : $this->album->children()->count();
-    }
-
-    /** Where each listed image really sits, for the small label on cards from a subfolder. Empty while the list is only this folder's own. */
-    #[Computed()]
-    public function subfolderLabels(): array
-    {
-        if(!$this->listsSubfolderImages() || $this->album === null) return [];
-
-        return app(AlbumService::class)->subfolderLabels(Auth::user(), $this->album, $this->images->pluck('uuid')->all());
     }
 
     /** For the empty-folder text: a folder that only holds subfolders points to them in the left bar. */
@@ -214,27 +203,21 @@ class Collection extends CollectionView
         return $this->goBack();
     }
 
-    #[Computed()]
-    public function images()
+    /** What the grid asks for: this folder or category, the search, and (folders) the "this folder | with subfolders" view. */
+    protected function gridParams(): array
     {
-        $lists = app(ImageListService::class);
-        if($this->collectionType == 'categories') {
-            $query = $lists->forCategory(Auth::user(), (int) $this->collectionID, (string) $this->tags);
-        }
-        else {
-            // Browsing: the images filed in this folder itself, or also those below it in the "with subfolders" view. A search
-            // always looks in this folder and everything below it.
-            $query = $lists->forFolder(Auth::user(), (int) $this->collectionID, $this->listsSubfolderImages(), (string) $this->tags);
-        }
-        $images = $query->paginate(20);
+        return $this->collectionType === 'categories'
+            ? ['source' => 'category', 'id' => (int) $this->collectionID, 'tags' => trim((string) $this->tags)]
+            : ['source' => 'album', 'id' => (int) $this->collectionID, 'tags' => trim((string) $this->tags), 'view' => $this->subfolderView === self::VIEW_ALL ? self::VIEW_ALL : self::VIEW_FOLDER];
+    }
 
-        // Only the images on screen can be ticked: ticks from another page, view or search must not stay behind as targets of a bulk action.
-        $this->selectedImages = [];
-        foreach($images->items() as $image)
-        {
-            $this->selectedImages[$image->uuid] = false;
-        }
+    /** The line under an empty grid, chosen from what the folder holds. */
+    public function emptyMessage(): string
+    {
+        if(trim((string) $this->tags) !== '') return 'No images match this search.';
+        if($this->showsSubfolderCards() && $this->subfolders->isNotEmpty()) return 'This folder has no images of its own. Open a subfolder above, or choose "With subfolders" to see all images below it.';
+        if($this->hasSubfolders()) return 'No images in this folder or below it yet.';
 
-        return $images;
+        return 'No images in this ' . ($this->collectionType === 'albums' ? 'folder' : 'category') . ' yet.';
     }
 }

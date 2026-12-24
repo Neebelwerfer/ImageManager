@@ -1,6 +1,5 @@
 <div class="flex justify-center w-full h-full" x-data="imageGrid({{ \Illuminate\Support\Js::from($gridConfig) }})"
      x-on:grid-reload.window="reload($event.detail?.params ?? null, { keepExtent: !!$event.detail?.keepExtent, clearSelection: !!$event.detail?.clearSelection })"
-     x-on:grid-open="Livewire.navigate('{{ route('image.show', '__ID__') }}'.replace('__ID__', $event.detail.uuid))"
      x-on:category-images-page.camel.window="applyCategory($event.detail?.selection)"
      x-on:album-images-page.camel.window="applyAlbum($event.detail?.selection)">
     <x-grid class="w-full md:w-10/12">
@@ -21,6 +20,7 @@
                     <div class="flex flex-row flex-wrap items-center gap-2">
                         <a href="{{ route('collection.deleted') }}" wire:navigate class="inline-flex items-center h-11 px-3 text-sm border rounded md:h-8 whitespace-nowrap bg-control text-ink border-line-strong hover:bg-control-hover" data-testid="recently-deleted-link">Recently deleted</a>
                         <x-grid.selection-bar button-label="Edit" />
+                        <x-tool-button x-on:click="openFirstVisible()" x-show="listReady && ids.length > 0" x-cloak data-testid="open-single">Single</x-tool-button>
                         <span class="ml-auto text-sm opacity-80" data-testid="grid-total" x-show="listReady" x-cloak x-text="total + (total === 1 ? ' image' : ' images')"></span>
                     </div>
                 </form>
@@ -28,6 +28,7 @@
         </x-slot>
         <x-grid.endless-cards empty="No images found." />
     </x-grid>
+    <x-grid.single-view />
     {{-- The picker for Change Category and Add To Folder (the same one the upload page uses). --}}
     <livewire:modal.upload.collection-selection />
 </div>

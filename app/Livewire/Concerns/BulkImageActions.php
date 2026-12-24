@@ -9,6 +9,7 @@ use Illuminate\Auth\Access\AuthorizationException;
 use Illuminate\Database\Eloquent\ModelNotFoundException;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Str;
+use Livewire\Attributes\On;
 
 /**
  * The Options menu of the image grids (Images page, folder and category pages): category, folder and delete for the ticked
@@ -50,6 +51,13 @@ trait BulkImageActions
         }
 
         $this->finishBulkAction(BulkImageService::summary($result, 'added to the folder', 'already in the folder'));
+    }
+
+    /** Details deleted an image (event deleteImage): the open list reloads. */
+    #[On('deleteImage')]
+    public function imageDeletedInDetails()
+    {
+        $this->updateImages();
     }
 
     protected function finishBulkAction(array $summary): void

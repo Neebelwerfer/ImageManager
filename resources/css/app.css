@@ -95,3 +95,6 @@
 /* Phone: the sticky toolbar of a grid slides away while scrolling down (see Images/StickyHeader.js). */
 [data-grid-header] { transition: transform 0.2s ease; }
 [data-grid-header].grid-header-hidden { transform: translateY(-100%); }
+
+/* Modals (Details, ...) open above Single view, which covers the page (wire-elements puts them at z-10). */
+[x-data="LivewireUIModal()"] { z-index: 60; }

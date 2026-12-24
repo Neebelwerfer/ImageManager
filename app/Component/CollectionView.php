@@ -2,109 +2,31 @@
 
 namespace App\Component;
 
-use App\Models\Tags;
-use Exception;
-use Illuminate\Database\Eloquent\Builder;
-use Illuminate\Support\Facades\Auth;
-use Illuminate\Support\Str;
-use Livewire\Attributes\Computed;
 use Livewire\Attributes\Layout;
 use Livewire\Attributes\Locked;
-use Livewire\Attributes\On;
 use Livewire\Attributes\Url;
-use Livewire\Attributes\Js;
 use Livewire\Component;
-use Livewire\WithPagination;
 
+/**
+ * The folder and category pages. Since M10 the images are not rendered here: the endless grid in the browser asks the list
+ * endpoints (ImageListService) and this page only holds the toolbar state (search text, view) and tells the grid to reload.
+ */
 #[Layout('layouts.collection')]
 abstract class CollectionView extends Component
 {
-    use WithPagination;
-
-    #[Url('grid')]
-    public $gridView = true;
-    #[Url('i')]
-    public $count = 0;
     #[Url('tags', except:'')]
     public $tags = '';
 
     #[Locked()]
     public $collectionType;
 
+    /** What the grid sends to the list and cards endpoints (see ImageGridController). */
+    abstract protected function gridParams(): array;
 
-    public $editMode = false;
-    public $selectedImages = [];
-
-    public function setGridView($value)
-    {
-        $this->gridView = $value;
-    }
-
-    public function nextImage()
-    {
-        $this->count++;
-        if($this->count > count($this->images())) {
-            $this->count = count($this->images());
-        }
-
-        if($this->count == count($this->images())) {
-            if($this->gotNext())
-            {
-                $this->count = 0;
-                $this->updatePage(true);
-            }
-        }
-    }
-
-    public function show($count)
-    {
-        $this->count = $count;
-        $this->gridView = false;
-    }
-
-    public function gotPrevious()
-    {
-        if($this->count > 0 || !$this->images->onFirstPage()) {
-            return true;
-        }
-        return false;
-    }
-
-    public function gotNext()
-    {
-        if($this->count < count($this->images()) - 1 || !$this->images->onLastPage()) {
-            return true;
-        }
-        return false;
-    }
-
-    public function previousImage()
-    {
-        $this->count--;
-        if($this->count < 0) {
-            $this->count = 0;
-            if($this->gotPrevious()) {
-                $this->count = 19;
-                $this->updatePage(false);
-            }
-        }
-    }
-
-    #[On('deleteImage')]
-    public function delete()
-    {
-        if(!isset($this->singleImage) && Auth::user()->id != $this->singleImage->owner_id) {
-            return;
-        }
-        $this->gridView = true;
-        $this->count = 0;
-        $this->updateImages();
-    }
-
+    /** A new search: the grid asks for its list again (the browser listens for grid-reload). */
     public function filter()
     {
-        $this->updateImages();
-        $this->count = 0;
+        $this->dispatch('grid-reload', params: $this->gridParams(), clearSelection: true);
     }
 
     public function goBack()
@@ -112,31 +34,20 @@ abstract class CollectionView extends Component
         return redirect()->route('collection');
     }
 
+    /** The list changed (a bulk action, a delete, a folder change): the grid reloads and keeps as many cards as it showed. */
     public function updateImages()
     {
-        unset($this->images);
-    }
-
-    #[Computed()]
-    public abstract function images();
-
-    public function updatePage(bool $increment){
-        if($increment) {
-            $this->nextPage();
-        } else {
-            $this->previousPage();
-        }
-        $this->updateImages();
+        $this->dispatch('grid-reload', params: $this->gridParams(), keepExtent: true, clearSelection: true);
     }
 
     public function render()
     {
-        if($this->images->count() > 0) {
-            if($this->count > $this->images->count() - 1)
-            {
-                $this->count = $this->images->count() - 1;
-            }
-        }
-        return view('livewire.collection.show.grid-and-single');
+        return view('livewire.collection.show.grid-and-single', [
+            'gridConfig' => [
+                'listUrl' => route('grid.list'), 'cardsUrl' => route('grid.cards'),
+                'thumbnailUrl' => url('thumbnail') . '/', 'imageUrl' => url('images') . '/',
+                'params' => $this->gridParams(),
+            ],
+        ]);
     }
 }

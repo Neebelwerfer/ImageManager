@@ -36,6 +36,11 @@ document.addEventListener('livewire:init', () => {
     Alpine.data('toastArea', toastArea);
 });
 
+// Back/Forward between the entries of one grid page (the list and its ?image= entries) belongs to the grid: Livewire would swap
+// in its saved copy of the page, reloading the grid and losing the scroll. This listener must come BEFORE Livewire's own
+// (listeners of one target run in the order they were added), so it is registered here, before Livewire.start().
+window.addEventListener('popstate', (event) => { if (window.__gridPopHandler?.(event)) event.stopImmediatePropagation(); });
+
 Livewire.start()
 
 // The endless grid restores its place only after Back/Forward: any click on a link first forgets the remembered places, so a

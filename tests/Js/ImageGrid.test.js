@@ -1,9 +1,13 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import imageGrid from '../../resources/js/Images/ImageGrid.js';
-import { placeKey, recallPlace, rememberPlace } from '../../resources/js/Images/GridLogic.js';
+import { placeKey, recallPlace, rememberPlace, saveSnapshot, snapshotKey } from '../../resources/js/Images/GridLogic.js';
 
-const config = { listUrl: '/grid/list', cardsUrl: '/grid/cards', params: { source: 'images' }, thumbnailUrl: '/thumbnail/' };
+// The grid reads the address and the history of the browser by default; most tests do not care, so give them a quiet one.
+globalThis.window = { location: { pathname: '/x', search: '' }, history: { state: null, scrollRestoration: 'auto', pushState() {}, replaceState() {}, back() {} }, scrollY: 0, scrollTo() {}, addEventListener() {}, removeEventListener() {} };
+
+globalThis.Image = class { set src(value) {} };
+const config = { listUrl: '/grid/list', cardsUrl: '/grid/cards', params: { source: 'images' }, thumbnailUrl: '/thumbnail/', imageUrl: '/images/' };
 const idsOf = (n) => Array.from({ length: n }, (_, i) => 'id' + String(i).padStart(4, '0'));
 const memory = () => { const data = {}; return { getItem: (k) => data[k] ?? null, setItem: (k, v) => { data[k] = v; }, removeItem: (k) => { delete data[k]; } }; };
 
@@ -161,15 +165,16 @@ test('a new list drops ticks on images that are no longer in it', async () => {
     assert.equal(g2.selectedCount, 1);
 });
 
-test('a click ticks the card in select mode and otherwise tells the page to open it', async () => {
+test('a click ticks the card in select mode and otherwise opens it in Single view', async () => {
     const { g } = grid(idsOf(10));
     await g.loadList();
     g.activate(g.cards[3]);
-    assert.deepEqual(g.dispatched, { name: 'grid-open', detail: { uuid: 'id0003', index: 3 } });
-    g.dispatched = null;
+    assert.equal(g.single, 3);
+    assert.equal(g.singleUuid(), 'id0003');
+    g.single = null;
     g.selectMode = true;
     g.activate(g.cards[4]);
-    assert.equal(g.dispatched, null);
+    assert.equal(g.single, null);
     assert.deepEqual(g.selectedUuids(), ['id0004']);
 });
 
@@ -206,14 +211,14 @@ test('thumbnail addresses need only the id', () => {
     assert.equal(g.thumbnailUrl('abc'), '/thumbnail/abc');
 });
 
-test('the round "i" opens the Details modal for that image, with the list source when there is one', async () => {
+test('the round "i" opens the Details modal for that image', async () => {
     const calls = [];
-    const g = imageGrid({ ...config, detailsSource: 'albums' }, { fetch: server([]).fetch, storage: memory(), address: () => '/x', livewire: (...args) => calls.push(args) });
+    const g = imageGrid(config, { fetch: server([]).fetch, storage: memory(), address: () => '/x', livewire: (...args) => calls.push(args) });
     g.openDetails({ uuid: 'abc' });
     const plain = imageGrid(config, { fetch: server([]).fetch, storage: memory(), address: () => '/x', livewire: (...args) => calls.push(args) });
     plain.openDetails({ uuid: 'def' });
     assert.deepEqual(calls, [
-        ['openModal', { component: 'modal.image.details', arguments: { imageUuid: 'abc', source: 'albums' } }],
+        ['openModal', { component: 'modal.image.details', arguments: { imageUuid: 'abc' } }],
         ['openModal', { component: 'modal.image.details', arguments: { imageUuid: 'def' } }],
     ]);
     assert.equal(g.config_details, true);
@@ -229,4 +234,250 @@ test('retry asks for the list when there is none yet, else for the next cards', 
     await new Promise((r) => setTimeout(r, 0));
     assert.equal(g.cards.length, 120);
     assert.equal(s.calls.list, 1);
+});
+
+/** A browser stand-in for Single view: a location and a history that records what was done to it. */
+function singleGrid(ids, { search = '', ...options } = {}) {
+    const location = { pathname: '/collection/albums/7', search };
+    const log = [];
+    const fakeHistory = {
+        state: null,
+        pushState: (state, title, address) => { log.push(['push', address]); const u = new URL(address, 'http://x'); location.search = u.search; },
+        replaceState: (state, title, address) => { log.push(['replace', address]); const u = new URL(address, 'http://x'); location.search = u.search; },
+        back: () => { log.push(['back']); location.search = ''; },
+    };
+    const preloaded = [];
+    const scrollSpy = { y: 700, set(y) { this.y = y; this.sets.push(y); }, get() { return this.y; }, sets: [] };
+    const s = server(ids, options);
+    const g = imageGrid(config, { fetch: s.fetch, storage: memory(), address: () => '/x', where: () => location, history: () => fakeHistory, preload: (uuid) => preloaded.push(uuid), scroll: scrollSpy });
+    g.$nextTick = (fn) => fn();
+
+    return { g, log, location, preloaded, s, scrollSpy };
+}
+
+test('opening Single view adds ?image= with one history entry; stepping only replaces it', async () => {
+    const { g, log } = singleGrid(idsOf(10));
+    await g.loadList();
+    g.openSingle(3);
+    g.step(1);
+    g.step(1);
+    assert.deepEqual(log, [['push', '/collection/albums/7?image=id0003'], ['replace', '/collection/albums/7?image=id0004'], ['replace', '/collection/albums/7?image=id0005']]);
+    assert.equal(g.single, 5);
+});
+
+test('stepping stops at both ends and does not wrap', async () => {
+    const { g } = singleGrid(idsOf(3));
+    await g.loadList();
+    g.openSingle(0);
+    g.step(-1);
+    assert.equal(g.single, 0);
+    g.step(1); g.step(1); g.step(1);
+    assert.equal(g.single, 2);
+});
+
+test('closing Single view goes back in history when opening added an entry', async () => {
+    const { g, log } = singleGrid(idsOf(5));
+    await g.loadList();
+    g.openSingle(1);
+    g.closeSingle();
+    assert.equal(g.single, null);
+    assert.deepEqual(log.at(-1), ['back']);
+    g.closeSingle(); // already closed: nothing more
+    assert.equal(log.filter((entry) => entry[0] === 'back').length, 1);
+});
+
+test('a page opened with ?image=uuid shows that image; an image not in the list drops the parameter', async () => {
+    const open = singleGrid(idsOf(130), { search: '?image=id0070&view=all' });
+    await open.g.loadList();
+    assert.equal(open.g.single, 70);
+    assert.equal(open.log.length, 0, 'nothing is pushed for an address that already says it');
+
+    const missing = singleGrid(idsOf(5), { search: '?image=nope&view=all' });
+    await missing.g.loadList();
+    assert.equal(missing.g.single, null);
+    assert.deepEqual(missing.log, [['replace', '/collection/albums/7?view=all']]);
+});
+
+test('Back and Forward (popstate) make Single view follow the address', async () => {
+    const { g, location } = singleGrid(idsOf(10));
+    await g.loadList();
+    location.search = '?image=id0004';
+    g.syncSingleFromAddress();
+    assert.equal(g.single, 4);
+    location.search = '';
+    g.syncSingleFromAddress();
+    assert.equal(g.single, null);
+});
+
+test('the next and the previous picture are fetched ahead', async () => {
+    const { g, preloaded } = singleGrid(idsOf(10));
+    await g.loadList();
+    g.openSingle(5);
+    assert.deepEqual(preloaded, ['id0006', 'id0004']);
+    preloaded.length = 0;
+    g.openSingle(0); // replaces; only a next exists
+    assert.deepEqual(preloaded, ['id0001']);
+});
+
+test('after a reload Single view stays on the same image, moves on when it is gone, and closes on an empty list', async () => {
+    const ids = idsOf(10);
+    const { g, s } = singleGrid(ids);
+    await g.loadList();
+    g.openSingle(4);
+    await g.loadList({ keepExtent: true });
+    assert.equal(g.single, 4);
+
+    const gone = singleGrid(ids.filter((id) => id !== 'id0004'));
+    await gone.g.loadList();
+    gone.g.ids = ids; gone.g.cards = []; gone.g.single = 4;
+    await gone.g.loadList({ keepExtent: true });
+    assert.equal(gone.g.singleUuid(), 'id0005', 'the next image took its place');
+
+    const empty = singleGrid([]);
+    await empty.g.loadList();
+    empty.g.ids = ids; empty.g.single = 4; empty.g.singlePushed = true;
+    await empty.g.loadList({ keepExtent: true });
+    assert.equal(empty.g.single, null);
+    assert.deepEqual(empty.log.at(-1), ['back']);
+});
+
+test('the toolbar Single button starts at the first card on the screen', async () => {
+    const { g } = singleGrid(idsOf(10));
+    await g.loadList();
+    const cards = g.cards.map((card, i) => ({ dataset: { gridIndex: String(card.index) }, getBoundingClientRect: () => ({ bottom: i < 3 ? -50 : 100 + i }) }));
+    g.$root = { querySelectorAll: () => cards };
+    g.openFirstVisible();
+    assert.equal(g.single, 3);
+});
+test('coming back shows the kept list at once without asking for it, scrolls to the place, then checks quietly', async () => {
+    const storage = memory();
+    const ids = idsOf(130);
+    const cards = ids.slice(0, 60).map((uuid, index) => ({ uuid, owned: true, label: null, index }));
+    saveSnapshot(storage, snapshotKey('/collection/images'), { ids, cards, consumed: 60, total: 130, truncated: false });
+    rememberPlace(storage, placeKey('/collection/images'), 40);
+    const s = server(ids);
+    const scrolled = [];
+    const g = imageGrid(config, { fetch: s.fetch, storage, address: () => '/collection/images' });
+    g.$nextTick = (fn) => fn();
+    g.$root = { querySelector: (selector) => ({ scrollIntoView: () => scrolled.push(selector) }) };
+
+    assert.equal(g.applySnapshot(), true);
+    assert.equal(g.cards.length, 60);
+    assert.equal(g.total, 130);
+    assert.equal(g.listReady, true);
+    assert.equal(g.loading, false, 'no loading state: the list is on screen');
+    assert.equal(s.calls.list, 0);
+    assert.deepEqual(scrolled, ['[data-grid-index="40"]']);
+
+    await g.refreshQuietly();
+    assert.equal(s.calls.list, 1);
+    assert.equal(s.calls.cards.length, 0, 'the list was the same: nothing is redrawn');
+    assert.equal(g.cards.length, 60);
+});
+
+test('when the list changed meanwhile, the quiet check redraws as many cards as were shown', async () => {
+    const storage = memory();
+    const old = idsOf(130);
+    const cards = old.slice(0, 60).map((uuid, index) => ({ uuid, owned: true, label: null, index }));
+    saveSnapshot(storage, snapshotKey('/collection/images'), { ids: old, cards, consumed: 60, total: 130, truncated: false });
+    rememberPlace(storage, placeKey('/collection/images'), 5);
+    const fresh = ['newest', ...old];
+    const g = imageGrid(config, { fetch: server(fresh).fetch, storage, address: () => '/collection/images' });
+    g.$nextTick = (fn) => fn();
+    g.$root = { querySelector: () => null };
+    g.applySnapshot();
+    await g.refreshQuietly();
+    assert.equal(g.ids[0], 'newest');
+    assert.equal(g.total, 131);
+    assert.equal(g.cards.length, 60);
+    assert.equal(g.cards[0].uuid, 'newest');
+});
+
+test('without a remembered place or a snapshot nothing is applied and the page loads as usual', async () => {
+    const storage = memory();
+    const g = imageGrid(config, { fetch: server(idsOf(3)).fetch, storage, address: () => '/collection/images' });
+    assert.equal(g.applySnapshot(), false);
+    saveSnapshot(storage, snapshotKey('/collection/images'), { ids: ['a'], cards: [], consumed: 0, total: 1, truncated: false });
+    assert.equal(g.applySnapshot(), false, 'a snapshot alone, without a place, is not used (a link click starts fresh)');
+});
+
+test('the bars of Single view are shown again whenever it is opened', async () => {
+    const { g } = singleGrid(idsOf(5));
+    await g.loadList();
+    g.openSingle(1);
+    g.singleChrome = false;
+    g.step(1);
+    assert.equal(g.singleChrome, false, 'stepping keeps the picture free of bars');
+    g.closeSingle();
+    g.openSingle(0);
+    assert.equal(g.singleChrome, true);
+});
+test('closing Single view puts the page back where it was scrolled, whichever way it is closed', async () => {
+    const { g, scrollSpy, location } = singleGrid(idsOf(10));
+    await g.loadList();
+    g.openSingle(2);
+    scrollSpy.y = 0; // something moved the scroll while Single view was open
+    g.closeSingle();
+    assert.deepEqual(scrollSpy.sets, [700]);
+
+    g.openSingle(3);
+    location.search = '';
+    g.syncSingleFromAddress(); // the Back button: the address lost ?image=
+    assert.deepEqual(scrollSpy.sets, [700, 700]);
+
+    g.syncSingleFromAddress(); // nothing was open: no scroll change
+    assert.equal(scrollSpy.sets.length, 2);
+});
+
+test('a page shown with Single view already open (after Back from another page) has no scroll of its own to restore', async () => {
+    const { g, scrollSpy, location } = singleGrid(idsOf(10), { search: '?image=id0004' });
+    await g.loadList();
+    assert.equal(g.single, 4);
+    location.search = '';
+    g.syncSingleFromAddress();
+    assert.equal(scrollSpy.sets.length, 0);
+});
+
+test('the grid takes the browser scroll restoration while it is on screen and gives it back afterwards', async () => {
+    window.history.scrollRestoration = 'auto';
+    const { g } = singleGrid(idsOf(3));
+    g.$refs = {};
+    g.init();
+    assert.equal(window.history.scrollRestoration, 'manual');
+    g.destroy();
+    await new Promise((r) => setTimeout(r, 5));
+    assert.equal(window.history.scrollRestoration, 'auto');
+});
+test('Back/Forward inside the page is answered by the grid (so app.js keeps it from Livewire); another page is left to Livewire', async () => {
+    const { g, location } = singleGrid(idsOf(10));
+    g.$refs = {};
+    await g.loadList();
+    g.init();
+    assert.equal(typeof window.__gridPopHandler, 'function');
+
+    location.search = '?image=id0003';
+    assert.equal(window.__gridPopHandler(), true);
+    assert.equal(g.single, 3);
+
+    location.pathname = '/collection/images'; // the entry belongs to another page
+    assert.equal(window.__gridPopHandler(), false, 'Livewire swaps the page');
+    g.destroy();
+    assert.equal(window.__gridPopHandler, null);
+});
+test('leaving by Back/Forward saves the place under this page\'s own address, not the address already switched to', async () => {
+    const storage = memory();
+    const location = { pathname: '/collection/images', search: '' };
+    const g = imageGrid(config, { fetch: server(idsOf(10)).fetch, storage, where: () => location, address: () => location.pathname + location.search, history: () => window.history });
+    g.$nextTick = (fn) => fn();
+    g.$refs = {};
+    await g.loadList();
+    g.init();
+    g.$root = { querySelectorAll: () => g.cards.map((card) => ({ dataset: { gridIndex: String(card.index) }, getBoundingClientRect: () => ({ bottom: card.index < 4 ? -10 : 50 }) })) };
+
+    location.pathname = '/collection/albums/1'; // popstate already moved the address when "leaving" fires
+    g.rememberPlaceNow();
+
+    assert.equal(recallPlace(storage, placeKey('/collection/images')), 4);
+    assert.equal(recallPlace(storage, placeKey('/collection/albums/1')), null, 'the page being opened is left alone');
+    g.destroy();
 });
