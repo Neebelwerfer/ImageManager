@@ -294,6 +294,24 @@ class FolderPagesTest extends TestCase
 
     // ---- Modals
 
+    public function test_the_up_button_names_the_folder_above_and_a_root_goes_to_the_folders_page(): void
+    {
+        $this->actingAs($this->owner)->get(route('collection.type.show', ['albums', $this->holiday->id]))->assertOk()
+            ->assertSeeInOrder(['data-testid="back-button"', '↑', '2025'], false)->assertSee('Open 2025');
+        $this->actingAs($this->owner)->get(route('collection.type.show', ['albums', $this->family->id]))->assertOk()
+            ->assertSeeInOrder(['data-testid="back-button"', '↑', 'Folders'], false)->assertSee('Open the Folders page');
+        $category = \App\Models\ImageCategory::factory()->create(['owner_id' => $this->owner->id]);
+        $this->actingAs($this->owner)->get(route('collection.type.show', ['categories', $category->id]))->assertOk()->assertDontSee('↑');
+    }
+
+    public function test_the_phone_folders_button_tells_the_list_which_folder_is_open(): void
+    {
+        $this->actingAs($this->owner)->get(route('collection.type.show', ['albums', $this->y2025->id]))->assertOk()
+            ->assertSee('folderId: ' . $this->y2025->id, false)->assertSee('Select Folder')->assertDontSee('>Folders</button>', false);
+        Livewire::actingAs($this->owner)->test(\App\Livewire\Modal\Album\FolderBrowser::class, ['folderId' => $this->y2025->id])
+            ->assertSeeHtml('data-testid="folder-picker"')->assertSeeHtml('hereId')->assertSee('Select Folder')->assertSee('(open now)', false);
+        $this->assertMatchesRegularExpression('/hereId.{1,16}:' . $this->y2025->id . '\b/', Livewire::actingAs($this->owner)->test(\App\Livewire\Modal\Album\FolderBrowser::class, ['folderId' => $this->y2025->id])->html());
+    }
     public function test_new_folder_modal_creates_under_the_parent_and_shows_the_clash_message(): void
     {
         $modal = Livewire::actingAs($this->manager)->test(CreateRelationClassification::class, ['type' => 'album', 'parentId' => $this->y2025->id])->set('name', 'Autumn')->call('save');

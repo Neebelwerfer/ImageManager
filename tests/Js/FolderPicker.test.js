@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { buildRows, fullPath, openUrlFor } from '../../resources/js/Images/FolderPicker.js';
+import { buildRows, fullPath, openUrlFor, ancestorIds } from '../../resources/js/Images/FolderPicker.js';
 
 const folders = [
     { id: 1, name: 'Family', parentId: null, section: 'mine', canAdd: true },
@@ -68,4 +68,17 @@ test('fullPath stops at a folder whose parent was not sent', () => {
 test('the open address replaces the placeholder with the folder id', () => {
     assert.equal(openUrlFor('/collection/albums/__ID__', 42), '/collection/albums/42');
     assert.equal(openUrlFor('/collection/albums/__ID__', 7), '/collection/albums/7');
+});
+
+test('ancestorIds lists the branches above a folder, root first', () => {
+    const folders = [
+        { id: 1, name: 'Family', parentId: null, section: 'mine' },
+        { id: 2, name: '2025', parentId: 1, section: 'mine' },
+        { id: 3, name: 'Holiday', parentId: 2, section: 'mine' },
+    ];
+    assert.deepEqual(ancestorIds(folders, 3), [1, 2]);
+    assert.deepEqual(ancestorIds(folders, 2), [1]);
+    assert.deepEqual(ancestorIds(folders, 1), []);
+    assert.deepEqual(ancestorIds(folders, 99), []);
+    assert.deepEqual(ancestorIds(folders, null), []);
 });

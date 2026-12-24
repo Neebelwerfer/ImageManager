@@ -1,9 +1,10 @@
 <x-modal>
-    <x-slot name="title">Folders</x-slot>
+    <x-slot name="title">Select Folder</x-slot>
 
     <x-slot name="content">
-        {{-- Tapping a name opens the folder; the page change takes the modal away (closing it by hand at the same moment makes the tree re-draw after it is gone). --}}
-        <x-folder-picker :folders="$folders" mode="open" :open-url="route('collection.type.show', ['albums', '__ID__'])" />
+        {{-- Tapping a name opens the folder; the page change takes the modal away (closing it by hand at the same moment makes the tree re-draw after it is gone). The + makes a subfolder there, in a modal on top of this one. --}}
+        <x-folder-picker :folders="$folders" mode="open" :here-id="$folderId" :open-url="route('collection.type.show', ['albums', '__ID__'])"
+            x-on:folder-add="$wire.$dispatch('openModal', {component: 'modal.image.create-relation-classification', arguments: {type: 'album', parentId: $event.detail.parentId}})" />
     </x-slot>
 
     <x-slot name="buttons">

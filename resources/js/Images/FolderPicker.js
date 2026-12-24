@@ -74,6 +74,15 @@ export function buildRows(folders, openIds, filterText = '') {
     return rows;
 }
 
+/** The folders above `id`, root first (empty for a root or an unknown id): the branches to open so `id` is in view. */
+export function ancestorIds(folders, id) {
+    const byId = new Map(folders.map((f) => [f.id, f]));
+    const ids = [];
+    for (let walker = byId.get(byId.get(id)?.parentId); walker; walker = byId.get(walker.parentId)) ids.unshift(walker.id);
+
+    return ids;
+}
+
 /** Alpine data: the folder picker. It tells its surroundings what happened through two events and does nothing else. */
 /** The address of a folder from a template like "/collection/albums/__ID__" (the server knows the real route). */
 export function openUrlFor(template, id) {
@@ -82,18 +91,19 @@ export function openUrlFor(template, id) {
 
 /**
  * options.mode: 'choose' (default, the pickers) reports `folder-picked`; 'open' (the phone's Folders modal) goes to the
- * folder at options.openUrl and shows no + (creating folders is done on the folder page).
+ * folder at options.openUrl; there the + still creates a subfolder (the surroundings answer `folder-add`).
+ * options.hereId = the folder the page shows now: its branches start open and its row is marked.
  */
 export default (folders, options = {}) => ({
     folders,
     filter: '',
-    open: [],
+    open: options.hereId ? ancestorIds(folders, options.hereId) : [],
+    here: options.hereId ?? null,
     mode: options.mode ?? 'choose',
     openUrl: options.openUrl ?? null,
 
     rows() {
-        const rows = buildRows(this.folders, new Set(this.open), this.filter);
-        return this.mode === 'open' ? rows.map((row) => (row.type === 'folder' ? { ...row, canAdd: false } : row)) : rows;
+        return buildRows(this.folders, new Set(this.open), this.filter);
     },
     toggle(id) {
         this.open = this.open.includes(id) ? this.open.filter((o) => o !== id) : [...this.open, id];

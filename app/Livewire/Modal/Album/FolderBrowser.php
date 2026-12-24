@@ -7,11 +7,15 @@ use Illuminate\Support\Facades\Auth;
 use LivewireUI\Modal\ModalComponent;
 
 /**
- * The phone's "Folders" button: the folder tree in a modal where tapping a name OPENS that folder (the left bar with the
- * tree does not fit on a phone). Same tree component as the pickers, in "open" mode.
+ * The phone's "Select Folder" button: the folder tree in a modal where tapping a name OPENS that folder and the + makes a
+ * subfolder (the left bar with the tree does not fit on a phone). Same tree component as the pickers, in "open" mode. It
+ * opens with the branches down to the folder the page shows (`folderId`; only used to open branches and mark the row: the
+ * list itself holds nothing but folders the person may see).
  */
 class FolderBrowser extends ModalComponent
 {
+    public ?int $folderId = null;
+
     /** Every folder I can see, as one flat list; the browser builds the tree (see AlbumService::accessibleFolders). */
     public function folders(): array
     {
@@ -20,6 +24,6 @@ class FolderBrowser extends ModalComponent
 
     public function render()
     {
-        return view('livewire.modal.album.folder-browser', ['folders' => $this->folders()]);
+        return view('livewire.modal.album.folder-browser', ['folders' => $this->folders(), 'folderId' => $this->folderId]);
     }
 }

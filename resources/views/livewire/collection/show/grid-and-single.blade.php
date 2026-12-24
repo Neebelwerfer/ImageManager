@@ -3,7 +3,7 @@
     <x-slot name="header">
         <h2 class="text-xl font-semibold leading-tight text-ink">
             @if($collectionType === 'albums')
-                <nav class="flex items-center gap-1 overflow-x-auto whitespace-nowrap md:flex-wrap md:overflow-visible md:whitespace-normal" data-testid="breadcrumb">
+                <nav class="flex items-center gap-1 overflow-x-auto whitespace-nowrap md:flex-wrap md:overflow-visible md:whitespace-normal" data-testid="breadcrumb" x-data x-init="$nextTick(() => $el.scrollLeft = $el.scrollWidth)">
                     <a class="inline-flex items-center hover:underline min-h-11 md:min-h-0" href="{{ route('collection.album') }}" wire:navigate>Folders</a>
                     @foreach($this->breadcrumb as $ancestor)
                         <span class="opacity-60">/</span>
@@ -25,7 +25,15 @@
         {{-- One top row: Back on the left, Grid | Single in the middle, the folder's own button (and Details in single mode) on the right. Search and selecting sit right above the grid. --}}
         <div class="grid items-center w-full grid-cols-[1fr_auto_1fr] gap-2 px-4 pt-2 pb-2 mx-auto md:w-10/12" data-testid="toolbar-images">
             <div class="flex justify-start">
-                <x-tool-button wire:click="goBack()" data-testid="back-button">Back</x-tool-button>
+                @if($collectionType === 'albums')
+                    {{-- Up: the folder above (its name is on the button), or the Folders page from a root. --}}
+                    @php($parentFolder = collect($this->breadcrumb)->last())
+                    <x-tool-button wire:click="goBack()" data-testid="back-button" title="{{ $parentFolder ? 'Open ' . $parentFolder->name : 'Open the Folders page' }}">
+                        <span aria-hidden="true" class="mr-1">↑</span><span class="truncate max-w-[7rem] md:max-w-[14rem]">{{ $parentFolder->name ?? 'Folders' }}</span>
+                    </x-tool-button>
+                @else
+                    <x-tool-button wire:click="goBack()" data-testid="back-button">Back</x-tool-button>
+                @endif
             </div>
             <div class="flex flex-row">
                 <x-tool-button id="Grid" class="rounded-r-none" x-on:click="gridView = true" x-bind:class="gridView ? '!bg-accent !text-on-accent ' : ''">Grid</x-tool-button>
@@ -66,7 +74,7 @@
                                         </div>
                                     </div>
                                     {{-- Phones have no left bar with the folder tree: this opens it as a modal where a tap opens the folder. --}}
-                                    <x-tool-button class="md:hidden" data-testid="phone-folders" wire:click="$dispatch('openModal', {component: 'modal.album.folder-browser'})">Folders</x-tool-button>
+                                    <x-tool-button class="md:hidden" data-testid="phone-folders" wire:click="$dispatch('openModal', {component: 'modal.album.folder-browser', arguments: {folderId: {{ $collectionID }}}})">Select Folder</x-tool-button>
                                 @endif
                                 <x-tool-button x-on:click="changeSelectMode" x-bind:class="$wire.editMode ? '!bg-accent !text-on-accent' : ''" data-testid="select-images">Select images</x-tool-button>
                             </form>

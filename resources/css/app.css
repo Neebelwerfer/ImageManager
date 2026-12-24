@@ -39,15 +39,22 @@
             width: 100%;
             height: auto;
             aspect-ratio: 256 / 300;
+            overflow: hidden;
         }
 
         .upload-card {
             width: 100%;
         }
 
+        /* A percentage height needs a parent with a height, and the picture's wrapper has none: a tall photo then took its natural
+           height and ran out of the card. Placed against the card itself it can only fill what the card has. */
         .image-card-thumb {
+            position: absolute;
+            top: 4px;
+            left: 0;
             width: 100%;
-            height: 100%;
+            height: calc(100% - 10px);
+            margin-top: 0;
         }
     }
 
