@@ -18,7 +18,7 @@ use Illuminate\Support\Str;
 class DeletedImageService
 {
     /** More ids than a page can show means a tampered request; the rest are ignored instead of becoming a huge query. */
-    private const MAX_IDS_PER_ACTION = 1000;
+    public const MAX_IDS_PER_ACTION = 1000;
 
     public function __construct(private readonly ImageAccess $access)
     {
@@ -30,6 +30,21 @@ class DeletedImageService
         $valid = array_filter($uuids, fn ($id) => is_string($id) && Str::isUuid($id));
 
         return array_slice(array_values($valid), 0, self::MAX_IDS_PER_ACTION);
+    }
+
+    /** "Removed in 5 h" / "Removed in 40 min": how long until the scheduled purge may remove this image. Minutes up to an hour, then whole hours (never promises more time than is left). */
+    public static function timeLeftText(Image $image): string
+    {
+        $minutesLeft = now()->diffInMinutes($image->purgeableAt(), false);
+        if ($minutesLeft <= 0) {
+            return 'Removed within the hour';
+        }
+        if ($minutesLeft <= 60) {
+            return 'Removed in ' . (int) ceil($minutesLeft) . ' min';
+        }
+
+        // One minute of tolerance, so an image deleted a moment ago reads 24 h and not 23 h.
+        return 'Removed in ' . intdiv((int) floor($minutesLeft) + 1, 60) . ' h';
     }
 
     /** The user's own soft-deleted images that can still be restored, newest deletion first. */

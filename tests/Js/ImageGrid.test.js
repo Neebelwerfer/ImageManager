@@ -481,3 +481,15 @@ test('leaving by Back/Forward saves the place under this page\'s own address, no
     assert.equal(recallPlace(storage, placeKey('/collection/albums/1')), null, 'the page being opened is left alone');
     g.destroy();
 });
+test('alwaysSelect (Recently deleted): a click always ticks and select mode cannot be switched off', async () => {
+    const g = imageGrid({ ...config, alwaysSelect: true }, { fetch: server(idsOf(5)).fetch, storage: memory(), address: () => '/x' });
+    g.$nextTick = (fn) => fn();
+    await g.loadList();
+    assert.equal(g.selectMode, true);
+    g.activate(g.cards[1]);
+    assert.deepEqual(g.selectedUuids(), ['id0001']);
+    assert.equal(g.single, null);
+    g.toggleSelectMode();
+    assert.equal(g.selectMode, true);
+    assert.equal(g.selectedCount, 1);
+});

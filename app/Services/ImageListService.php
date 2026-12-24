@@ -116,7 +116,7 @@ class ImageListService
         }
 
         $visible = $deleted ? $this->deleted->listFor($user) : Image::visibleTo($user->id);
-        $images = $visible->whereIn('images.uuid', $uuids)->get(['images.uuid', 'images.owner_id'])->keyBy('uuid');
+        $images = $visible->whereIn('images.uuid', $uuids)->get(['images.uuid', 'images.owner_id', 'images.deleted_at'])->keyBy('uuid');
 
         $labels = [];
         if ($viewed !== null && $includesSubfolders && $images->isNotEmpty()) {
@@ -128,7 +128,13 @@ class ImageListService
             if (! $images->has($uuid)) {
                 continue;
             }
-            $cards[] = ['uuid' => $uuid, 'owned' => $images[$uuid]->owner_id === $user->id, 'label' => $labels[$uuid] ?? null];
+            $card = ['uuid' => $uuid, 'owned' => $images[$uuid]->owner_id === $user->id, 'label' => $labels[$uuid] ?? null];
+            if ($deleted) {
+                // Recently deleted cards say how long is left (label) and when it was deleted (hint, the tooltip).
+                $card['label'] = DeletedImageService::timeLeftText($images[$uuid]);
+                $card['hint'] = 'Deleted ' . $images[$uuid]->deleted_at->diffForHumans();
+            }
+            $cards[] = $card;
         }
 
         return $cards;

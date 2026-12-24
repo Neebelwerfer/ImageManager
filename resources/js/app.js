@@ -1,14 +1,12 @@
 import './bootstrap';
 import load from './darkmode';
 import { Livewire, Alpine } from '../../vendor/livewire/livewire/dist/livewire.esm';
-import collectionShow from './Images/collectionShow';
 import subfolderView from './Images/SubfolderView';
 import imageGrid from './Images/ImageGrid';
 import { forgetAllPlaces } from './Images/GridLogic';
 import { watchHeader } from './Images/StickyHeader';
 import { swipeNav } from './Images/Swipe';
 import folderPicker from './Images/FolderPicker';
-import MultiSelect from './Images/MultiSelect';
 import UploadPage from './Images/UploadPage';
 import Modal from './Images/Modal';
 import { toastArea } from './Images/Toast';
@@ -25,12 +23,10 @@ Livewire.on('reloadPage', () => {
 
 document.addEventListener('livewire:init', () => {
     Alpine.store('modalManagement', ModalManagement);
-    Alpine.data('collectionShow', collectionShow);
     Alpine.data('subfolderView', subfolderView);
     Alpine.data('imageGrid', imageGrid);
     Alpine.data('swipeNav', swipeNav);
     Alpine.data('folderPicker', folderPicker);
-    Alpine.data('multiSelect', MultiSelect);
     Alpine.data('uploadPage', UploadPage)
     Alpine.data('modal', Modal);
     Alpine.data('toastArea', toastArea);

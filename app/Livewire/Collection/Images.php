@@ -2,28 +2,16 @@
 
 namespace App\Livewire\Collection;
 
-use App\Component\CollectionView;
 use App\Livewire\Concerns\BulkImageActions;
-use App\Models\Image;
-use App\Models\Tags;
-use App\Services\BulkImageService;
 use App\Services\ImageListService;
-use App\Services\ImageService;
-use Exception;
-use Illuminate\Auth\Access\AuthorizationException;
-use Illuminate\Database\Eloquent\ModelNotFoundException;
 use Illuminate\Support\Facades\Auth;
-use Livewire\Attributes\Computed;
 use Livewire\Attributes\Layout;
 use Livewire\Attributes\Url;
 use Livewire\Component;
-use Livewire\Attributes\Js;
-use Livewire\WithPagination;
 
 #[Layout('layouts.collection')]
 class Images extends Component
 {
-    use WithPagination;
     use BulkImageActions;
 
     #[Url('tags', except:'')]
@@ -45,7 +33,7 @@ class Images extends Component
     /** A new search or filter: the grid asks for its list again (the browser listens for grid-reload). */
     public function filter()
     {
-        $this->dispatch('grid-reload', params: $this->gridParams());
+        $this->dispatch('grid-reload', params: $this->gridParams(), clearSelection: true);
     }
 
     /** What the grid sends to the list and cards endpoints. */
@@ -59,11 +47,6 @@ class Images extends Component
         // The grid reloads its own list; nothing is kept on the server.
         $this->dispatch('grid-reload', keepExtent: true, clearSelection: true);
     }
-    public function mount()
-    {
-
-    }
-
     public function render()
     {
         return view('livewire.collection.images', ['gridConfig' => [

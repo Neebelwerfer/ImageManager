@@ -5,7 +5,7 @@ import { CARD_CHUNK_SIZE, LOAD_AHEAD_PX, buildQuery, countToShow, firstVisibleIn
 
 /**
  * config = { listUrl, cardsUrl, params: { source, id?, tags?, view?, unsorted?, shared? }, thumbnailUrl: '/thumbnail/',
- *            imageUrl: '/images/' (the full-size picture), details?: false hides the round "i" }
+ *            imageUrl: '/images/' (the full-size picture), details?: false hides the round "i", alwaysSelect?: true makes every click a tick }
  * deps are for tests: fetch, storage, window-like (location, setTimeout), observer factory.
  */
 export default (config, deps = {}) => {
@@ -45,7 +45,7 @@ export default (config, deps = {}) => {
         singlePushed: false, // did opening Single view add a history entry (so closing it can go back)?
         loading: false,
         error: '',
-        selectMode: false,
+        selectMode: config.alwaysSelect === true, // Recently deleted: a card is always a tick box
         selected: {},
         selectedCount: 0,
 
@@ -324,6 +324,7 @@ export default (config, deps = {}) => {
         // ---------- selection ----------
 
         toggleSelectMode() {
+            if (config.alwaysSelect === true) return;
             this.selectMode = !this.selectMode;
             if (!this.selectMode) this.clearSelection();
         },

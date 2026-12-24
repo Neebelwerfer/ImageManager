@@ -10,9 +10,9 @@
         <button type="button"
                 class="relative block transition ease-in-out delay-75 image-card shadow-md shadow-black [@media(hover:hover)]:hover:scale-110"
                 :class="[card.owned ? 'border-line-strong' : 'border-teal-600', selected[card.uuid] ? 'bg-accent' : 'bg-black text-white border']"
-                x-on:click="activate(card)">
+                :title="card.hint" x-on:click="activate(card)">
             <img class="object-scale-down px-1 mt-1 image-card-thumb" loading="lazy" decoding="async" alt="" :src="thumbnailUrl(card.uuid)">
-            <span x-show="card.label" x-cloak class="absolute inset-x-0 bottom-0 px-1 text-xs text-left truncate border-t border-white/20 bg-black/70 text-white" data-testid="subfolder-label" :title="'In ' + card.label" x-text="card.label"></span>
+            <span x-show="card.label" x-cloak class="absolute inset-x-0 bottom-0 px-1 text-xs text-left truncate border-t border-white/20 bg-black/70 text-white" data-testid="subfolder-label" :title="card.hint ?? ('In ' + card.label)" x-text="card.label"></span>
         </button>
         {{-- Hover-only on a mouse screen, always visible on touch, 44 px on a phone. --}}
         <button type="button" x-show="config_details" x-cloak data-testid="card-details" title="Details" aria-label="Details"

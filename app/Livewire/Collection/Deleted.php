@@ -2,45 +2,39 @@
 
 namespace App\Livewire\Collection;
 
-use App\Models\Image;
 use App\Services\DeletedImageService;
 use Illuminate\Support\Facades\Auth;
-use Livewire\Attributes\Computed;
 use Livewire\Attributes\Layout;
 use Livewire\Component;
-use Livewire\WithPagination;
 
-/** M4: the owner's Recently deleted page. All rules live in DeletedImageService; this only shows and forwards. */
+/**
+ * M4/M10: the owner's Recently deleted page. All rules live in DeletedImageService; the cards come from the endless grid
+ * (ImageListService, source "deleted"), so this only forwards the ticked ids the browser sends and says what happened.
+ */
 #[Layout('layouts.collection')]
 class Deleted extends Component
 {
-    use WithPagination;
-
-    public const PAGE_SIZE = 50;
-
-    /** @var array<int, string> uuids ticked on this page (the browser toggles them, the service re-checks every one) */
-    public array $selected = [];
-
     /** Shown after a restore until dismissed: which album links were dropped. */
     public string $notice = '';
 
-    public function restore(): void
+    /** @param array<int, string> $uuids the ticked images (the browser holds the ticks; the service re-checks every id) */
+    public function restore(array $uuids = []): void
     {
-        $result = app(DeletedImageService::class)->restore(Auth::user(), $this->selected);
+        $result = app(DeletedImageService::class)->restore(Auth::user(), $uuids);
 
         $this->notice = $result['restored'] . ' ' . ($result['restored'] === 1 ? 'image' : 'images') . ' restored.';
         if ($result['dropped_albums'] !== []) {
             $this->notice .= ' Not put back in these folders, because you may no longer add images to them: ' . implode(', ', $result['dropped_albums']) . '.';
         }
-        $this->afterChange();
+        $this->afterChange($uuids);
     }
 
-    public function deleteNow(): void
+    public function deleteNow(array $uuids = []): void
     {
-        $count = app(DeletedImageService::class)->deleteNow(Auth::user(), $this->selected);
+        $count = app(DeletedImageService::class)->deleteNow(Auth::user(), $uuids);
 
         $this->notice = $count . ' ' . ($count === 1 ? 'image' : 'images') . ' deleted for good.';
-        $this->afterChange();
+        $this->afterChange($uuids);
     }
 
     public function dismissNotice(): void
@@ -48,47 +42,22 @@ class Deleted extends Component
         $this->notice = '';
     }
 
-    /** "Removed in 5 h" / "Removed in 40 min": how long until the scheduled purge may remove this image. Minutes up to an hour, then whole hours (never promises more time than is left). */
-    public static function timeLeftText(Image $image): string
+    private function afterChange(array $uuids): void
     {
-        $minutesLeft = now()->diffInMinutes($image->purgeableAt(), false);
-        if ($minutesLeft <= 0) {
-            return 'Removed within the hour';
+        if (count($uuids) > DeletedImageService::MAX_IDS_PER_ACTION) {
+            $this->notice .= ' At most ' . DeletedImageService::MAX_IDS_PER_ACTION . ' are handled at a time: select the rest and do it again.';
         }
-        if ($minutesLeft <= 60) {
-            return 'Removed in ' . (int) ceil($minutesLeft) . ' min';
-        }
-
-        // One minute of tolerance, so an image deleted a moment ago reads 24 h and not 23 h.
-        return 'Removed in ' . intdiv((int) floor($minutesLeft) + 1, 60) . ' h';
-    }
-
-    #[Computed]
-    public function images()
-    {
-        return app(DeletedImageService::class)->listFor(Auth::user())->paginate(self::PAGE_SIZE);
-    }
-
-    private function afterChange(): void
-    {
-        $this->selected = [];
-        // A page that just lost its last card must not stay on an empty page number. Count first and only then read the
-        // list: the list is cached for the request, so reading it before moving the page would keep the empty page.
-        $lastPage = max(1, (int) ceil(app(DeletedImageService::class)->listFor(Auth::user())->count() / self::PAGE_SIZE));
-        if ($this->getPage() > $lastPage) {
-            $this->setPage($lastPage);
-        }
-        unset($this->images);
-    }
-
-    /** A tick on another page would still count for Restore and Delete now; start every page with nothing selected. */
-    public function updatingPaginators(): void
-    {
-        $this->selected = [];
+        // The grid reloads its list (keeping how far it was drawn) and drops the ticks.
+        $this->dispatch('grid-reload', keepExtent: true, clearSelection: true);
     }
 
     public function render()
     {
-        return view('livewire.collection.deleted');
+        return view('livewire.collection.deleted', ['gridConfig' => [
+            'listUrl' => route('grid.list'), 'cardsUrl' => route('grid.cards'),
+            // The thumbnail route of this page is owner-only and the only one that serves deleted images.
+            'thumbnailUrl' => url('deleted-thumbnail') . '/',
+            'params' => ['source' => 'deleted'], 'details' => false, 'alwaysSelect' => true,
+        ]]);
     }
 }

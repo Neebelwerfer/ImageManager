@@ -7,6 +7,7 @@ use App\Models\Album;
 use App\Models\Image;
 use App\Models\User;
 use App\Services\AlbumService;
+use App\Services\DeletedImageService;
 use App\Support\Enums\AlbumRole;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Carbon;
@@ -49,26 +50,38 @@ class DeletedPageTest extends TestCase
         $this->actingAs($this->owner)->get(route('collection'))->assertOk()->assertSee(route('collection.deleted'), false);
     }
 
+    /** The ids the page's grid lists, and the cards it gets for them. */
+    private function listed(): array
+    {
+        return $this->actingAs($this->owner)->getJson(route('grid.list', ['source' => 'deleted']))->assertOk()->json();
+    }
+
     public function test_empty_state_and_the_one_day_line(): void
     {
         Livewire::actingAs($this->owner)->test(Deleted::class)
             ->assertSee('Nothing deleted recently.')
-            ->assertSee('removed for good after 1 day')
-            ->assertDontSee('Restore');
+            ->assertSee('removed for good after 1 day');
+        $this->assertSame(['ids' => [], 'total' => 0, 'truncated' => false], $this->listed());
     }
 
-    public function test_shows_only_my_deleted_images_with_time_left_and_owner_only_thumbnails(): void
+    public function test_the_grid_lists_only_my_deleted_images_with_time_left_and_owner_only_thumbnails(): void
     {
         $mine = $this->deletedImage($this->owner, 60);
         $theirs = $this->deletedImage(User::factory()->create(), 60);
-        Image::factory()->create(['owner_id' => $this->owner->id]);
+        $live = Image::factory()->create(['owner_id' => $this->owner->id]);
 
         $component = Livewire::actingAs($this->owner)->test(Deleted::class);
+        $config = $component->viewData('gridConfig');
 
-        $component->assertSee(route('deleted.thumbnail', $mine->uuid), false)
-            ->assertDontSee($theirs->uuid)
-            ->assertSee('Removed in 23 h');
-        $this->assertCount(1, $component->instance()->images);
+        $this->assertSame(url('deleted-thumbnail') . '/', $config['thumbnailUrl'], 'the owner-only thumbnail route');
+        $this->assertSame(['source' => 'deleted'], $config['params']);
+        $component->assertDontSee($theirs->uuid);
+        $this->assertSame([$mine->uuid], $this->listed()['ids']);
+
+        $cards = $this->getJson(route('grid.cards', ['source' => 'deleted', 'ids' => [$mine->uuid, $theirs->uuid, $live->uuid]]))->assertOk()->json('cards');
+        $this->assertCount(1, $cards);
+        $this->assertSame('Removed in 23 h', $cards[0]['label']);
+        $this->assertStringStartsWith('Deleted ', $cards[0]['hint']);
     }
 
     public function test_time_left_text_at_the_edges(): void
@@ -81,7 +94,7 @@ class DeletedPageTest extends TestCase
                 $image->delete();
                 Image::withTrashed()->whereKey($image->uuid)->update(['deleted_at' => now()->subDays(Image::SOFT_DELETE_GRACE_DAYS)->addSeconds($secondsLeft)]);
 
-                return Deleted::timeLeftText(Image::withTrashed()->find($image->uuid));
+                return DeletedImageService::timeLeftText(Image::withTrashed()->find($image->uuid));
             };
 
             $this->assertSame('Removed in 24 h', $secondsLeft($grace * 60));
@@ -97,54 +110,35 @@ class DeletedPageTest extends TestCase
         }
     }
 
-    public function test_emptying_the_last_page_steps_back_and_shows_the_images_that_are_left(): void
+    public function test_the_list_is_one_endless_list_newest_deletion_first_with_no_paging(): void
     {
-        foreach (range(1, Deleted::PAGE_SIZE + 10) as $i) {
-            Image::factory()->create(['owner_id' => $this->owner->id])->delete();
+        $oldest = $this->deletedImage($this->owner, 300);
+        foreach (range(1, 60) as $minutes) {
+            $this->deletedImage($this->owner, $minutes);
         }
+        $newest = $this->deletedImage($this->owner, 0);
 
-        $component = Livewire::actingAs($this->owner)->test(Deleted::class)->call('setPage', 2);
-        $pageTwo = $component->instance()->images->pluck('uuid')->all();
-        $this->assertCount(10, $pageTwo);
+        $list = $this->listed();
 
-        $component->set('selected', $pageTwo)->call('restore');
-
-        $this->assertSame(1, $component->instance()->getPage(), 'steps back to the last page that has images');
-        $this->assertCount(Deleted::PAGE_SIZE, $component->instance()->images->items());
-        $component->assertDontSee('Nothing deleted recently.');
-
-        // Same for Delete now, and for the very last image of everything.
-        $component->set('selected', $component->instance()->images->pluck('uuid')->all())->call('deleteNow');
-        $component->assertSee('Nothing deleted recently.');
-        $this->assertSame(1, $component->instance()->getPage());
+        $this->assertSame(62, $list['total']);
+        $this->assertSame($newest->uuid, $list['ids'][0]);
+        $this->assertSame($oldest->uuid, $list['ids'][61]);
+        Livewire::actingAs($this->owner)->test(Deleted::class)->assertDontSeeHtml('data-testid="pagination"');
     }
 
-    public function test_changing_page_clears_the_selection(): void
-    {
-        foreach (range(1, Deleted::PAGE_SIZE + 2) as $i) {
-            Image::factory()->create(['owner_id' => $this->owner->id])->delete();
-        }
-
-        $component = Livewire::actingAs($this->owner)->test(Deleted::class);
-        $component->set('selected', $component->instance()->images->pluck('uuid')->take(3)->all())
-            ->call('nextPage')
-            ->assertSet('selected', []);
-    }
-    public function test_restore_brings_selected_images_back_and_clears_the_selection(): void
+    public function test_restore_brings_selected_images_back_and_the_grid_reloads_without_ticks(): void
     {
         $a = $this->deletedImage($this->owner, 10);
         $b = $this->deletedImage($this->owner, 20);
 
         Livewire::actingAs($this->owner)->test(Deleted::class)
-            ->set('selected', [$a->uuid])
-            ->call('restore')
-            ->assertSet('selected', [])
+            ->call('restore', [$a->uuid])
             ->assertSee('1 image restored.')
-            ->assertSee(route('deleted.thumbnail', $b->uuid), false)
-            ->assertDontSee(route('deleted.thumbnail', $a->uuid), false);
+            ->assertDispatched('grid-reload', keepExtent: true, clearSelection: true);
 
         $this->assertNull(Image::onlyTrashed()->find($a->uuid));
         $this->assertNotNull(Image::onlyTrashed()->find($b->uuid));
+        $this->assertSame([$b->uuid], $this->listed()['ids']);
     }
 
     public function test_restore_names_the_albums_it_left_out(): void
@@ -160,8 +154,7 @@ class DeletedPageTest extends TestCase
         \DB::table('album_images')->insert(['album_id' => $sub->id, 'image_uuid' => $image->uuid, 'added_by' => $this->owner->id]);
 
         Livewire::actingAs($this->owner)->test(Deleted::class)
-            ->set('selected', [$image->uuid])
-            ->call('restore')
+            ->call('restore', [$image->uuid])
             ->assertSee('1 image restored.')
             ->assertSee('these folders, because you may no longer add images to them: Family / Holiday.')
             ->call('dismissNotice')
@@ -174,10 +167,9 @@ class DeletedPageTest extends TestCase
         $theirs = $this->deletedImage(User::factory()->create());
 
         Livewire::actingAs($this->owner)->test(Deleted::class)
-            ->set('selected', [$mine->uuid, $theirs->uuid, 'junk'])
-            ->call('deleteNow')
+            ->call('deleteNow', [$mine->uuid, $theirs->uuid, 'junk'])
             ->assertSee('1 image deleted for good.')
-            ->assertSet('selected', []);
+            ->assertDispatched('grid-reload');
 
         $this->assertNull(Image::withTrashed()->find($mine->uuid));
         $this->assertNotNull(Image::withTrashed()->find($theirs->uuid));
@@ -192,15 +184,11 @@ class DeletedPageTest extends TestCase
         $this->assertTrue(Image::withTrashed()->find($image->uuid)->trashed());
     }
 
-    public function test_paging_shows_fifty_per_page(): void
+    public function test_more_ids_than_one_action_handles_say_so(): void
     {
-        foreach (range(1, Deleted::PAGE_SIZE + 3) as $i) {
-            $image = Image::factory()->create(['owner_id' => $this->owner->id]);
-            $image->delete();
-        }
+        $ids = array_map(fn () => (string) \Illuminate\Support\Str::uuid(), range(1, DeletedImageService::MAX_IDS_PER_ACTION + 1));
 
-        $component = Livewire::actingAs($this->owner)->test(Deleted::class);
-        $this->assertCount(Deleted::PAGE_SIZE, $component->instance()->images->items());
-        $this->assertSame(Deleted::PAGE_SIZE + 3, $component->instance()->images->total());
+        Livewire::actingAs($this->owner)->test(Deleted::class)->call('deleteNow', $ids)
+            ->assertSee('At most ' . DeletedImageService::MAX_IDS_PER_ACTION . ' are handled at a time');
     }
 }

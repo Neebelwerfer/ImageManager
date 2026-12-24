@@ -1,7 +1,5 @@
-<div class="flex justify-center w-full h-full" x-data="{ selected: $wire.entangle('selected'), pageIds: @js($this->images->pluck('uuid')->all()),
-        toggle(id) { this.selected = this.selected.includes(id) ? this.selected.filter((s) => s !== id) : [...this.selected, id]; },
-        allSelected() { return this.pageIds.length > 0 && this.pageIds.every((id) => this.selected.includes(id)); },
-        toggleAll() { this.selected = this.allSelected() ? [] : [...this.pageIds]; } }">
+<div class="flex justify-center w-full h-full" x-data="imageGrid({{ \Illuminate\Support\Js::from($gridConfig) }})"
+     x-on:grid-reload.window="reload($event.detail?.params ?? null, { keepExtent: !!$event.detail?.keepExtent, clearSelection: !!$event.detail?.clearSelection })">
     <x-grid class="w-full md:w-10/12">
         <x-slot name="header">
             <div class="mx-3">
@@ -18,32 +16,17 @@
                     </div>
                 @endif
 
-                @if ($this->images->isNotEmpty())
-                    <div class="flex flex-row items-center gap-2">
-                        <x-button class="h-fit" type="button" x-on:click="toggleAll()" data-testid="deleted-select-all"><span x-text="allSelected() ? 'Deselect all' : 'Select all'"></span></x-button>
-                        <x-button class="h-fit" type="button" x-bind:disabled="selected.length === 0" wire:click="restore" data-testid="deleted-restore">Restore</x-button>
-                        <button type="button" class="p-1 mt-4 text-white bg-red-700 border rounded border-line-strong hover:bg-red-400 disabled:opacity-50" x-bind:disabled="selected.length === 0"
-                            wire:confirm="Delete the selected images for good? This cannot be undone." wire:click="deleteNow" data-testid="deleted-delete-now">Delete now</button>
-                        <span class="mt-4 text-sm" x-text="selected.length + ' selected'"></span>
-                    </div>
-                @endif
+                <div class="flex flex-row flex-wrap items-center gap-2" x-show="ids.length > 0" x-cloak>
+                    <x-tool-button type="button" x-show="!allSelected()" x-on:click="selectAllMatching()" data-testid="deleted-select-all"><span x-text="'Select all ' + ids.length"></span></x-tool-button>
+                    <x-tool-button type="button" x-show="allSelected()" x-on:click="clearSelection()" data-testid="deleted-deselect-all">Deselect all</x-tool-button>
+                    <x-tool-button type="button" x-bind:disabled="selectedCount === 0" x-on:click="$wire.restore(selectedUuids())" data-testid="deleted-restore">Restore</x-tool-button>
+                    <button type="button" class="px-3 text-sm text-white bg-red-700 border rounded h-11 md:h-8 border-line-strong hover:bg-red-400 disabled:opacity-50" x-bind:disabled="selectedCount === 0"
+                        x-on:click="if (window.confirm('Delete the selected images for good? This cannot be undone.')) $wire.deleteNow(selectedUuids())" data-testid="deleted-delete-now">Delete now</button>
+                    <span class="text-sm" data-testid="deleted-selected-count" x-text="selectedCount + ' selected'"></span>
+                </div>
             </div>
         </x-slot>
 
-        @forelse ($this->images as $image)
-            <button type="button" wire:key="deleted-{{ $image->uuid }}" data-testid="deleted-card"
-                class="relative transition ease-in-out shadow-md delay-75 shadow-black border-white/20"
-                style="width: 256px; height: 300px" x-on:click="toggle('{{ $image->uuid }}')"
-                :class="selected.includes('{{ $image->uuid }}') ? 'bg-blue-800 border' : 'bg-black text-white border'">
-                <img class="object-scale-down px-1 mt-1" style="width: 255px; height: 250px;" src="{{ route('deleted.thumbnail', $image->uuid) }}" alt="">
-                <div class="px-1 text-sm text-left">
-                    <div>Deleted {{ $image->deleted_at->diffForHumans() }}</div>
-                    <div data-testid="deleted-time-left">{{ \App\Livewire\Collection\Deleted::timeLeftText($image) }}</div>
-                </div>
-            </button>
-        @empty
-            <div class="col-span-full p-4" data-testid="deleted-empty" style="grid-column: 1 / -1">Nothing deleted recently.</div>
-        @endforelse
-        <div style="grid-column: 1 / -1">{{ $this->images->links('pagination.pages') }}</div>
+        <x-grid.endless-cards empty="Nothing deleted recently." />
     </x-grid>
 </div>
