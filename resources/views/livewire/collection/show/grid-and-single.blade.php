@@ -71,21 +71,21 @@
                                     <x-tool-button class="md:hidden" data-testid="phone-folders" wire:click="$dispatch('openModal', {component: 'modal.album.folder-browser', arguments: {folderId: {{ $collectionID }}}})">Select Folder</x-tool-button>
                                 @endif
                                 <x-grid.selection-bar />
-                                <x-tool-button x-on:click="openFirstVisible()" x-show="listReady && ids.length > 0" x-cloak data-testid="open-single">Single</x-tool-button>
+                                <x-tool-button x-on:click="openFirstVisible()" x-show="listReady && ids.length > 0" x-cloak data-testid="open-single">Single View</x-tool-button>
                                 <span class="ml-auto text-sm opacity-80" data-testid="grid-total" x-show="listReady" x-cloak x-text="total + (total === 1 ? ' image' : ' images')"></span>
                             </form>
                         </div>
                     </x-slot>
 
                     @if($this->showsSubfolderCards() && $this->subfolders->isNotEmpty())
-                        <h2 class="col-span-full text-lg font-semibold text-ink" data-testid="subfolders-heading">Subfolders</h2>
+                        <h2 class="text-lg font-semibold col-span-full text-ink" data-testid="subfolders-heading">Subfolders</h2>
                         @foreach ($this->subfolders->take(\App\Livewire\Collection\Show\Collection::SUBFOLDER_CARDS_MAX) as $subfolder)
                             <x-folder-card :album="$subfolder" wire:key="subfolder-{{ $subfolder->id }}" />
                         @endforeach
                         @if($this->subfolders->count() > \App\Livewire\Collection\Show\Collection::SUBFOLDER_CARDS_MAX)
-                            <div class="col-span-full text-sm opacity-70" data-testid="subfolders-more">Showing the first {{ \App\Livewire\Collection\Show\Collection::SUBFOLDER_CARDS_MAX }} of {{ $this->subfolderTotal() }} subfolders. The rest are in the folder tree.</div>
+                            <div class="text-sm col-span-full opacity-70" data-testid="subfolders-more">Showing the first {{ \App\Livewire\Collection\Show\Collection::SUBFOLDER_CARDS_MAX }} of {{ $this->subfolderTotal() }} subfolders. The rest are in the folder tree.</div>
                         @endif
-                        <h2 class="col-span-full text-lg font-semibold text-ink" data-testid="images-heading" x-show="ids.length > 0" x-cloak>Images</h2>
+                        <h2 class="text-lg font-semibold col-span-full text-ink" data-testid="images-heading" x-show="ids.length > 0" x-cloak>Images</h2>
                     @endif
                     <x-grid.endless-cards :empty="$this->emptyMessage()" />
                 </x-grid>

@@ -7,7 +7,7 @@
      x-on:keydown.left.window="onKey($event, 'previous')" x-on:keydown.right.window="onKey($event, 'next')" x-on:keydown.escape.window="onKey($event, 'close')"
      x-data="swipeNav()" x-on:touchstart.passive="touchStart($event)" x-on:touchend.passive="touchEnd($event, () => step(1), () => step(-1))">
     <div class="flex flex-row items-center justify-between gap-2 px-2 py-1 border-b border-white/20" x-show="singleChrome" data-testid="single-bar">
-        <button type="button" data-testid="single-close" class="px-3 text-sm text-white border rounded h-11 md:h-8 border-white/40 bg-white/10 hover:bg-white/20" x-on:click="closeSingle()">← Grid</button>
+        <button type="button" data-testid="single-close" class="px-3 text-sm text-white border rounded h-11 md:h-8 border-white/40 bg-white/10 hover:bg-white/20" x-on:click="closeSingle()">← Grid View</button>
         <span class="text-sm opacity-80" data-testid="single-counter" x-text="single === null ? '' : (single + 1) + ' / ' + ids.length"></span>
         <button type="button" data-testid="single-details" class="px-3 text-sm text-white border rounded h-11 md:h-8 border-white/40 bg-white/10 hover:bg-white/20" x-on:click="openDetails({ uuid: singleUuid() })">Details</button>
     </div>
