@@ -1,4 +1,6 @@
-<div class="flex justify-center w-full h-full" x-data="multiSelect($wire.entangle('selectedImages'))">
+<div class="flex justify-center w-full h-full" x-data="multiSelect($wire.entangle('selectedImages'))"
+     x-on:category-images-page.camel.window="applyCategory($event.detail?.selection)"
+     x-on:album-images-page.camel.window="applyAlbum($event.detail?.selection)">
     <x-grid class="w-full md:w-10/12">
         <x-slot name="header">
             <div>
@@ -29,8 +31,10 @@
                             </x-slot>
                             <x-slot name="content">
                                 <div class="flex flex-col mx-0.5">
-                                    <button class="p-1 bg-control border rounded border-line-strong  hover:bg-control-hover ">Change Category</button>
-                                    <button class="p-1 bg-control border rounded border-line-strong  hover:bg-control-hover ">Add To Folder</button>
+                                    <button type="button" data-testid="bulk-category" :disabled="selectedUuids().length === 0" class="p-1 bg-control border rounded border-line-strong  hover:bg-control-hover disabled:opacity-50"
+                                            x-on:click="$dispatch('modalOpen', {name: 'collection-selection', context: {type: 'category', noOption: true, event: 'ImagesPage'}})">Change Category</button>
+                                    <button type="button" data-testid="bulk-folder" :disabled="selectedUuids().length === 0" class="p-1 bg-control border rounded border-line-strong  hover:bg-control-hover disabled:opacity-50"
+                                            x-on:click="$dispatch('modalOpen', {name: 'collection-selection', context: {type: 'album', event: 'ImagesPage'}})">Add To Folder</button>
                                     <button class="p-1 text-white bg-red-700 border rounded border-line-strong hover:bg-red-400" wire:confirm='Are you sure you want to delete selected images?' wire:click='deleteSelected'>Delete</button>
                                 </div>
                             </x-slot>
@@ -46,4 +50,6 @@
         @endforeach
         <div style="grid-column: 1 / -1">{{ $this->images->links('pagination.pages') }}</div>
     </x-grid>
+    {{-- The picker for Change Category and Add To Folder (the same one the upload page uses). --}}
+    <livewire:modal.upload.collection-selection />
 </div>

@@ -1,0 +1,127 @@
+<?php
+
+namespace App\Services;
+
+use App\Models\Album;
+use App\Models\Image;
+use App\Models\ImageCategory;
+use App\Models\User;
+use Illuminate\Auth\Access\AuthorizationException;
+use Illuminate\Database\Eloquent\ModelNotFoundException;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Log;
+use Illuminate\Support\Str;
+use Throwable;
+
+/**
+ * One action on many images at once (Images page, M9 T9.2). It adds no rules of its own: category and folder rules
+ * stay in CategoryService and AlbumService, this class only loops and counts. Own, not deleted images only; everything
+ * else in the selection is counted as skipped. One transaction per image, so one failure does not undo the others.
+ */
+class BulkImageService
+{
+    public function __construct(private CategoryService $categories, private AlbumService $albums) {}
+
+    /**
+     * Sets one category on the images, or clears it when $categoryId is null.
+     * A category that is not the caller's is refused for the whole action (nothing changes).
+     * @param array<int, string> $uuids
+     * @return array{changed: int, unchanged: int, skipped: int, failed: int}
+     */
+    public function setCategory(User $user, array $uuids, ?int $categoryId): array
+    {
+        $category = null;
+        if ($categoryId !== null) {
+            $category = ImageCategory::owned($user->id)->find($categoryId)
+                ?? throw new ModelNotFoundException('Category not found');
+        }
+
+        return $this->each($user, $uuids, function (Image $image) use ($user, $category) {
+            if (($image->category_id ?? null) === $category?->id) {
+                return false;
+            }
+            if ($category === null) {
+                $this->categories->removeImage($user, $image);
+            } else {
+                $this->categories->addImage($user, $image, $category);
+            }
+
+            return true;
+        });
+    }
+
+    /**
+     * Adds the images to one folder (they stay in their other folders). The folder must be one the caller may add
+     * images to; otherwise the whole action is refused. An image already in the folder counts as unchanged.
+     * @param array<int, string> $uuids
+     * @return array{changed: int, unchanged: int, skipped: int, failed: int}
+     */
+    public function addToFolder(User $user, array $uuids, int $albumId): array
+    {
+        $album = Album::addableBy($user->id)->find($albumId);
+        if ($album === null) {
+            throw new AuthorizationException('You may not add images to this folder');
+        }
+
+        $alreadyThere = $album->images()->whereIn('images.uuid', array_filter($uuids, fn ($id) => is_string($id) && Str::isUuid($id)))->pluck('images.uuid')->flip();
+
+        return $this->each($user, $uuids, function (Image $image) use ($user, $album, $alreadyThere) {
+            if ($alreadyThere->has($image->uuid)) {
+                return false;
+            }
+            $this->albums->addImage($user, $image, $album);
+
+            return true;
+        });
+    }
+
+    /**
+     * A sentence for the toast: what happened, with the counts that are not zero.
+     * @param array{changed: int, unchanged: int, skipped: int, failed: int} $result
+     * @return array{message: string, kind: string}
+     */
+    public static function summary(array $result, string $doneText, string $unchangedText): array
+    {
+        $images = fn (int $n) => $n . ' ' . ($n === 1 ? 'image' : 'images');
+        $parts = [];
+        if ($result['changed'] > 0) {
+            $parts[] = $images($result['changed']) . ' ' . $doneText;
+        }
+        if ($result['unchanged'] > 0) {
+            $parts[] = $images($result['unchanged']) . ' ' . $unchangedText;
+        }
+        if ($result['skipped'] > 0) {
+            $parts[] = $result['skipped'] . ' skipped (not yours, or deleted)';
+        }
+        if ($result['failed'] > 0) {
+            $parts[] = $result['failed'] . ' failed';
+        }
+
+        return [
+            'message' => $parts === [] ? 'Nothing was selected.' : implode('. ', $parts) . '.',
+            'kind' => $result['failed'] > 0 ? 'error' : ($result['changed'] > 0 ? 'success' : 'info'),
+        ];
+    }
+
+    /** @return array{changed: int, unchanged: int, skipped: int, failed: int} */
+    private function each(User $user, array $uuids, callable $apply): array
+    {
+        // Anything that is not a uuid cannot be an image of mine (and would make Postgres refuse the query).
+        $requested = array_values(array_unique(array_filter($uuids, 'is_string')));
+        $uuids = array_values(array_filter($requested, fn ($id) => Str::isUuid($id)));
+        $images = Image::ownedBy($user->id)->whereIn('uuid', $uuids)->get();
+        $result = ['changed' => 0, 'unchanged' => 0, 'skipped' => count($requested) - $images->count(), 'failed' => 0];
+
+        foreach ($images as $image) {
+            try {
+                $changed = DB::transaction(fn () => $apply($image));
+                $result[$changed ? 'changed' : 'unchanged']++;
+            } catch (Throwable $e) {
+                $result['failed']++;
+                Log::warning('Bulk image action failed for one image', ['uuid' => $image->uuid, 'error' => $e->getMessage()]);
+            }
+        }
+
+        return $result;
+    }
+}

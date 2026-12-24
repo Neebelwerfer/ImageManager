@@ -5,8 +5,11 @@ namespace App\Livewire\Collection;
 use App\Component\CollectionView;
 use App\Models\Image;
 use App\Models\Tags;
+use App\Services\BulkImageService;
 use App\Services\ImageService;
 use Exception;
+use Illuminate\Auth\Access\AuthorizationException;
+use Illuminate\Database\Eloquent\ModelNotFoundException;
 use Illuminate\Support\Facades\Auth;
 use Livewire\Attributes\Computed;
 use Livewire\Attributes\Layout;
@@ -38,26 +41,52 @@ class Images extends Component
     public $editMode = false;
     public $selectedImages = [];
 
-    public function addSelectedToCategory()
+    /**
+     * Category for every given image of mine (the page sends the ticked ones); null clears it. The result goes to a toast.
+     * The ids come from the browser, so the service checks each one again.
+     */
+    public function setCategoryOfSelected(array $uuids, ?int $categoryId = null)
     {
-        foreach($this->selectedImages as $uuid => $selected)
-        {
-            if(!$selected) continue;
-
-            $image = Image::ownedBy(Auth::id())->find($uuid);
+        if ($uuids === []) {
+            return $this->toast('Select some images first.', 'info');
         }
+
+        try {
+            $result = app(BulkImageService::class)->setCategory(Auth::user(), $uuids, $categoryId);
+        } catch (ModelNotFoundException) {
+            return $this->toast('That category was not found.', 'error');
+        }
+
+        $summary = BulkImageService::summary($result, $categoryId === null ? 'now have no category' : 'moved to the category', 'already like that');
+        $this->finishBulkAction($summary);
     }
 
-    public function addSelectedToAlbum()
+    /** Adds every selected image of mine to one folder; they stay in their other folders. */
+    public function addSelectedToFolder(array $uuids, int $albumId)
     {
-        foreach($this->selectedImages as $uuid => $selected)
-        {
-            if(!$selected) continue;
-
-            $image = Image::ownedBy(Auth::id())->find($uuid);
+        if ($uuids === []) {
+            return $this->toast('Select some images first.', 'info');
         }
+
+        try {
+            $result = app(BulkImageService::class)->addToFolder(Auth::user(), $uuids, $albumId);
+        } catch (AuthorizationException) {
+            return $this->toast('You may not add images to that folder.', 'error');
+        }
+
+        $this->finishBulkAction(BulkImageService::summary($result, 'added to the folder', 'already in the folder'));
     }
 
+    private function finishBulkAction(array $summary): void
+    {
+        $this->selectedImages = array_map(fn () => false, $this->selectedImages);
+        $this->toast($summary['message'], $summary['kind']);
+    }
+
+    private function toast(string $message, string $kind): void
+    {
+        $this->dispatch('toast', message: $message, kind: $kind);
+    }
     public function deleteSelected()
     {
         $countNotDeleted = 0;

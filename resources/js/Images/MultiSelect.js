@@ -1,6 +1,7 @@
 export default (selectedImagesArray) => ({
     selectedImages: selectedImagesArray,
     selected: 0,
+    allSelected: false, // read by the Select All / Deselect All buttons before anything was ticked
 
     selectAll(select)
     {
@@ -35,6 +36,28 @@ export default (selectedImagesArray) => ({
         {
             action();
         }
+    },
+
+    // The ticked images, for the bulk actions (Options menu). The server checks every id again.
+    selectedUuids()
+    {
+        return Object.keys(this.selectedImages).filter((uuid) => this.selectedImages[uuid]);
+    },
+
+    // The pickers answer with the chosen entry; an empty answer from the category picker means "None".
+    applyCategory(selection)
+    {
+        const uuids = this.selectedUuids();
+        if(uuids.length === 0) return;
+        const id = selection && selection.id ? Number(selection.id) : null;
+        this.$wire.setCategoryOfSelected(uuids, id);
+    },
+
+    applyAlbum(selection)
+    {
+        const uuids = this.selectedUuids();
+        if(uuids.length === 0 || !selection || !selection.id) return;
+        this.$wire.addSelectedToFolder(uuids, Number(selection.id));
     },
 
     isAllSelected(){

@@ -7,6 +7,7 @@ import folderPicker from './Images/FolderPicker';
 import MultiSelect from './Images/MultiSelect';
 import UploadPage from './Images/UploadPage';
 import Modal from './Images/Modal';
+import { toastArea } from './Images/Toast';
 import ModalManagement from './Images/ModalManagement';
 
 document.addEventListener('livewire:navigated', () => {
@@ -25,7 +26,8 @@ document.addEventListener('livewire:init', () => {
     Alpine.data('folderPicker', folderPicker);
     Alpine.data('multiSelect', MultiSelect);
     Alpine.data('uploadPage', UploadPage)
-    Alpine.data('modal', Modal)
+    Alpine.data('modal', Modal);
+    Alpine.data('toastArea', toastArea);
 });
 
 Livewire.start()

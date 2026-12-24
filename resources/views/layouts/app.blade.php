@@ -45,6 +45,15 @@
     </div>
 
     <div x-data class="fixed top-0 left-0 w-full h-full origin-center bg-black/40 {{ $attributes->get('class') }}" x-show="$store.modalManagement.currentLevel > -1"></div>
+    {{-- Messages from the server or the page (see resources/js/Images/Toast.js). Inline position: the old simple-modal
+         teleports into the first `body div.fixed`, so no other overlay may use the class `fixed`. --}}
+    <div x-data="toastArea" x-on:toast.window="add($event.detail)" class="inset-x-0 flex flex-col items-center gap-2 px-3 pointer-events-none bottom-6" style="position: fixed; z-index: 60" data-testid="toast-area">
+        <template x-for="toast in toasts" :key="toast.id">
+            <div role="status" aria-live="polite" x-on:click="dismiss(toast.id)" data-testid="toast" x-bind:data-kind="toast.kind"
+                 class="max-w-md px-4 py-2 text-sm border rounded shadow-lg pointer-events-auto cursor-pointer bg-panel text-ink border-line-strong"
+                 x-bind:class="toast.kind === 'error' ? '!border-red-700 border-l-4' : (toast.kind === 'success' ? '!border-green-700 border-l-4' : '')" x-text="toast.message"></div>
+        </template>
+    </div>
     @livewire('wire-elements-modal')
     @livewireScriptConfig
 </body>

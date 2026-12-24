@@ -14,10 +14,11 @@ export default {
     },
 
     isActive(modal) {
-        return modal.name === this.modals[this.currentLevel].name;
+        return this.currentLevel > -1 && modal.name === this.modals[this.currentLevel].name;
     },
 
     closeActiveModal() {
+        if(this.currentLevel < 0) return;
         this.modals.pop();
         this.currentLevel -= 1;
         if(this.currentLevel > -1)
