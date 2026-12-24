@@ -19,7 +19,9 @@
     </x-slot>
     @endif
 
-    <div class="relative flex flex-col h-full" x-data="multiSelect($wire.entangle('selectedImages'))">
+    <div class="relative flex flex-col h-full" x-data="multiSelect($wire.entangle('selectedImages'))"
+         x-on:category-images-page.camel.window="applyCategory($event.detail?.selection)"
+         x-on:album-images-page.camel.window="applyAlbum($event.detail?.selection)">
         {{-- One top row: Back on the left, Grid | Single in the middle, the folder's own button (and Details in single mode) on the right. Search and selecting sit right above the grid. --}}
         <div class="grid items-center w-full grid-cols-[1fr_auto_1fr] gap-2 px-4 pt-2 pb-2 mx-auto md:w-10/12" data-testid="toolbar-images">
             <div class="flex justify-start">
@@ -78,9 +80,11 @@
                                         </x-slot>
                                         <x-slot name="content">
                                             <div class="flex flex-col mx-0.5">
-                                                <button class="p-1 bg-control border rounded border-line-strong  hover:bg-control-hover ">Add To Category</button>
-                                                <button class="p-1 bg-control border rounded border-line-strong  hover:bg-control-hover ">Add To Folder</button>
-                                                <button class="p-1 text-white bg-red-700 border rounded border-line-strong hover:bg-red-400" wire:confirm='Are you sure you want to delete selected images?' wire:click='deleteSelected'>Delete</button>
+                                                <button type="button" data-testid="bulk-category" :disabled="selectedUuids().length === 0" class="p-1 bg-control border rounded border-line-strong  hover:bg-control-hover disabled:opacity-50"
+                                                        x-on:click="$dispatch('modalOpen', {name: 'collection-selection', context: {type: 'category', noOption: true, event: 'ImagesPage'}})">Change Category</button>
+                                                <button type="button" data-testid="bulk-folder" :disabled="selectedUuids().length === 0" class="p-1 bg-control border rounded border-line-strong  hover:bg-control-hover disabled:opacity-50"
+                                                        x-on:click="$dispatch('modalOpen', {name: 'collection-selection', context: {type: 'album', event: 'ImagesPage'}})">Add To Folder</button>
+                                                <button type="button" data-testid="bulk-delete" :disabled="selectedUuids().length === 0" class="p-1 text-white bg-red-700 border rounded border-line-strong hover:bg-red-400 disabled:opacity-50" x-on:click="confirm('Delete the selected images? Only your own images are deleted. They stay in Recently deleted for a day.') && $wire.deleteSelected(selectedUuids())">Delete</button>
                                             </div>
                                         </x-slot>
                                     </x-dropdown>
@@ -125,6 +129,9 @@
                 </x-grid>
             </div>
         </div>
+
+        {{-- The picker for Change Category and Add To Folder (the same one the upload page uses). --}}
+        <livewire:modal.upload.collection-selection />
 
         <div :class="!gridView ? '' : 'collapse'" class="h-full">
             <button wire:click="previousImage" class="absolute z-30 left-0 w-12 md:w-20 h-full @if(!$this->gotPrevious()) bg-control text-ink opacity-50 @else bg-page text-ink hover:bg-control-hover @endif border-l border-y"><</button>

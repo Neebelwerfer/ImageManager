@@ -2,6 +2,7 @@
 
 namespace App\Livewire\Collection\Show;
 
+use App\Livewire\Concerns\BulkImageActions;
 use App\Models\Image;
 use App\Component\CollectionView;
 use App\Models\Album;
@@ -22,6 +23,8 @@ use Livewire\Attributes\Url;
 #[Layout('layouts.collection')]
 class Collection extends CollectionView
 {
+    use BulkImageActions;
+
     public $minRating = 0;
 
     // What a folder page lists: only the images filed in this folder ('folder', the default) or also everything below it

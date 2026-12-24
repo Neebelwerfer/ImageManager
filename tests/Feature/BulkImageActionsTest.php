@@ -245,4 +245,76 @@ class BulkImageActionsTest extends TestCase
             ->assertSee('data-testid="toast-area"', false)
             ->assertSee('collection-selection');
     }
-}
+
+    // ---- the same Options menu on the folder and category pages
+
+    private function folderPageFor(Album $folder)
+    {
+        return Livewire::actingAs($this->me)->test(\App\Livewire\Collection\Show\Collection::class, ['collectionType' => 'albums', 'collectionID' => $folder->id]);
+    }
+
+    public function test_the_folder_page_sets_a_category_and_adds_to_a_folder_like_the_images_page(): void
+    {
+        [$a, $b] = $this->myImages(2);
+        $home = app(AlbumService::class)->createRoot($this->me, 'Home');
+        $target = app(AlbumService::class)->createRoot($this->me, 'Target');
+        app(AlbumService::class)->addImage($this->me, $a, $home);
+        app(AlbumService::class)->addImage($this->me, $b, $home);
+        $category = ImageCategory::factory()->create(['owner_id' => $this->me->id]);
+
+        $this->folderPageFor($home)
+            ->call('setCategoryOfSelected', [$a->uuid], $category->id)->assertDispatched('toast', message: '1 image moved to the category.', kind: 'success')
+            ->call('addSelectedToFolder', [$a->uuid, $b->uuid], $target->id)->assertDispatched('toast', message: '2 images added to the folder.', kind: 'success');
+
+        $this->assertSame($category->id, $a->fresh()->category_id);
+        $this->assertNull($b->fresh()->category_id);
+        $this->assertSame(2, $target->images()->count());
+    }
+
+    public function test_delete_moves_only_my_ticked_images_to_recently_deleted_and_says_what_stayed(): void
+    {
+        [$mine, $untouched] = $this->myImages(2);
+        $folder = app(AlbumService::class)->createRoot($this->other, 'Shared');
+        $theirs = Image::factory()->create(['owner_id' => $this->other->id]);
+        app(AlbumService::class)->addImage($this->other, $theirs, $folder);
+        app(AlbumService::class)->share($this->other, $folder, $this->me, AlbumRole::Contributor);
+        app(AlbumService::class)->addImage($this->me, $mine, $folder);
+
+        $this->folderPageFor($folder)
+            ->call('deleteSelected', [$mine->uuid, $theirs->uuid, 'not-a-uuid'])
+            ->assertDispatched('toast', message: '1 image moved to Recently deleted. 1 was not yours and stayed.', kind: 'info');
+
+        $this->assertSoftDeleted('images', ['uuid' => $mine->uuid]);
+        $this->assertNotSoftDeleted('images', ['uuid' => $theirs->uuid]);
+        $this->assertNotSoftDeleted('images', ['uuid' => $untouched->uuid]);
+    }
+
+    public function test_delete_with_nothing_ticked_says_so_on_both_pages(): void
+    {
+        [$a] = $this->myImages(1);
+        $folder = app(AlbumService::class)->createRoot($this->me, 'Home');
+
+        $this->folderPageFor($folder)->call('deleteSelected', [])->assertDispatched('toast', message: 'Select some images first.', kind: 'info');
+        Livewire::actingAs($this->me)->test(Images::class)->call('deleteSelected', [])->assertDispatched('toast', message: 'Select some images first.', kind: 'info');
+        $this->assertNotSoftDeleted('images', ['uuid' => $a->uuid]);
+    }
+
+    public function test_the_images_page_delete_works_with_the_given_ids(): void
+    {
+        [$a, $b] = $this->myImages(2);
+
+        Livewire::actingAs($this->me)->test(Images::class)->call('deleteSelected', [$a->uuid])
+            ->assertDispatched('toast', message: '1 image moved to Recently deleted.', kind: 'success');
+
+        $this->assertSoftDeleted('images', ['uuid' => $a->uuid]);
+        $this->assertNotSoftDeleted('images', ['uuid' => $b->uuid]);
+    }
+
+    public function test_the_folder_page_has_the_options_buttons_and_the_picker(): void
+    {
+        $folder = app(AlbumService::class)->createRoot($this->me, 'Home');
+
+        $this->actingAs($this->me)->get(route('collection.type.show', ['albums', $folder->id]))->assertOk()
+            ->assertSee('data-testid="bulk-category"', false)->assertSee('data-testid="bulk-folder"', false)
+            ->assertSee('data-testid="bulk-delete"', false)->assertSee('collection-selection');
+    }}

@@ -35,7 +35,7 @@
                                             x-on:click="$dispatch('modalOpen', {name: 'collection-selection', context: {type: 'category', noOption: true, event: 'ImagesPage'}})">Change Category</button>
                                     <button type="button" data-testid="bulk-folder" :disabled="selectedUuids().length === 0" class="p-1 bg-control border rounded border-line-strong  hover:bg-control-hover disabled:opacity-50"
                                             x-on:click="$dispatch('modalOpen', {name: 'collection-selection', context: {type: 'album', event: 'ImagesPage'}})">Add To Folder</button>
-                                    <button class="p-1 text-white bg-red-700 border rounded border-line-strong hover:bg-red-400" wire:confirm='Are you sure you want to delete selected images?' wire:click='deleteSelected'>Delete</button>
+                                    <button type="button" data-testid="bulk-delete" :disabled="selectedUuids().length === 0" class="p-1 text-white bg-red-700 border rounded border-line-strong hover:bg-red-400 disabled:opacity-50" x-on:click="confirm('Delete the selected images? Only your own images are deleted. They stay in Recently deleted for a day.') && $wire.deleteSelected(selectedUuids())">Delete</button>
                                 </div>
                             </x-slot>
                         </x-dropdown>
