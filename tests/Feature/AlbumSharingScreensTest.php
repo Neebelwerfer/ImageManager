@@ -82,11 +82,15 @@ class AlbumSharingScreensTest extends TestCase
     {
         $mine = Image::factory()->create(['owner_id' => $this->sharee->id]);
 
+        // The page tells the grid which list to ask for; the list endpoint answers with the ids.
         $page = Livewire::actingAs($this->sharee)->test(ImagesPage::class);
-        $this->assertSame([$mine->uuid], collect($page->instance()->images()->items())->pluck('uuid')->all());
+        $this->assertFalse($page->viewData('gridConfig')['params']['shared']);
+        $this->actingAs($this->sharee)->getJson(route('grid.list', $page->viewData('gridConfig')['params']))->assertJson(['ids' => [$mine->uuid]]);
 
         $page->set('includeShared', true);
-        $this->assertEqualsCanonicalizing([$mine->uuid, $this->shared->uuid], collect($page->instance()->images()->items())->pluck('uuid')->all());
+        $params = $page->viewData('gridConfig')['params'];
+        $this->assertTrue($params['shared']);
+        $this->assertEqualsCanonicalizing([$mine->uuid, $this->shared->uuid], $this->actingAs($this->sharee)->getJson(route('grid.list', $params))->json('ids'));
     }
 
     public function test_details_is_read_only_for_a_sharee_and_shows_the_owner(): void
@@ -196,7 +200,7 @@ class AlbumSharingScreensTest extends TestCase
     {
         $this->shared->tags()->attach(Tags::factory()->create(['name' => 'landscape']), ['added_by' => $this->owner->id]);
         $page = Livewire::actingAs($this->sharee)->test(ImagesPage::class)->set('includeShared', true)->set('tags', 'land');
-        $this->assertSame([$this->shared->uuid], collect($page->instance()->images()->items())->pluck('uuid')->all());
+        $this->actingAs($this->sharee)->getJson(route('grid.list', $page->viewData('gridConfig')['params']))->assertJson(['ids' => [$this->shared->uuid]]);
     }
 
     public function test_participants_modal_invite_change_remove(): void

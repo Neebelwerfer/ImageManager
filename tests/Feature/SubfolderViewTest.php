@@ -290,13 +290,13 @@ class SubfolderViewTest extends TestCase
         $this->assertSame([], $page->get('selectedImages'), 'images no longer listed are not ticked');
     }
 
-    public function test_the_lists_have_a_fixed_order_so_pages_never_repeat_or_skip(): void
+    public function test_the_lists_are_newest_first_with_a_fixed_order_so_pages_never_repeat_or_skip(): void
     {
         $images = collect(range(1, 5))->map(fn () => $this->image($this->family));
         // Two share a time (ties go by id), the others are out of insertion order.
         $times = ['2026-01-03 10:00:00', '2026-01-01 10:00:00', '2026-01-02 10:00:00', '2026-01-02 10:00:00', '2026-01-04 10:00:00'];
         $images->each(fn ($image, $i) => $image->forceFill(['created_at' => $times[$i]])->saveQuietly());
-        $expected = Image::whereIn('uuid', $images->pluck('uuid'))->orderBy('created_at')->orderBy('uuid')->pluck('uuid')->all();
+        $expected = Image::whereIn('uuid', $images->pluck('uuid'))->orderByDesc('created_at')->orderByDesc('uuid')->pluck('uuid')->all();
 
         $this->assertSame($expected, $this->uuids($this->page($this->owner, $this->family)));
         $this->assertSame($expected, $this->uuids($this->page($this->owner, $this->family, 'all')));

@@ -12,7 +12,7 @@ use Illuminate\Support\Str;
 
 /**
  * The Options menu of the image grids (Images page, folder and category pages): category, folder and delete for the ticked
- * images. The page needs `$selectedImages` and `updateImages()`; every id is checked again by the service.
+ * images. The page needs `updateImages()` (the grid reloads its list; ticks live in the browser); every id is checked again by the service.
  */
 trait BulkImageActions
 {
@@ -54,8 +54,8 @@ trait BulkImageActions
 
     protected function finishBulkAction(array $summary): void
     {
-        $this->selectedImages = array_map(fn () => false, $this->selectedImages);
         $this->toast($summary['message'], $summary['kind']);
+        $this->updateImages();
     }
 
     protected function toast(string $message, string $kind): void
@@ -74,7 +74,6 @@ trait BulkImageActions
             if($image !== null && $imageService->canDeleteImage(Auth::user(), $image))
             {
                 $imageService->deleteImage($image);
-                unset($this->selectedImages[$uuid]);
                 $deleted++;
             }
             else

@@ -1,6 +1,6 @@
 <div class="relative flex flex-col flex-grow h-full">
     <div class="flex flex-row items-center justify-between w-full px-4 pt-3">
-        <a href="{{ route('collection') }}" wire:navigate class="px-2 py-1 border rounded bg-control  hover:bg-control-hover ">Back</a>
+        <a href="{{ route('collection') }}" wire:navigate data-keep-place class="px-2 py-1 border rounded bg-control  hover:bg-control-hover ">Back</a>
         <x-button class="!mt-0 px-2" wire:click="$dispatch('openModal', {component: 'modal.image.details', arguments: {imageUuid: '{{ $image->uuid }}'}})">Details</x-button>
     </div>
     <div class="flex justify-center w-full">

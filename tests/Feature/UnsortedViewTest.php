@@ -27,12 +27,12 @@ class UnsortedViewTest extends TestCase
         $othersLoose = Image::factory()->create(['owner_id' => $other->id]);
 
         $component = Livewire::actingAs($me)->test(Images::class)->set('unsorted', true);
-        $uuids = $component->instance()->images()->pluck('uuid')->all();
+        $uuids = $this->actingAs($me)->getJson(route('grid.list', $component->viewData('gridConfig')['params']))->json('ids');
 
         $this->assertSame([$loose->uuid], $uuids);
         $this->assertNotContains($othersLoose->uuid, $uuids);
 
-        $all = Livewire::actingAs($me)->test(Images::class)->instance()->images()->pluck('uuid')->all();
+        $all = $this->actingAs($me)->getJson(route('grid.list', Livewire::actingAs($me)->test(Images::class)->viewData('gridConfig')['params']))->json('ids');
         $this->assertEqualsCanonicalizing([$loose->uuid, $inAlbum->uuid], $all);
     }
 }

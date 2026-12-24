@@ -15,6 +15,9 @@ use Illuminate\Support\Str;
 
 class ImageController extends Controller
 {
+    /** How long a browser may keep a thumbnail without asking again (one day). */
+    private const THUMBNAIL_BROWSER_CACHE_SECONDS = 86400;
+
     private ImageService $ImageService;
 
     public function __construct()
@@ -74,7 +77,8 @@ class ImageController extends Controller
             $data = Cache::remember('thumbnail-' . $image->uuid, 3600, function () use ($image) {
                 return Crypt::decryptString(file_get_contents(storage_path('app/' . $image->getThumbnailPath())));
             });
-            return response()->make($data, 200, ['Content-Type' => 'image/webp;base64']);
+            // A thumbnail never changes for its uuid, so the browser may keep it: scrolling back must not decrypt it again.
+            return response()->make($data, 200, ['Content-Type' => 'image/webp;base64', 'Cache-Control' => 'private, max-age=' . self::THUMBNAIL_BROWSER_CACHE_SECONDS]);
         } catch (Exception $e) {
             return response()->noContent('404', ['m' => $e->getMessage()]);
         }

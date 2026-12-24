@@ -7,6 +7,7 @@ use App\Livewire\Concerns\BulkImageActions;
 use App\Models\Image;
 use App\Models\Tags;
 use App\Services\BulkImageService;
+use App\Services\ImageListService;
 use App\Services\ImageService;
 use Exception;
 use Illuminate\Auth\Access\AuthorizationException;
@@ -40,37 +41,24 @@ class Images extends Component
     public $showOptions = false;
     public $collection;
 
-    public $editMode = false;
-    public $selectedImages = [];
 
+    /** A new search or filter: the grid asks for its list again (the browser listens for grid-reload). */
     public function filter()
     {
-        $this->updateImages();
+        $this->dispatch('grid-reload', params: $this->gridParams());
+    }
+
+    /** What the grid sends to the list and cards endpoints. */
+    private function gridParams(): array
+    {
+        return ['source' => 'images', 'tags' => trim((string) $this->tags), 'unsorted' => $this->unsorted, 'shared' => $this->includeShared];
     }
 
     public function updateImages()
     {
-        unset($this->images);
+        // The grid reloads its own list; nothing is kept on the server.
+        $this->dispatch('grid-reload', keepExtent: true, clearSelection: true);
     }
-
-    #[Computed()]
-    public function images()
-    {
-        $query = $this->includeShared ? Image::visibleTo(Auth::id()) : Image::ownedBy(Auth::id());
-        if($this->unsorted) {
-            $query->whereDoesntHave('albums');
-        }
-        $images = Tags::sortTags($query, $this->tags)->orderBy('images.created_at')->orderBy('images.uuid')->paginate(20);
-
-        $this->selectedImages = [];
-        foreach($images->items() as $image)
-        {
-            $this->selectedImages[$image->uuid] = false;
-        }
-
-        return $images;
-    }
-
     public function mount()
     {
 
@@ -78,6 +66,9 @@ class Images extends Component
 
     public function render()
     {
-        return view('livewire.collection.images');
+        return view('livewire.collection.images', ['gridConfig' => [
+            'listUrl' => route('grid.list'), 'cardsUrl' => route('grid.cards'), 'thumbnailUrl' => url('thumbnail') . '/',
+            'params' => $this->gridParams(),
+        ]]);
     }
 }

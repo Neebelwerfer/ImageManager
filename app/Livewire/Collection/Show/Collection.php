@@ -7,6 +7,7 @@ use App\Models\Image;
 use App\Component\CollectionView;
 use App\Models\Album;
 use App\Services\AlbumService;
+use App\Services\ImageListService;
 use App\Services\ImageAccess;
 use App\Support\Enums\AlbumAbility;
 use App\Support\Enums\AlbumRole;
@@ -216,27 +217,16 @@ class Collection extends CollectionView
     #[Computed()]
     public function images()
     {
+        $lists = app(ImageListService::class);
         if($this->collectionType == 'categories') {
-            $query = Image::ownedBy(Auth::id())->whereHas('category', function ($query) {
-                $query->where('category_id', $this->collectionID);
-            });
-
-            $images = Tags::sortTags($query, $this->tags)->orderBy('images.created_at')->orderBy('images.uuid')->paginate(20);
+            $query = $lists->forCategory(Auth::user(), (int) $this->collectionID, (string) $this->tags);
         }
-        else if($this->collectionType == 'albums') {
+        else {
             // Browsing: the images filed in this folder itself, or also those below it in the "with subfolders" view. A search
             // always looks in this folder and everything below it.
-            $album = $this->album;
-            abort_if($album === null, 404);
-            $folderIds = $this->listsSubfolderImages()
-                ? app(AlbumService::class)->idsInTree(Auth::user(), $album)
-                : [$album->id];
-            $query = Image::visibleTo(Auth::id())->whereHas('albums', function ($query) use ($folderIds) {
-                $query->whereIn('albums.id', $folderIds);
-            });
-
-            $images = Tags::sortTags($query, $this->tags)->orderBy('images.created_at')->orderBy('images.uuid')->paginate(20);
+            $query = $lists->forFolder(Auth::user(), (int) $this->collectionID, $this->listsSubfolderImages(), (string) $this->tags);
         }
+        $images = $query->paginate(20);
 
         // Only the images on screen can be ticked: ticks from another page, view or search must not stay behind as targets of a bulk action.
         $this->selectedImages = [];

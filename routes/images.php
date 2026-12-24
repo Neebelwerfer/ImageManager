@@ -1,6 +1,7 @@
 <?php
 
 use App\Http\Controllers\ImageController;
+use App\Http\Controllers\ImageGridController;
 use App\Livewire\Collection;
 use App\Livewire\Collection\Albums as CollectionAlbums;
 use App\Livewire\Collection\Categories as CollectionCategories;
@@ -26,6 +27,8 @@ Route::middleware(['auth'])->group(function () {
 
     Route::get('images/{image}', [ImageController::class, 'getImage']);
     Route::get('thumbnail/{thumbnail}', [ImageController::class, 'getThumbnail']);
+    Route::get('grid/list', [ImageGridController::class, 'list'])->name('grid.list');
+    Route::get('grid/cards', [ImageGridController::class, 'cards'])->name('grid.cards');
     Route::get('deleted-thumbnail/{uuid}', [ImageController::class, 'getDeletedThumbnail'])
         ->name('deleted.thumbnail');
 
