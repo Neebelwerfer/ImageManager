@@ -1,7 +1,7 @@
 @props(['phoneOneColumn' => false])
 <div {{ $attributes->merge(['class' => 'flex flex-col']) }}>
     @if(isset($header))
-        <div class="flex flex-col justify-center p-2">
+        <div class="flex flex-col justify-center p-2 sticky top-0 z-20 bg-page border-b border-line" data-testid="grid-header" data-grid-header>
             {{ $header }}
         </div>
     @endif

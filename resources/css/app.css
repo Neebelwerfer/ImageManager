@@ -91,3 +91,7 @@
         opacity: 1;
     }
 }
+
+/* Phone: the sticky toolbar of a grid slides away while scrolling down (see Images/StickyHeader.js). */
+[data-grid-header] { transition: transform 0.2s ease; }
+[data-grid-header].grid-header-hidden { transform: translateY(-100%); }
