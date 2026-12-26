@@ -35,7 +35,6 @@ class AlbumSharingScreensTest extends TestCase
     protected function setUp(): void
     {
         parent::setUp();
-        $this->withoutVite();
         [$this->owner, $this->sharee, $this->stranger] = User::factory()->count(3)->create()->all();
         $this->album = Album::factory()->create(['owner_id' => $this->owner->id, 'name' => 'Holiday']);
         $this->shared = Image::factory()->create(['owner_id' => $this->owner->id]);

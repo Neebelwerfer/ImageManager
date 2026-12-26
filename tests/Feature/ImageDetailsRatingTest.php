@@ -26,7 +26,6 @@ class ImageDetailsRatingTest extends TestCase
     protected function setUp(): void
     {
         parent::setUp();
-        $this->withoutVite();
         $this->folders = app(AlbumService::class);
         $this->owner = User::factory()->create();
         $this->viewer = User::factory()->create();

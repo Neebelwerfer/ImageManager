@@ -11,31 +11,27 @@ use App\Services\AlbumService;
 use App\Support\Enums\AlbumRole;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Livewire\Livewire;
+use Tests\Support\BuildsFamilyTree;
 use Tests\TestCase;
 
 /** M9 T9.4: the folder page lists the folder's own images ("This folder") or also everything below it ("With subfolders"). */
 class SubfolderViewTest extends TestCase
 {
+    use BuildsFamilyTree;
     use RefreshDatabase;
 
     private AlbumService $service;
     private User $owner;
     private User $viewer;
     private User $stranger;
-    private Album $family;
-    private Album $y2025;
-    private Album $holiday;
     private Album $trips;
 
     protected function setUp(): void
     {
         parent::setUp();
-        $this->withoutVite();
         $this->service = app(AlbumService::class);
         [$this->owner, $this->viewer, $this->stranger] = User::factory()->count(3)->create()->all();
-        $this->family = $this->service->createRoot($this->owner, 'Family');
-        $this->y2025 = $this->service->createSubfolder($this->owner, $this->family, '2025');
-        $this->holiday = $this->service->createSubfolder($this->owner, $this->y2025, 'Holiday');
+        $this->buildFamilyTree($this->service, $this->owner);
         $this->trips = $this->service->createSubfolder($this->owner, $this->family, 'Trips');
         $this->service->share($this->owner, $this->family, $this->viewer, AlbumRole::Viewer);
     }

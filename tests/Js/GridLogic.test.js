@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { SNAPSHOT_MAX_CHARS, loadSnapshot, saveSnapshot, snapshotKey, IMAGE_PARAM, imageFromSearch, indexAfterReload, listAddress, stepIndex, withImage, SCROLL_MEMORY_MINUTES, buildQuery, countToShow, firstVisibleIndex, forgetAllPlaces, forgetPlace, nextChunk, placeKey, recallPlace, rememberPlace } from '../../resources/js/Images/GridLogic.js';
 
-const memory = () => { const data = {}; return { getItem: (k) => data[k] ?? null, setItem: (k, v) => { data[k] = v; }, removeItem: (k) => { delete data[k]; }, data }; };
+import { memory } from './support.js';
 const CHUNK = 60; // what the server sends as chunkSize
 const broken = { getItem() { throw new Error('denied'); }, setItem() { throw new Error('denied'); }, removeItem() { throw new Error('denied'); } };
 

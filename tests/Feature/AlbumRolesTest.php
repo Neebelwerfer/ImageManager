@@ -8,11 +8,13 @@ use App\Models\User;
 use App\Services\AlbumService;
 use App\Support\Enums\AlbumRole;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Tests\Support\AssertsRefusals;
 use Tests\TestCase;
 
 /** U5-U9 / V5-V7 at service level: what each album role may do, and what each user can see. */
 class AlbumRolesTest extends TestCase
 {
+    use AssertsRefusals;
     use RefreshDatabase;
 
     private AlbumService $service;
@@ -39,19 +41,6 @@ class AlbumRolesTest extends TestCase
         return Image::factory()->create(['owner_id' => $user->id]);
     }
 
-    private function assertRefused(callable $action, string $message = ''): void
-    {
-        try {
-            $action();
-        } catch (\Illuminate\Auth\Access\AuthorizationException|\Illuminate\Database\Eloquent\ModelNotFoundException|\Exception $e) {
-            // A database error is a bug, not a refusal.
-            $this->assertNotInstanceOf(\Illuminate\Database\QueryException::class, $e);
-            $this->addToAssertionCount(1);
-            return;
-        }
-        $this->fail('Expected the action to be refused. ' . $message);
-    }
-
     public function test_visibility_follows_the_album(): void
     {
         $mine = $this->imageOf($this->owner);
@@ -71,11 +60,11 @@ class AlbumRolesTest extends TestCase
         $other = $this->imageOf($this->owner);
         $this->service->addImage($this->owner, $other, $this->album);
 
-        $this->assertRefused(fn () => $this->service->addImage($this->viewer, $own, $this->album), 'viewer adds');
-        $this->assertRefused(fn () => $this->service->removeImage($this->viewer, $other, $this->album), 'viewer removes');
-        $this->assertRefused(fn () => $this->service->rename($this->viewer, $this->album, 'x'), 'viewer renames');
-        $this->assertRefused(fn () => $this->service->share($this->viewer, $this->album, $this->stranger, AlbumRole::Viewer), 'viewer shares');
-        $this->assertRefused(fn () => $this->service->delete($this->viewer, $this->album), 'viewer deletes');
+        $this->assertRefusedForRights(fn () => $this->service->addImage($this->viewer, $own, $this->album), 'viewer adds');
+        $this->assertRefusedForRights(fn () => $this->service->removeImage($this->viewer, $other, $this->album), 'viewer removes');
+        $this->assertRefusedForRights(fn () => $this->service->rename($this->viewer, $this->album, 'x'), 'viewer renames');
+        $this->assertRefusedForRights(fn () => $this->service->share($this->viewer, $this->album, $this->stranger, AlbumRole::Viewer), 'viewer shares');
+        $this->assertRefusedForRights(fn () => $this->service->delete($this->viewer, $this->album), 'viewer deletes');
 
         $this->service->removeParticipant($this->viewer, $this->album, $this->viewer);
         $this->assertSame([$own->uuid], Image::visibleTo($this->viewer->id)->pluck('uuid')->all(), 'left: sees only their own image, not the album');
@@ -90,12 +79,12 @@ class AlbumRolesTest extends TestCase
         $this->service->addImage($this->contributor, $hers, $this->album);
         $this->assertTrue($this->album->images()->whereKey($hers->uuid)->exists());
 
-        $this->assertRefused(fn () => $this->service->addImage($this->contributor, $ownersImage, $this->album), "contributor adds someone else's image");
-        $this->assertRefused(fn () => $this->service->removeImage($this->contributor, $ownersImage, $this->album), "contributor removes the owner's image");
-        $this->assertRefused(fn () => $this->service->rename($this->contributor, $this->album, 'x'));
-        $this->assertRefused(fn () => $this->service->share($this->contributor, $this->album, $this->stranger, AlbumRole::Viewer));
-        $this->assertRefused(fn () => $this->service->removeParticipant($this->contributor, $this->album, $this->viewer));
-        $this->assertRefused(fn () => $this->service->delete($this->contributor, $this->album));
+        $this->assertRefusedForRights(fn () => $this->service->addImage($this->contributor, $ownersImage, $this->album), "contributor adds someone else's image");
+        $this->assertRefusedForRights(fn () => $this->service->removeImage($this->contributor, $ownersImage, $this->album), "contributor removes the owner's image");
+        $this->assertRefusedForRights(fn () => $this->service->rename($this->contributor, $this->album, 'x'));
+        $this->assertRefusedForRights(fn () => $this->service->share($this->contributor, $this->album, $this->stranger, AlbumRole::Viewer));
+        $this->assertRefusedForRights(fn () => $this->service->removeParticipant($this->contributor, $this->album, $this->viewer));
+        $this->assertRefusedForRights(fn () => $this->service->delete($this->contributor, $this->album));
 
         // The refused calls above must not have changed anything.
         $this->assertNotNull(Album::find($this->album->id));
@@ -122,10 +111,10 @@ class AlbumRolesTest extends TestCase
         $this->service->changeRole($this->manager, $this->album, $this->stranger, AlbumRole::Viewer);
         $this->service->removeParticipant($this->manager, $this->album, $this->stranger);
 
-        $this->assertRefused(fn () => $this->service->delete($this->manager, $this->album), 'manager deletes');
-        $this->assertRefused(fn () => $this->service->removeParticipant($this->manager, $this->album, $this->owner), 'manager removes owner');
-        $this->assertRefused(fn () => $this->service->share($this->manager, $this->album, $this->owner, AlbumRole::Viewer), 'manager shares to owner');
-        $this->assertRefused(fn () => $this->service->share($this->manager, $this->album, $this->stranger, AlbumRole::Owner), 'owner role');
+        $this->assertRefusedForRights(fn () => $this->service->delete($this->manager, $this->album), 'manager deletes');
+        $this->assertRefusedForRights(fn () => $this->service->removeParticipant($this->manager, $this->album, $this->owner), 'manager removes owner');
+        $this->assertRefusedWith('The owner already has full access', fn () => $this->service->share($this->manager, $this->album, $this->owner, AlbumRole::Viewer), 'manager shares to owner');
+        $this->assertRefusedWith('The owner role cannot be given', fn () => $this->service->share($this->manager, $this->album, $this->stranger, AlbumRole::Owner), 'owner role');
     }
 
     public function test_owner_deletes_the_album(): void
@@ -137,9 +126,9 @@ class AlbumRolesTest extends TestCase
     public function test_stranger_has_no_access_at_all(): void
     {
         $own = $this->imageOf($this->stranger);
-        $this->assertRefused(fn () => $this->service->addImage($this->stranger, $own, $this->album));
-        $this->assertRefused(fn () => $this->service->share($this->stranger, $this->album, $this->viewer, AlbumRole::Manager));
-        $this->assertRefused(fn () => $this->service->delete($this->stranger, $this->album));
+        $this->assertRefusedForRights(fn () => $this->service->addImage($this->stranger, $own, $this->album));
+        $this->assertRefusedForRights(fn () => $this->service->share($this->stranger, $this->album, $this->viewer, AlbumRole::Manager));
+        $this->assertRefusedForRights(fn () => $this->service->delete($this->stranger, $this->album));
     }
 
     public function test_images_leave_when_the_share_ends_or_the_role_drops_to_viewer(): void

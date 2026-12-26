@@ -2,6 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import imageGrid, { gridParts } from '../../resources/js/Images/ImageGrid.js';
+import { memory } from './support.js';
 import { placeKey, recallPlace, rememberPlace, saveSnapshot, snapshotKey } from '../../resources/js/Images/GridLogic.js';
 
 // The grid reads the address and the history of the browser by default; most tests do not care, so give them a quiet one.
@@ -10,7 +11,6 @@ globalThis.window = { location: { pathname: '/x', search: '' }, history: { state
 globalThis.Image = class { set src(value) {} };
 const config = { listUrl: '/grid/list', cardsUrl: '/grid/cards', params: { source: 'images' }, thumbnailUrl: '/thumbnail/', imageUrl: '/images/', chunkSize: 60 };
 const idsOf = (n) => Array.from({ length: n }, (_, i) => 'id' + String(i).padStart(4, '0'));
-const memory = () => { const data = {}; return { getItem: (k) => data[k] ?? null, setItem: (k, v) => { data[k] = v; }, removeItem: (k) => { delete data[k]; } }; };
 
 /** A server stand-in: list answers with `ids`, cards answers for the asked ids unless they are in `gone`. */
 function server(ids, { gone = [], failWith = null } = {}) {

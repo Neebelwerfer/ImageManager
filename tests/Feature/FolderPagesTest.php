@@ -16,11 +16,13 @@ use App\Services\AlbumService;
 use App\Support\Enums\AlbumRole;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Livewire\Livewire;
+use Tests\Support\BuildsFamilyTree;
 use Tests\TestCase;
 
 /** M5 V31 (U21-U25): the Folders page, the folder page with breadcrumb and search, the folder modals, People on a subfolder. */
 class FolderPagesTest extends TestCase
 {
+    use BuildsFamilyTree;
     use RefreshDatabase;
 
     private AlbumService $service;
@@ -28,19 +30,13 @@ class FolderPagesTest extends TestCase
     private User $viewer;
     private User $manager;
     private User $stranger;
-    private Album $family;
-    private Album $y2025;
-    private Album $holiday;
 
     protected function setUp(): void
     {
         parent::setUp();
-        $this->withoutVite();
         $this->service = app(AlbumService::class);
         [$this->owner, $this->viewer, $this->manager, $this->stranger] = User::factory()->count(4)->create()->all();
-        $this->family = $this->service->createRoot($this->owner, 'Family');
-        $this->y2025 = $this->service->createSubfolder($this->owner, $this->family, '2025');
-        $this->holiday = $this->service->createSubfolder($this->owner, $this->y2025, 'Holiday');
+        $this->buildFamilyTree($this->service, $this->owner);
         $this->service->share($this->owner, $this->family, $this->viewer, AlbumRole::Viewer);
         $this->service->share($this->owner, $this->family, $this->manager, AlbumRole::Manager);
     }

@@ -11,11 +11,15 @@ use Exception;
 use Illuminate\Auth\Access\AuthorizationException;
 use Illuminate\Database\Eloquent\ModelNotFoundException;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Tests\Support\AssertsRefusals;
+use Tests\Support\BuildsFamilyTree;
 use Tests\TestCase;
 
 /** M5 V26-V28, V30: access through the root, rights per role, moving and deleting, demotion across the tree. */
 class FolderTreeTest extends TestCase
 {
+    use AssertsRefusals;
+    use BuildsFamilyTree;
     use RefreshDatabase;
 
     private AlbumService $service;
@@ -24,18 +28,13 @@ class FolderTreeTest extends TestCase
     private User $contributor;
     private User $manager;
     private User $stranger;
-    private Album $family;   // root
-    private Album $y2025;    // Family / 2025
-    private Album $holiday;  // Family / 2025 / Holiday
 
     protected function setUp(): void
     {
         parent::setUp();
         $this->service = app(AlbumService::class);
         [$this->owner, $this->viewer, $this->contributor, $this->manager, $this->stranger] = User::factory()->count(5)->create()->all();
-        $this->family = $this->service->createRoot($this->owner, 'Family');
-        $this->y2025 = $this->service->createSubfolder($this->owner, $this->family, '2025');
-        $this->holiday = $this->service->createSubfolder($this->owner, $this->y2025, 'Holiday');
+        $this->buildFamilyTree($this->service, $this->owner);
         $this->service->share($this->owner, $this->family, $this->viewer, AlbumRole::Viewer);
         $this->service->share($this->owner, $this->family, $this->contributor, AlbumRole::Contributor);
         $this->service->share($this->owner, $this->family, $this->manager, AlbumRole::Manager);
@@ -44,31 +43,6 @@ class FolderTreeTest extends TestCase
     private function imageOf(User $user): Image
     {
         return Image::factory()->create(['owner_id' => $user->id]);
-    }
-
-    private function assertRefused(string $class, callable $action, string $why = ''): void
-    {
-        try {
-            $action();
-        } catch (\Throwable $e) {
-            $this->assertInstanceOf($class, $e, $why . ' (got ' . $e::class . ': ' . $e->getMessage() . ')');
-
-            return;
-        }
-        $this->fail('Expected ' . $class . '. ' . $why);
-    }
-
-    /** Refused by exactly this rule: a refusal for another reason fails the test. */
-    private function assertRefusedWith(string $message, callable $action, string $why = ''): void
-    {
-        try {
-            $action();
-        } catch (\Throwable $e) {
-            $this->assertSame($message, $e->getMessage(), $why . ' (got ' . $e::class . ')');
-
-            return;
-        }
-        $this->fail('Expected the refusal "' . $message . '". ' . $why);
     }
 
     /** Lets a test prove the service alone keeps the name rule (RefreshDatabase rolls the drop back). */

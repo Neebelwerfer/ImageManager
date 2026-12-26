@@ -22,7 +22,6 @@ class PhoneShellTest extends TestCase
     protected function setUp(): void
     {
         parent::setUp();
-        $this->withoutVite();
         $this->folders = app(AlbumService::class);
         $this->me = User::factory()->create(['name' => 'Me']);
         $this->anna = User::factory()->create(['name' => 'Anna']);
