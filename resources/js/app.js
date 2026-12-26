@@ -1,4 +1,3 @@
-import './bootstrap';
 import load from './darkmode';
 import { Livewire, Alpine } from '../../vendor/livewire/livewire/dist/livewire.esm';
 import subfolderView from './Images/SubfolderView';

@@ -24,7 +24,7 @@ Largely inline utility classes copy-pasted per view; no shared button/card styli
 | `/admin`, `/admin/users` | `Admin\Dashboard`, `Admin\Users` | Counts, disk usage (images/originals/temp/livewire-tmp), memory, purge soft-deleted images, purge livewire tmp; create users. `is_admin` gate via `EnsureUserIsAdmin`. |
 
 ## Modals (app/Livewire/Modal)
-Image: `Details` (tags, category, albums, traits, delete; listens to Echo `Image.{uuid}.tagEdited`), `AddTag`, `CreateRelationClassification` (create category/album), `SharedDetails`. Manage: `Share`, `SharedDetails`, `EditCollection` (rename/delete), `CreateTrait` (dispatches queued job `CreateTrait` that also back-fills existing images), `EditTraitValue`. Search: `AddTrait` (unused, feature commented out). Upload: `AddTrait`, `EditRelations`. Error: `SimpleErrorMessage`.
+Image: `Details` (tags, category, albums, traits, delete; since M11 step 6 tag changes are not broadcast), `AddTag`, `CreateRelationClassification` (create category/album), `SharedDetails`. Manage: `Share`, `SharedDetails`, `EditCollection` (rename/delete), `CreateTrait` (dispatches queued job `CreateTrait` that also back-fills existing images), `EditTraitValue`. Search: `AddTrait` (unused, feature commented out). Upload: `AddTrait`, `EditRelations`. Error: `SimpleErrorMessage`.
 
 ## Controls to know about
 - Tag search: space-separated words, `-word` excludes, substring match, positives are OR.

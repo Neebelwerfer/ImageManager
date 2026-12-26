@@ -2,27 +2,18 @@
 
 namespace App\Services;
 
-use App\Events\ImageTagEdited;
 use App\Models\Image;
 use App\Models\Tags;
 use App\Models\User;
 use Illuminate\Database\Eloquent\ModelNotFoundException;
-use Illuminate\Support\Facades\Broadcast;
 
+/**
+ * Tags on one image (owner only). Tag changes are not broadcast: tags are freeform labels and need
+ * no live updates in other tabs, and a tag change must never depend on the websocket server (decision M11 step 6).
+ */
 class ImageService
 {
-    public function canDeleteImage(User $user, Image $image) : bool
-    {
-        return $image->owner_id === $user->id;
-    }
-
-    public function deleteImage(Image $image)
-    {
-        $image->delete();
-    }
-
-    /** $announce false: a brand-new image has no viewers to tell, and a down websocket server must not fail the caller. */
-    public function addTag(User $user, Image $image, Tags $tag, bool $announce = true)
+    public function addTag(User $user, Image $image, Tags $tag)
     {
         if($image->owner_id !== $user->id)
         {
@@ -30,9 +21,6 @@ class ImageService
         }
 
         $image->tags()->syncWithoutDetaching([$tag->id => ['added_by' => $user->id]]);
-        if($announce) {
-            Broadcast(new ImageTagEdited($image->uuid))->toOthers();
-        }
     }
 
     public function removeTag(User $user, Image $image, $tagID)
@@ -46,6 +34,5 @@ class ImageService
         if($tag === null) return;
 
         $image->tags()->detach($tag);
-        Broadcast(new ImageTagEdited($image->uuid))->toOthers();
     }
 }

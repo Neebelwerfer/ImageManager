@@ -74,6 +74,24 @@ class FolderPagesTest extends TestCase
             ->assertDontSee('2025')->assertDontSee('Holiday');
     }
 
+    public function test_folder_cards_show_their_cover_as_a_plain_lazy_image(): void
+    {
+        $cover = $this->taggedImage('beach', $this->family);
+
+        $this->actingAs($this->owner)->get(route('collection.album'))->assertOk()
+            ->assertSee('loading="lazy" decoding="async" src="' . url('thumbnail/' . $cover->uuid) . '"', false);
+    }
+
+    public function test_folders_page_draws_again_when_a_modal_changed_a_folder(): void
+    {
+        $page = Livewire::actingAs($this->owner)->test(FoldersPage::class)->assertDontSee('Brand New');
+        // The browser sends the event only to components that say they listen to it.
+        $this->assertContains('folderChanged', $page->effects['listeners'] ?? []);
+        $this->service->createRoot($this->owner, 'Brand New');
+
+        $page->dispatch('folderChanged')->assertSee('Brand New');
+    }
+
     public function test_a_sharee_sees_the_shared_root_under_shared_with_me_and_a_stranger_sees_nothing(): void
     {
         Livewire::actingAs($this->viewer)->test(FoldersPage::class)->assertSee('Shared with me')->assertSee('Family')->assertSee('shared by ' . $this->owner->name);

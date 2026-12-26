@@ -130,7 +130,22 @@ class FolderPickerTest extends TestCase
     {
         $family = $this->service->createRoot($this->me, 'Family');
 
-        Livewire::test(EditRelations::class, ['type' => 'album'])->call('selectEntry', $family->id)->assertDispatched('albumSelected');
+        // To Details only, never to the window where the grid and upload pickers listen.
+        Livewire::test(EditRelations::class, ['type' => 'album'])->call('selectEntry', $family->id)
+            ->assertDispatchedTo(\App\Livewire\Modal\Image\Details::class, 'albumSelected', $family->id);
+        Livewire::test(EditRelations::class, ['type' => 'category', 'noneOption' => true])->call('selectEntry', -1)
+            ->assertDispatchedTo(\App\Livewire\Modal\Image\Details::class, 'categorySelected', -1);
+    }
+
+    public function test_a_subfolder_made_with_the_plus_shows_in_the_details_picker_at_once(): void
+    {
+        $family = $this->service->createRoot($this->me, 'Family');
+        $picker = Livewire::test(EditRelations::class, ['type' => 'album'])->assertDontSee('Beach');
+        $this->assertContains('folderChanged', $picker->effects['listeners'] ?? [], 'the picker must hear about a new subfolder');
+
+        // What CreateRelationClassification sends after "+" (a subfolder): folderChanged with the parent id.
+        $this->service->createSubfolder($this->me, $family, 'Beach');
+        $picker->dispatch('folderChanged', $family->id)->assertSee('Beach');
     }
 
     public function test_the_upload_page_opens_the_folder_picker_with_a_folder_button(): void

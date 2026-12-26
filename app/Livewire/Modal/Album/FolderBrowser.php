@@ -27,7 +27,7 @@ class FolderBrowser extends ModalComponent
     }
 
     /** Every folder I can see, as one flat list; the browser builds the tree (see AlbumService::accessibleFolders). */
-    public function folders(): array
+    protected function folders(): array
     {
         return app(AlbumService::class)->accessibleFolders(Auth::user());
     }

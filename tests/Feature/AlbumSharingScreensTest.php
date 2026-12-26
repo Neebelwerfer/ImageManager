@@ -327,7 +327,7 @@ class AlbumSharingScreensTest extends TestCase
     }
     public function test_a_deleted_image_is_not_served_during_the_grace_period(): void
     {
-        app(\App\Services\ImageService::class)->deleteImage($this->shared);
+        $this->shared->delete();
 
         // The files are still on disk for the grace period, so only the soft-delete scope keeps them private.
         $this->assertTrue(\Illuminate\Support\Facades\Storage::disk('local')->exists($this->shared->getImagePath()));

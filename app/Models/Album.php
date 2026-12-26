@@ -33,10 +33,14 @@ class Album extends Model
 
     protected static function booted(): void
     {
-        // A subfolder is always in its parent's tree; a root is the root of its own tree (its id exists only after the insert).
+        // The tree invariants, set here and nowhere else: a subfolder is always in its parent's tree and belongs to the tree
+        // owner (ImageAccess trusts that; a manager who made a subfolder must not become its owner). A root is the root of
+        // its own tree (its id exists only after the insert).
         static::creating(function (Album $album) {
-            if ($album->parent_id !== null && $album->root_id === null) {
-                $album->root_id = static::whereKey($album->parent_id)->value('root_id');
+            if ($album->parent_id !== null) {
+                $parent = static::whereKey($album->parent_id)->firstOrFail(['root_id', 'owner_id']);
+                $album->root_id = $parent->root_id;
+                $album->owner_id = $parent->owner_id;
             }
         });
         static::created(function (Album $album) {

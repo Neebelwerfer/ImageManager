@@ -3,19 +3,18 @@
 
 const BYTES_PER_MB = 1024 * 1024;
 
-// Same rules as TagService::nameProblem.
-export const TAG_MIN_CHARS = 3;
-export const TAG_MAX_CHARS = 50;
-
-/** The reason a tag name is refused, or null. `tag` is already trimmed and lowercased. */
-export function tagProblem(tag) {
+/**
+ * The reason a tag name is refused, or null; the same rules as TagService::nameProblem. `tag` is already trimmed and
+ * lowercased. limits = { tagMinChars, tagMaxChars } as the server passes them to the page.
+ */
+export function tagProblem(tag, { tagMinChars, tagMaxChars }) {
     // Code points, like the server's mb_strlen: an emoji is one character, not two UTF-16 units.
     const lengthChars = [...tag].length;
     // \p{Z} as well as \s: look-alike spaces (no-break, thin, ideographic) would make tags that read as two words.
     if (/[\s\p{Z}]/u.test(tag)) return "A tag can't have a space in the middle";
     if (tag.startsWith('-')) return "A tag can't start with a dash";
-    if (lengthChars < TAG_MIN_CHARS) return `A tag needs at least ${TAG_MIN_CHARS} characters`;
-    if (lengthChars > TAG_MAX_CHARS) return `A tag can be at most ${TAG_MAX_CHARS} characters`;
+    if (lengthChars < tagMinChars) return `A tag needs at least ${tagMinChars} characters`;
+    if (lengthChars > tagMaxChars) return `A tag can be at most ${tagMaxChars} characters`;
     return null;
 }
 

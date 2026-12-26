@@ -107,6 +107,24 @@ class DeletedImageServiceTest extends TestCase
         $this->assertFalse(Cache::has('thumbnail-' . $image->uuid));
     }
 
+    public function test_files_stay_when_the_delete_for_good_is_rolled_back(): void
+    {
+        $image = $this->deletedImage($this->owner, 1);
+
+        try {
+            \Illuminate\Support\Facades\DB::transaction(function () use ($image) {
+                $this->assertTrue(Image::forceDeleteIfStillDeleted($image->uuid));
+                throw new \RuntimeException('something later in the same transaction failed');
+            });
+        } catch (\RuntimeException) {
+        }
+
+        $this->assertNotNull(Image::withTrashed()->find($image->uuid), 'the row survived the rollback');
+        foreach ([$image->getImagePath(), $image->getThumbnailPath(), $image->getOriginalImagePath()] as $path) {
+            $this->assertTrue(Storage::disk('local')->exists($path), 'so its picture must still be there: ' . $path);
+        }
+    }
+
     public function test_ids_beyond_the_cap_are_ignored(): void
     {
         $image = $this->deletedImage($this->owner, 1);

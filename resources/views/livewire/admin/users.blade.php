@@ -64,7 +64,7 @@
                                     {{ $user->email }}
                                 </td>
                                 <td class="px-6 py-4 text-sm text-ink  whitespace-nowrap">
-                                    {{ $user->images->count() }}
+                                    {{ $user->images_count }}
                                 </td>
                                 <td class="px-6 py-4 text-sm text-ink  whitespace-nowrap">
                                     {{ $user->created_at->diffForHumans() }}
@@ -77,6 +77,7 @@
                         @endforeach
                     </table>
                 </div>
+                <div class="mt-2">{{ $users->links('pagination.pages') }}</div>
             </div>
         </div>
     </div>

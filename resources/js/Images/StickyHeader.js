@@ -1,5 +1,6 @@
 // The toolbar above a grid stays at the top while the list scrolls. On a phone it is tall (a quarter of the screen), so
-// there it slides away while scrolling down and returns on the first scroll up.
+// there it slides away while scrolling down and returns on the first scroll up. This file only decides hidden or shown;
+// app.css moves the bar for `grid-header-hidden` below the md breakpoint only, so the breakpoint lives in one place.
 
 /** Scrolling less than this (px) since the last decision changes nothing, so a small jitter does not flicker the bar. */
 export const HIDE_SCROLL_THRESHOLD_PX = 12;
@@ -14,7 +15,7 @@ export function nextHidden(previousY, y, hidden) {
     return y > previousY;
 }
 
-/** Wires the behaviour to the page: only below the `md` breakpoint (768 px). Returns a function that stops it. */
+/** Wires the behaviour to the page (at every width; the CSS decides where it shows). Returns a function that stops it. */
 export function watchHeader(win = window, doc = document) {
     let previousY = win.scrollY;
     let hidden = false;
@@ -22,8 +23,7 @@ export function watchHeader(win = window, doc = document) {
         const header = doc.querySelector('[data-grid-header]');
         const y = win.scrollY;
         if (!header) return;
-        const phone = win.matchMedia('(max-width: 767px)').matches;
-        const next = phone ? nextHidden(previousY, y, hidden) : false;
+        const next = nextHidden(previousY, y, hidden);
         if (Math.abs(y - previousY) >= HIDE_SCROLL_THRESHOLD_PX || y < ALWAYS_SHOWN_ABOVE_PX) previousY = y;
         if (next !== hidden) {
             hidden = next;

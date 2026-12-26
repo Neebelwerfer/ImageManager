@@ -164,7 +164,7 @@ class FolderTree extends Component
     }
 
     /** Ids of the nodes that start open: the path to the current folder, and everything while a search narrows the tree. */
-    public function openIds(array $node): array
+    protected function openIds(array $node): array
     {
         $ids = $node['open'] ? [$node['id']] : [];
         foreach ($node['children'] as $child) {

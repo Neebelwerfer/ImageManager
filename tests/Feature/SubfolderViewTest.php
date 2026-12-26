@@ -199,7 +199,7 @@ class SubfolderViewTest extends TestCase
                 $this->assertSame(['Family'], collect($page->instance()->breadcrumb)->pluck('name')->all());
                 // The Delete button of the Manage folder modal is what a person may really do here.
                 $modal = Livewire::actingAs($user)->test(\App\Livewire\Modal\Manage\EditCollection::class, ['collectionId' => $this->y2025->id, 'collectionType' => 'album']);
-                $this->assertSame($manages, $modal->instance()->mayDelete());
+                $manages ? $modal->assertSeeHtml('data-testid="edit-delete"') : $modal->assertDontSeeHtml('data-testid="edit-delete"');
                 $page->assertSeeHtml('data-testid="edit-folder"');
             }
             foreach (['', '?view=all'] as $query) {

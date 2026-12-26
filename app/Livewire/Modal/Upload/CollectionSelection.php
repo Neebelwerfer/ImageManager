@@ -2,17 +2,17 @@
 
 namespace App\Livewire\Modal\Upload;
 
-use App\Exceptions\RuleViolation;
-use App\Models\Album;
+use App\Livewire\Concerns\CreatesCollections;
 use App\Models\ImageCategory;
 use App\Services\AlbumService;
-use App\Services\CategoryService;
 use Illuminate\Support\Facades\Auth;
 use Livewire\Component;
 
 /** The category and folder pickers of the upload page: categories a sorted, paged list; folders a tree; both can create on the spot. */
 class CollectionSelection extends Component
 {
+    use CreatesCollections;
+
     public const ENTRIES_PER_PAGE = 12;
 
     /**
@@ -53,32 +53,23 @@ class CollectionSelection extends Component
      */
     public function create(string $type, string $name, ?int $parentId = null): array
     {
-        $user = Auth::user();
         $name = trim($name);
         if ($name === '') {
             return ['error' => 'The name is required.'];
         }
-
-        if ($type === 'category') {
-            if (ImageCategory::owned($user->id)->where('name', $name)->exists()) {
-                return ['error' => 'Category already exists'];
-            }
-            $created = app(CategoryService::class)->create($user, $name);
-        } elseif ($type === 'album') {
-            // A new top-level folder, or a subfolder of $parentId. The service checks the rights, the depth and that the
-            // name is free among its siblings (ignoring case).
-            try {
-                $service = app(AlbumService::class);
-                $created = $parentId === null ? $service->createRoot($user, $name) : $service->createSubfolder($user, Album::findOrFail($parentId), $name);
-            } catch (\Illuminate\Auth\Access\AuthorizationException $e) {
-                return ['error' => 'You are not allowed to create a folder there.'];
-            } catch (\Illuminate\Database\Eloquent\ModelNotFoundException $e) {
-                return ['error' => 'That folder no longer exists.'];
-            } catch (RuleViolation $e) {
-                return ['error' => $e->getMessage()];
-            }
-        } else {
+        if (! in_array($type, ['category', 'album'], true)) {
             return ['error' => 'Unknown type.'];
+        }
+
+        // A category, a new top-level folder, or a subfolder of $parentId. The services check the rights, the depth and
+        // that the name is free (categories: once per owner; folders: among their siblings, ignoring case).
+        $created = $this->createCollection($type, $name, $type === 'album' ? $parentId : null, [
+            'taken' => 'Category already exists',
+            'forbidden' => 'You are not allowed to create a folder there.',
+            'gone' => 'That folder no longer exists.',
+        ]);
+        if (is_string($created)) {
+            return ['error' => $created];
         }
 
         // A folder also gets its full path, which the upload page shows (two folders may share a name).

@@ -27,6 +27,12 @@ use Throwable;
  */
 class ImageUploadService
 {
+    /**
+     * First key of the two-key advisory lock (the second is the user id). Postgres has one key space for all advisory
+     * locks, so a lock keyed by the raw user id would collide with any later lock keyed by another table's id.
+     */
+    private const UPLOAD_LOCK_NAMESPACE = 1;
+
     public function __construct(
         private readonly ImageHasher $hasher,
         private readonly DuplicateFinder $duplicates,
@@ -48,7 +54,7 @@ class ImageUploadService
         try {
             return DB::transaction(function () use ($user, $data, &$writtenPaths) {
                 // One user's uploads take turns here, so two look-alikes in one batch cannot both pass the duplicate check.
-                DB::select('select pg_advisory_xact_lock(?)', [$user->id]);
+                DB::select('select pg_advisory_xact_lock(?, ?)', [self::UPLOAD_LOCK_NAMESPACE, $user->id]);
 
                 $existing = Image::withTrashed()->find($data->id);
                 if ($existing !== null) {
@@ -152,7 +158,7 @@ class ImageUploadService
             } catch (RuleViolation $e) {
                 throw ValidationException::withMessages(['tags' => "Tag '$name': " . $e->getMessage()]);
             }
-            $this->images->addTag($user, $image, $tag, announce: false);
+            $this->images->addTag($user, $image, $tag);
         }
 
         foreach ($data->albumIds as $albumId) {

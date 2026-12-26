@@ -1,19 +1,20 @@
 // Browser-side image processing for the upload page (M3 T3.3).
 // Pure size maths first (tested with Node), then the canvas work that needs a browser.
+// The pixel limits are the server's (UploadLimits), passed to the page; this file has no copy of them.
 
-export const THUMBNAIL_MAX_SIDE_PX = 256;
-export const SCALED_LONG_SIDE_PX = 1920;
-export const SCALED_SHORT_SIDE_PX = 1080;
 // Experiment 2026-12-20: 0.8 gave ~9 KB thumbnails whose hash matched the server's within the 95% target.
 export const WEBP_QUALITY = 0.8;
 
 export class UnsupportedImageError extends Error {}
 
-/** Size that fits inside the box (landscape or portrait, whichever matches the image) without enlarging. */
-export function fitScaledBox(widthPx, heightPx) {
+/**
+ * Size that fits inside the box (landscape or portrait, whichever matches the image) without enlarging.
+ * box = { scaledLongSidePx, scaledShortSidePx } as the server passes them to the page.
+ */
+export function fitScaledBox(widthPx, heightPx, { scaledLongSidePx, scaledShortSidePx }) {
     const isPortrait = heightPx > widthPx;
-    const boxWidthPx = isPortrait ? SCALED_SHORT_SIDE_PX : SCALED_LONG_SIDE_PX;
-    const boxHeightPx = isPortrait ? SCALED_LONG_SIDE_PX : SCALED_SHORT_SIDE_PX;
+    const boxWidthPx = isPortrait ? scaledShortSidePx : scaledLongSidePx;
+    const boxHeightPx = isPortrait ? scaledLongSidePx : scaledShortSidePx;
     const factor = Math.min(1, boxWidthPx / widthPx, boxHeightPx / heightPx);
     return { widthPx: Math.max(1, Math.round(widthPx * factor)), heightPx: Math.max(1, Math.round(heightPx * factor)) };
 }
@@ -81,33 +82,33 @@ async function resizedWebp(bitmap, target) {
 }
 
 /** Made when the image is added to the list. */
-export function makeThumbnail(bitmap) {
-    return resizedWebp(bitmap, fitLongSide(bitmap.width, bitmap.height, THUMBNAIL_MAX_SIDE_PX));
+export function makeThumbnail(bitmap, thumbnailMaxSidePx) {
+    return resizedWebp(bitmap, fitLongSide(bitmap.width, bitmap.height, thumbnailMaxSidePx));
 }
 
 /** Made right before sending, so 300 scaled copies never sit in memory at once. */
-export function makeScaledCopy(bitmap) {
-    return resizedWebp(bitmap, fitScaledBox(bitmap.width, bitmap.height));
+export function makeScaledCopy(bitmap, box) {
+    return resizedWebp(bitmap, fitScaledBox(bitmap.width, bitmap.height, box));
 }
 
 // The page keeps only the File on each card, never the decoded bitmap: 300 photos of 12 megapixels
 // would be gigabytes. The price is one extra decode per image at send time.
 
 /** Called when a file is added. Decodes, makes the thumbnail, then frees the bitmap. */
-export async function prepareThumbnail(file) {
+export async function prepareThumbnail(file, thumbnailMaxSidePx) {
     const bitmap = await decodeImage(file);
     try {
-        return { thumbnail: await makeThumbnail(bitmap), widthPx: bitmap.width, heightPx: bitmap.height };
+        return { thumbnail: await makeThumbnail(bitmap, thumbnailMaxSidePx), widthPx: bitmap.width, heightPx: bitmap.height };
     } finally {
         bitmap.close();
     }
 }
 
 /** Called right before sending. Decodes again, makes the scaled copy, then frees the bitmap. */
-export async function prepareScaledCopy(file) {
+export async function prepareScaledCopy(file, box) {
     const bitmap = await decodeImage(file);
     try {
-        return await makeScaledCopy(bitmap);
+        return await makeScaledCopy(bitmap, box);
     } finally {
         bitmap.close();
     }

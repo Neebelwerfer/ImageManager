@@ -57,14 +57,16 @@ class StoreUploadedImageRequest extends FormRequest
             if ($scaled === false || $scaled['mime'] !== 'image/webp') {
                 $validator->errors()->add('scaled', 'The scaled copy must be a webp image.');
             } elseif (!$fitsLandscape && !$fitsPortrait) {
-                $validator->errors()->add('scaled', 'The scaled copy must fit in 1920x1080 (or 1080x1920).');
+                $long = UploadLimits::SCALED_LONG_SIDE_PX;
+                $short = UploadLimits::SCALED_SHORT_SIDE_PX;
+                $validator->errors()->add('scaled', "The scaled copy must fit in {$long}x{$short} (or {$short}x{$long}).");
             }
 
             $thumbnail = @getimagesize($this->file('thumbnail')->getRealPath());
             if ($thumbnail === false || $thumbnail['mime'] !== 'image/webp') {
                 $validator->errors()->add('thumbnail', 'The thumbnail must be a webp image.');
             } elseif (max($thumbnail[0], $thumbnail[1]) > UploadLimits::THUMBNAIL_MAX_SIDE_PX || min($thumbnail[0], $thumbnail[1]) < 1) {
-                $validator->errors()->add('thumbnail', 'The thumbnail must be at most 256 pixels on its longest side.');
+                $validator->errors()->add('thumbnail', 'The thumbnail must be at most ' . UploadLimits::THUMBNAIL_MAX_SIDE_PX . ' pixels on its longest side.');
             }
         }];
     }

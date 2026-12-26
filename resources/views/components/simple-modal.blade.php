@@ -4,7 +4,8 @@
     <div
         x-data="modal('{{ $name }}')"
     >
-    @teleport('body div.fixed')
+    {{-- Into the backdrop of the app layout (resources/views/layouts/app.blade.php), found by its id. --}}
+    @teleport('#simple-modal-host')
             <div class="flex justify-center w-full h-full"
                 x-show="isOpen"
                 x-cloak

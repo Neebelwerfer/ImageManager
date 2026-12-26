@@ -48,38 +48,27 @@ class RatingService
 
     /**
      * What Details shows: my rating, the average and the number of people who rated. Only people who can see the image
-     * right now count (the owner, and everyone with any role on a folder tree that holds it); a rating of someone who
-     * lost access is kept but not counted, and counts again if the access returns.
+     * right now count, by the same rule as everywhere else (Image::visibleTo); a rating of someone who lost access is
+     * kept but not counted, and counts again if the access returns. Someone who cannot see the image gets the empty shape.
      * The average is null until MIN_RATERS_FOR_AVERAGE people have rated.
      *
      * @return array{mine: ?int, average: ?float, count: int}
      */
     public function summary(User $user, Image $image): array
     {
-        $totals = ImageRating::where('image_ratings.image_uuid', $image->uuid)
-            ->where(function ($raters) use ($image) {
-                $raters->where('image_ratings.user_id', $image->owner_id)->orWhereExists(function ($inTree) {
-                    $inTree->selectRaw('1')->from('album_images')
-                        ->join('albums', 'albums.id', '=', 'album_images.album_id')
-                        ->whereColumn('album_images.image_uuid', 'image_ratings.image_uuid')
-                        ->where(function ($hasRole) {
-                            $hasRole->whereColumn('albums.owner_id', 'image_ratings.user_id')
-                                ->orWhereExists(function ($shared) {
-                                    $shared->selectRaw('1')->from('album_shares')
-                                        ->whereColumn('album_shares.album_id', 'albums.root_id')
-                                        ->whereColumn('album_shares.shared_with_user_id', 'image_ratings.user_id');
-                                });
-                        });
-                });
-            })
-            ->selectRaw('count(*) as rater_count, avg(image_ratings.rating) as average_stars')
-            ->first();
+        if (! $this->canSee($user, $image)) {
+            return ['mine' => null, 'average' => null, 'count' => 0];
+        }
 
-        $count = (int) $totals->rater_count;
+        // One small query per rater: raters are a family's worth of people, and the visibility rule stays in one place.
+        $countedStars = ImageRating::where('image_uuid', $image->uuid)->get(['user_id', 'rating'])
+            ->filter(fn (ImageRating $rating) => Image::visibleTo($rating->user_id)->whereKey($image->uuid)->exists())
+            ->pluck('rating');
+        $count = $countedStars->count();
 
         return [
             'mine' => $this->mine($user, $image),
-            'average' => $count >= self::MIN_RATERS_FOR_AVERAGE ? round((float) $totals->average_stars, self::AVERAGE_DECIMALS) : null,
+            'average' => $count >= self::MIN_RATERS_FOR_AVERAGE ? round((float) $countedStars->avg(), self::AVERAGE_DECIMALS) : null,
             'count' => $count,
         ];
     }

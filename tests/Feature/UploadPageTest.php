@@ -27,12 +27,34 @@ class UploadPageTest extends TestCase
             ->assertSee('concurrency: 5', false);
     }
 
-    public function test_page_is_given_the_original_size_cap_and_types_for_the_browser_prechecks(): void
+    public function test_page_is_given_every_server_limit_for_the_browser_prechecks(): void
     {
+        $limits = \App\Livewire\UploadImages::pageLimits();
+        // Each value is the server's own (the JS keeps no copy).
+        $this->assertSame([
+            'originalMaxBytes' => \App\Support\UploadLimits::ORIGINAL_MAX_BYTES,
+            'originalMimeTypes' => \App\Support\UploadLimits::ORIGINAL_MIME_TYPES,
+            'scaledLongSidePx' => \App\Support\UploadLimits::SCALED_LONG_SIDE_PX,
+            'scaledShortSidePx' => \App\Support\UploadLimits::SCALED_SHORT_SIDE_PX,
+            'thumbnailMaxSidePx' => \App\Support\UploadLimits::THUMBNAIL_MAX_SIDE_PX,
+            'tagMinChars' => \App\Services\TagService::MIN_NAME_LENGTH_CHARS,
+            'tagMaxChars' => \App\Services\TagService::MAX_NAME_LENGTH_CHARS,
+            'dupPercentMin' => \App\Support\UploadLimits::DUP_PERCENT_MIN,
+            'dupPercentMax' => \App\Support\UploadLimits::DUP_PERCENT_MAX,
+            'dupPercentDefault' => \App\Support\UploadLimits::DUP_PERCENT_DEFAULT,
+        ], $limits);
+
         $this->actingAs(User::factory()->create())->get(route('upload'))
             ->assertOk()
-            ->assertSee('originalMaxBytes: ' . \App\Support\UploadLimits::ORIGINAL_MAX_BYTES, false)
-            ->assertSee('originalMimeTypes: ' . \Illuminate\Support\Js::from(\App\Support\UploadLimits::ORIGINAL_MIME_TYPES)->toHtml(), false);
+            ->assertSee('limits: ' . \Illuminate\Support\Js::from($limits)->toHtml(), false)
+            ->assertSee('min="' . $limits['dupPercentMin'] . '" max="' . $limits['dupPercentMax'] . '"', false);
+    }
+
+    public function test_the_node_tests_use_the_same_limits_as_the_server(): void
+    {
+        // tests/Js/serverLimits.json is what the JS tests (sizes, tag rules) run against: it must be the server's values.
+        $nodeTestLimits = json_decode(file_get_contents(base_path('tests/Js/serverLimits.json')), true, flags: JSON_THROW_ON_ERROR);
+        $this->assertSame(\App\Livewire\UploadImages::pageLimits(), $nodeTestLimits);
     }
 
     public function test_admin_dashboard_no_longer_reports_the_old_upload_temp_folder(): void
@@ -46,7 +68,9 @@ class UploadPageTest extends TestCase
         try {
             \Livewire\Livewire::test(\App\Livewire\Admin\Dashboard::class)
                 ->assertOk()
-                ->assertSee('Livewire temporary files')
+                ->assertSee('Storagespace used by full sized Images: 0.00 MB')
+                // Nothing writes livewire-tmp since M3, so its line and button are gone too (M11 step 6).
+                ->assertDontSee('Livewire temporary files')
                 ->assertDontSee('temporary upload files')
                 ->assertDontSee('brick', false);
         } finally {

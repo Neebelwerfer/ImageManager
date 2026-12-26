@@ -34,7 +34,7 @@ class Images extends Component
     /** What the grid sends to the list and cards endpoints. */
     protected function gridParams(): array
     {
-        return ['source' => 'images', 'tags' => ImageListService::cleanTags($this->tags), 'unsorted' => $this->unsorted, 'shared' => $this->includeShared];
+        return ['source' => 'images', 'tags' => ImageListService::cleanSearch($this->tags), 'unsorted' => $this->unsorted, 'shared' => $this->includeShared];
     }
 
     public function render()

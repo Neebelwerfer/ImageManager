@@ -22,11 +22,12 @@
                                 <div class="w-full">
                                     @if(($parentPaths[$album->id] ?? '') !== '')<h1 class="text-xs opacity-70">{{ $parentPaths[$album->id] }} /</h1>@endif
                                     <h1>{{ $album->name }}</h1>
-                                    <h1>Images: {{ $this->imageCount($album->id) }}</h1>
+                                    <h1>Images: {{ $album->images_count }}</h1>
                                 </div>
                             </button>
                         @endforeach
                     </div>
+                    <div class="mt-2">{{ $albums->links('pagination.pages') }}</div>
                 </div>
             </x-section>
         </div>

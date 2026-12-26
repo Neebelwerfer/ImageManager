@@ -396,4 +396,14 @@ class FolderTreeTest extends TestCase
 
         $this->assertSame(0, \DB::table('album_images')->where('image_uuid', $image->uuid)->count(), 'a restore must not bring the link back');
     }
+
+    public function test_a_subfolder_belongs_to_the_tree_owner_and_tree_whoever_creates_it(): void
+    {
+        $byManager = $this->service->createSubfolder($this->manager, $this->holiday, 'Beach');
+        $this->assertSame([$this->owner->id, $this->family->id], [$byManager->owner_id, $byManager->root_id]);
+
+        // The model sets the invariants itself, so a future create path cannot get them wrong.
+        $direct = Album::create(['name' => 'Direct', 'parent_id' => $this->y2025->id, 'owner_id' => $this->manager->id, 'root_id' => $this->holiday->id]);
+        $this->assertSame([$this->owner->id, $this->family->id], [$direct->owner_id, $direct->root_id]);
+    }
 }

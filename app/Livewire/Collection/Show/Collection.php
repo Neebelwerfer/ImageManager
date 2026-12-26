@@ -100,13 +100,13 @@ class Collection extends Component
     }
 
     /** Does the image list reach into the subfolders? A search always does; browsing only in the "with subfolders" view. */
-    public function listsSubfolderImages(): bool
+    protected function listsSubfolderImages(): bool
     {
         return $this->collectionType === 'albums' && ImageListService::includesSubfolders($this->subfolderView, (string) $this->tags);
     }
 
     /** Subfolder cards: only while browsing this folder's own images. */
-    public function showsSubfolderCards(): bool
+    protected function showsSubfolderCards(): bool
     {
         return $this->collectionType === 'albums' && !$this->listsSubfolderImages();
     }
@@ -121,13 +121,13 @@ class Collection extends Component
             ->orderByRaw('lower(name)')->limit(self::SUBFOLDER_CARDS_MAX + 1)->get();
     }
 
-    public function subfolderTotal(): int
+    protected function subfolderTotal(): int
     {
         return $this->album === null ? 0 : $this->album->children()->count();
     }
 
     /** For the empty-folder text: a folder that only holds subfolders points to them in the left bar. */
-    public function hasSubfolders(): bool
+    protected function hasSubfolders(): bool
     {
         return $this->album !== null && $this->album->children()->exists();
     }
@@ -184,8 +184,8 @@ class Collection extends Component
     protected function gridParams(): array
     {
         return $this->collectionType === 'categories'
-            ? ['source' => 'category', 'id' => (int) $this->collectionID, 'tags' => ImageListService::cleanTags($this->tags)]
-            : ['source' => 'album', 'id' => (int) $this->collectionID, 'tags' => ImageListService::cleanTags($this->tags), 'view' => ImageListService::cleanView($this->subfolderView)];
+            ? ['source' => 'category', 'id' => (int) $this->collectionID, 'tags' => ImageListService::cleanSearch($this->tags)]
+            : ['source' => 'album', 'id' => (int) $this->collectionID, 'tags' => ImageListService::cleanSearch($this->tags), 'view' => ImageListService::cleanView($this->subfolderView)];
     }
 
     public function render()
@@ -194,7 +194,7 @@ class Collection extends Component
     }
 
     /** The line under an empty grid, chosen from what the folder holds. */
-    public function emptyMessage(): string
+    protected function emptyMessage(): string
     {
         if(trim((string) $this->tags) !== '') return 'No images match this search.';
         if($this->showsSubfolderCards() && $this->subfolders->isNotEmpty()) return 'This folder has no images of its own. Open a subfolder above, or choose "With subfolders" to see all images below it.';

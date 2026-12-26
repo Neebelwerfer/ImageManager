@@ -139,6 +139,15 @@ class RatingServiceTest extends TestCase
         $this->assertSame(['mine', 'average', 'count'], array_keys($this->ratings->summary($this->owner, $this->image)));
     }
 
+    public function test_someone_who_cannot_see_the_image_gets_the_empty_summary(): void
+    {
+        $viewer = $this->sharedWith(AlbumRole::Viewer);
+        $this->ratings->set($this->owner, $this->image, 5);
+        $this->ratings->set($viewer, $this->image, 3);
+
+        $this->assertSame(['mine' => null, 'average' => null, 'count' => 0], $this->ratings->summary(User::factory()->create(), $this->image));
+    }
+
     public function test_someone_who_lost_access_stops_counting_and_counts_again_when_access_returns(): void
     {
         $viewer = $this->sharedWith(AlbumRole::Viewer);

@@ -8,9 +8,6 @@ import { newId } from './NewId';
 import { categoryFrom, addAlbumTo, addTagTo, distinctTags, distinctAlbums, removeTagFrom, removeAlbumFrom } from './CardEdits';
 
 const THUMBNAILS_AT_ONCE = 2; // decoding is memory hungry; two keeps the tab responsive with hundreds of files
-const DUP_PERCENT_MIN = 50;
-const DUP_PERCENT_MAX = 100;
-const DUP_PERCENT_DEFAULT = 95;
 
 // Page-only card states (before Upload is pressed); after that the queue's states are used.
 const Preparing = 'preparing';
@@ -20,6 +17,8 @@ const Skipped = 'skipped'; // same name as the queue's state, so the card looks 
 const BATCH_COPY_NOTE = 'Identical to another image in this batch';
 
 export default (config) => {
+// Every size, tag and percent limit comes from the server (UploadImages::pageLimits); the page keeps no copy of its own.
+const limits = config.limits;
 // The queue stays outside Alpine's reactivity: Alpine wraps data in proxies, and a proxy can not call the queue's private methods.
 let queue = null;
 // SHA-256 per card id, made only when two files have the same size; outside Alpine for the same reason as the queue.
@@ -28,7 +27,7 @@ const fileHashes = new Map();
 return {
     cards: [],
     dupMode: 'confidence',
-    dupPercent: DUP_PERCENT_DEFAULT,
+    dupPercent: limits.dupPercentDefault,
     started: false,
     settingsOpen: false,
     reviewCard: null, // the duplicate card whose matches are shown in the review modal
@@ -51,40 +50,30 @@ return {
             concurrency: config.concurrency,
             onChange: () => this.syncFromQueue(),
         });
-
-        this.onBeforeUnload = (e) => { if (this.unsentCount() > 0) { e.preventDefault(); e.returnValue = ''; } };
-        this.onNavigate = (e) => {
-            if (this.unsentCount() > 0 && !confirm(`${this.unsentCount()} images are not uploaded yet and will be lost. Leave this page?`)) e.preventDefault();
-        };
-        this.onCategory = (e) => this.setCategory(e.detail?.selection);
-        this.onAlbum = (e) => this.addAlbum(e.detail?.selection);
-        // The pickers opened from one card's panel answer with their own event names, so they never touch the selection.
-        this.onCardCategory = (e) => this.setCardCategory(e.detail?.selection);
-        this.onCardAlbum = (e) => this.addCardAlbum(e.detail?.selection);
-        window.addEventListener('beforeunload', this.onBeforeUnload);
-        document.addEventListener('livewire:navigate', this.onNavigate);
-        // The category/album picker names its event "<type><context.event>"; the plain names are what it sends without a context.
-        for (const name of ['categoryUploadPage', 'categorySelected']) window.addEventListener(name, this.onCategory);
-        for (const name of ['albumUploadPage', 'albumSelected']) window.addEventListener(name, this.onAlbum);
-        window.addEventListener('categoryUploadCard', this.onCardCategory);
-        window.addEventListener('albumUploadCard', this.onCardAlbum);
+        // The window and document listeners (picker answers, leaving the page) are x-on attributes on the page root, so
+        // Alpine removes them with the page.
     },
 
     destroy() {
-        window.removeEventListener('beforeunload', this.onBeforeUnload);
-        document.removeEventListener('livewire:navigate', this.onNavigate);
-        for (const name of ['categoryUploadPage', 'categorySelected']) window.removeEventListener(name, this.onCategory);
-        for (const name of ['albumUploadPage', 'albumSelected']) window.removeEventListener(name, this.onAlbum);
-        window.removeEventListener('categoryUploadCard', this.onCardCategory);
-        window.removeEventListener('albumUploadCard', this.onCardAlbum);
         this.cards.forEach((c) => c.thumbUrl && URL.revokeObjectURL(c.thumbUrl));
+    },
+
+    // ---------- leaving the page ----------
+
+    /** Closing the tab or reloading while images are not sent yet: the browser asks first. */
+    warnBeforeUnload(event) {
+        if (this.unsentCount() > 0) { event.preventDefault(); event.returnValue = ''; }
+    },
+    /** A link inside the app (Livewire's cancelable livewire:navigate): ask, and stay when the answer is no. */
+    confirmLeave(event) {
+        const unsent = this.unsentCount();
+        if (unsent > 0 && !confirm(`${unsent} images are not uploaded yet and will be lost. Leave this page?`)) event.preventDefault();
     },
 
     // ---------- adding files ----------
 
     addFiles(fileList) {
         if (this.started) return;
-        const limits = { originalMaxBytes: config.originalMaxBytes, originalMimeTypes: config.originalMimeTypes };
         for (const file of fileList) {
             // Too big or a known wrong type: refuse before spending time and memory on decoding it.
             const problem = fileProblem(file, limits);
@@ -129,7 +118,7 @@ return {
             if (!card) return;
             card.preparing = true;
             this.thumbnailsRunning++;
-            prepareThumbnail(card.file)
+            prepareThumbnail(card.file, limits.thumbnailMaxSidePx)
                 .then(({ thumbnail }) => {
                     // Removed while its thumbnail was made: no object URL, it would never be revoked.
                     if (!this.cards.some((c) => c.id === card.id)) return;
@@ -167,17 +156,17 @@ return {
     tagTargets() { return this.tagTargetId ? this.cards.filter((c) => c.id === this.tagTargetId) : this.selectedCards(); },
     submitTag() {
         let problem = '';
-        this.tagTargets().forEach((c) => { problem = addTagTo(c, this.tagInput) || problem; });
+        this.tagTargets().forEach((c) => { problem = addTagTo(c, this.tagInput, limits) || problem; });
         this.tagError = problem;
         if (!problem) this.tagModalOpen = false;
     },
     settingsSummary() {
         return this.dupMode === 'off' ? 'Duplicate check: off' : this.dupMode === 'exact' ? 'Duplicate check: exact' : `Duplicate check: ${this.normalisedPercent()}%`;
     },
-    // Details panel, one card: change or add a value (the pickers answer with the *UploadCard events above).
+    // Details panel, one card: change or add a value (the pickers answer with the card-* events above).
     pickForCard(card, type) {
         this.pendingCardId = card.id;
-        this.$dispatch('modalOpen', { name: 'collection-selection', context: type === 'category' ? { type, noOption: true, event: 'UploadCard' } : { type, event: 'UploadCard' } });
+        this.$dispatch('modalOpen', { name: 'collection-selection', context: type === 'category' ? { type, noOption: true, answer: 'card-category-picked' } : { type, answer: 'card-folder-picked' } });
     },
     pendingCard() { return this.started ? null : (this.cards.find((c) => c.id === this.pendingCardId) ?? null); },
     setCardCategory(selection) { const card = this.pendingCard(); if (card) card.category = categoryFrom(selection); this.pendingCardId = null; },
@@ -200,16 +189,27 @@ return {
 
     // ---------- uploading ----------
 
-    readyCount() { return this.cards.filter((c) => c.state === Ready).length; },
-    preparingCount() { return this.cards.filter((c) => c.state === Preparing).length; },
-    unsupportedCount() { return this.cards.filter((c) => c.state === Unsupported).length; },
-    batchCopyCount() { return this.cards.filter((c) => c.state === Skipped && c.error === BATCH_COPY_NOTE).length; },
+    /** How many cards are in each state, in one pass (the toolbar and the summary need several of these at once). */
+    countsByState() {
+        const counts = { ready: 0, preparing: 0, unsupported: 0, batchCopies: 0, duplicate: 0 };
+        for (const c of this.cards) {
+            if (c.state === Ready) counts.ready++;
+            else if (c.state === Preparing) counts.preparing++;
+            else if (c.state === Unsupported) counts.unsupported++;
+            else if (c.state === 'duplicate') counts.duplicate++;
+            else if (c.state === Skipped && c.error === BATCH_COPY_NOTE) counts.batchCopies++;
+        }
+        return counts;
+    },
     // Waits for the batch copy check too, so a copy can not be sent before it is found.
-    canUpload() { return !this.started && this.readyCount() > 0 && this.preparingCount() === 0 && this.batchChecksRunning === 0; },
+    canUpload() {
+        const counts = this.countsByState();
+        return !this.started && counts.ready > 0 && counts.preparing === 0 && this.batchChecksRunning === 0;
+    },
 
     normalisedPercent() {
         const value = Math.round(Number(this.dupPercent));
-        return Number.isFinite(value) ? Math.min(DUP_PERCENT_MAX, Math.max(DUP_PERCENT_MIN, value)) : DUP_PERCENT_DEFAULT;
+        return Number.isFinite(value) ? Math.min(limits.dupPercentMax, Math.max(limits.dupPercentMin, value)) : limits.dupPercentDefault;
     },
 
     upload() {
@@ -225,8 +225,9 @@ return {
     },
 
     unsentCount() {
-        const queued = this.started ? queue.unsentCount() : 0;
-        return queued + (this.started ? 0 : this.cards.filter((c) => c.state === Ready || c.state === Preparing).length);
+        if (this.started) return queue.unsentCount();
+        const counts = this.countsByState();
+        return counts.ready + counts.preparing;
     },
 
     syncFromQueue() {
@@ -269,25 +270,25 @@ return {
         this.needsLogin = false;
         queue.resume();
     },
-    duplicateCount() { return this.cards.filter((c) => c.state === 'duplicate').length; },
 
     finished() { this.version; return this.started && queue.isIdle() && !this.needsLogin; },
     summaryText() {
         this.version;
         const s = queue.summary();
+        const counts = this.countsByState();
         const parts = [`${s.done} uploaded`];
         if (s.skipped) parts.push(`${s.skipped} skipped`);
         if (s.failed) parts.push(`${s.failed} failed`);
         if (s.duplicate) parts.push(`${s.duplicate} possible duplicates waiting for you`);
-        if (this.unsupportedCount()) parts.push(`${this.unsupportedCount()} not supported`);
-        if (this.batchCopyCount()) parts.push(`${this.batchCopyCount()} identical copies left out`);
+        if (counts.unsupported) parts.push(`${counts.unsupported} not supported`);
+        if (counts.batchCopies) parts.push(`${counts.batchCopies} identical copies left out`);
         return parts.join(', ');
     },
 
     async sendOne(item) {
         let scaled;
         try {
-            scaled = await prepareScaledCopy(item.file);
+            scaled = await prepareScaledCopy(item.file, limits);
         } catch (e) {
             // Not retryable: the same file decodes the same way next time.
             return { kind: 'invalid', message: e instanceof UnsupportedImageError ? e.message : 'The image could not be prepared' };

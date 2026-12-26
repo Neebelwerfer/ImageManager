@@ -2,13 +2,11 @@
 
 namespace App\Livewire\Concerns;
 
-use App\Models\Image;
 use App\Services\BulkImageService;
-use App\Services\ImageService;
+use App\Support\BrowserIds;
 use Illuminate\Auth\Access\AuthorizationException;
 use Illuminate\Database\Eloquent\ModelNotFoundException;
 use Illuminate\Support\Facades\Auth;
-use Illuminate\Support\Str;
 use Livewire\Attributes\On;
 
 /**
@@ -23,7 +21,7 @@ trait BulkImageActions
     /** @return array<int, mixed> at most BulkImageService::MAX_IDS_PER_ACTION distinct ids; the cut is remembered for the toast */
     protected function limitSelection(array $uuids): array
     {
-        $distinct = array_values(array_unique(array_filter($uuids, 'is_string')));
+        $distinct = BrowserIds::distinct($uuids);
         $cut = count($distinct) - BulkImageService::MAX_IDS_PER_ACTION;
         $this->selectionCutNote = $cut > 0 ? ' Only the first ' . BulkImageService::MAX_IDS_PER_ACTION . ' were handled: select the rest and do it again.' : '';
 
@@ -88,29 +86,19 @@ trait BulkImageActions
     /** Moves the given (ticked) images of mine to Recently deleted. Images that are not mine (shared ones) are left alone. */
     public function deleteSelected(array $uuids = [])
     {
-        $uuids = $this->limitSelection($uuids);
-        $deleted = 0;
-        $left = 0;
-        foreach(array_unique(array_filter($uuids, fn ($uuid) => is_string($uuid) && Str::isUuid($uuid))) as $uuid)
-        {
-            $imageService = app(ImageService::class);
-            $image = Image::ownedBy(Auth::id())->find($uuid);
-            if($image !== null && $imageService->canDeleteImage(Auth::user(), $image))
-            {
-                $imageService->deleteImage($image);
-                $deleted++;
-            }
-            else
-            {
-                $left++;
-            }
-        }
+        // Only well-formed ids count here (as before): anything else is neither deleted nor "not yours".
+        $uuids = BrowserIds::valid($this->limitSelection($uuids));
+        if($uuids === []) return $this->toast('Select some images first.', 'info');
 
-        if($deleted === 0 && $left === 0) return $this->toast('Select some images first.', 'info');
+        $result = app(BulkImageService::class)->moveToRecentlyDeleted(Auth::user(), $uuids);
+        $deleted = $result['changed'];
+        $left = $result['skipped'];
 
         $message = $deleted . ($deleted === 1 ? ' image' : ' images') . ' moved to Recently deleted.';
         if($left > 0) $message .= ' ' . $left . ($left === 1 ? ' was' : ' were') . ' not yours and stayed.';
-        $this->toast($message . $this->selectionCutNote, $left > 0 ? 'info' : 'success');
+        // A failure is logged by the service; before, it ended the request with an error.
+        if($result['failed'] > 0) $message .= ' ' . $result['failed'] . ' failed.';
+        $this->toast($message . $this->selectionCutNote, $result['failed'] > 0 ? 'error' : ($left > 0 ? 'info' : 'success'));
         $this->updateImages();
     }
 }

@@ -1,25 +1,26 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { tagProblem, fileProblem, csrfTokenFromHtml } from '../../resources/js/Images/UploadChecks.js';
+import { serverLimits } from './support.js';
 
 const limits = { originalMaxBytes: 40 * 1024 * 1024, originalMimeTypes: ['image/jpeg', 'image/png', 'image/webp'] };
 
 test('tag length counts characters (code points), like the server', () => {
-    assert.equal(tagProblem('😀😀😀'), null, 'three emoji are three characters, not six');
-    assert.equal(tagProblem('😀'.repeat(50)), null);
-    assert.match(tagProblem('😀'.repeat(51)), /at most 50/);
-    assert.match(tagProblem('😀a'), /at least 3/);
+    assert.equal(tagProblem('😀😀😀', serverLimits), null, 'three emoji are three characters, not six');
+    assert.equal(tagProblem('😀'.repeat(50), serverLimits), null);
+    assert.match(tagProblem('😀'.repeat(51), serverLimits), /at most 50/);
+    assert.match(tagProblem('😀a', serverLimits), /at least 3/);
 });
 
 test('tags refuse every kind of space, a leading dash and wrong lengths', () => {
     for (const bad of ['two words', 'tab\tx', 'nbsp\u00A0x', 'thin\u2009x', 'wide\u3000x', 'sep\u2028x']) {
-        assert.match(tagProblem(bad), /space/, JSON.stringify(bad));
+        assert.match(tagProblem(bad, serverLimits), /space/, JSON.stringify(bad));
     }
-    assert.match(tagProblem('-cat'), /dash/);
-    assert.match(tagProblem('ab'), /at least 3/);
-    assert.match(tagProblem('x'.repeat(51)), /at most 50/);
-    assert.equal(tagProblem('a-b'), null);
-    assert.equal(tagProblem('österreich'), null);
+    assert.match(tagProblem('-cat', serverLimits), /dash/);
+    assert.match(tagProblem('ab', serverLimits), /at least 3/);
+    assert.match(tagProblem('x'.repeat(51), serverLimits), /at most 50/);
+    assert.equal(tagProblem('a-b', serverLimits), null);
+    assert.equal(tagProblem('österreich', serverLimits), null);
 });
 
 test('files over the size cap are refused with the cap in MB', () => {

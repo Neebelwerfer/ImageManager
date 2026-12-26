@@ -2,22 +2,7 @@
 <html lang="{{ str_replace('_', '-', app()->getLocale()) }}">
 
 <head>
-    <meta charset="utf-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1">
-    <meta name="csrf-token" content="{{ csrf_token() }}">
-
-    <title>Image Database</title>
-
-    <!-- Fonts -->
-    <link rel="preconnect" href="https://fonts.bunny.net">
-    <link href="https://fonts.bunny.net/css?family=figtree:400,600&display=swap" rel="stylesheet" />
-
-    <!-- Theme first, so the page never flashes the wrong colours -->
-    @include('partials.theme-script')
-
-    <!-- Styles -->
-    @vite(['resources/css/app.css', 'resources/js/app.js'])
-    @livewireStyles
+    @include('partials.head')
 </head>
 
 <body class="font-sans antialiased">
@@ -44,9 +29,9 @@
         </footer>
     </div>
 
-    <div x-data class="fixed top-0 left-0 w-full h-full origin-center bg-black/40 {{ $attributes->get('class') }}" x-show="$store.modalManagement.currentLevel > -1"></div>
-    {{-- Messages from the server or the page (see resources/js/Images/Toast.js). Inline position: the old simple-modal
-         teleports into the first `body div.fixed`, so no other overlay may use the class `fixed`. --}}
+    {{-- The backdrop of the app's own modals (x-simple-modal); they teleport into it by its id. --}}
+    <div id="simple-modal-host" x-data class="fixed top-0 left-0 w-full h-full origin-center bg-black/40 {{ $attributes->get('class') }}" x-show="$store.modalManagement.currentLevel > -1"></div>
+    {{-- Messages from the server or the page (see resources/js/Images/Toast.js). --}}
     <div x-data="toastArea" x-on:toast.window="add($event.detail)" class="inset-x-0 flex flex-col items-center gap-2 px-3 pointer-events-none bottom-6" style="position: fixed; z-index: 60" data-testid="toast-area">
         <template x-for="toast in toasts" :key="toast.id">
             <div role="status" aria-live="polite" x-on:click="dismiss(toast.id)" data-testid="toast" x-bind:data-kind="toast.kind"

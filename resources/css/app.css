@@ -3,7 +3,7 @@
 @tailwind utilities;
 
 /* The image grid. Desktop: columns exactly one card (256px) wide, as many as fit, so cards never overlap.
-   Phone (below 768px, Tailwind's md): two cards per row that share the width, one per row on very narrow screens. */
+   Phone (below Tailwind's md, 768px; `not all and screen(md)` is exactly what `max-md:` uses): two cards per row that share the width, one per row on very narrow screens. */
 @layer components {
     .image-grid {
         width: 97.5%;
@@ -28,7 +28,7 @@
         height: 290px;
     }
 
-    @media (max-width: 767px) {
+    @media not all and screen(md) {
         .image-grid {
             width: auto;
             grid-template-columns: repeat(2, minmax(0, 1fr));
@@ -68,7 +68,7 @@
 /* Phones: every button is at least 44px high so a thumb can hit it. A button that must stay small and has its own
    bigger tap area (or sits in a dense list) opts out with the class `tap-compact`. */
 @layer base {
-    @media (max-width: 767px) {
+    @media not all and screen(md) {
         button:not(.tap-compact),
         [role="button"]:not(.tap-compact) {
             min-height: 2.75rem;
@@ -92,9 +92,12 @@
     }
 }
 
-/* Phone: the sticky toolbar of a grid slides away while scrolling down (see Images/StickyHeader.js). */
+/* Phone: the sticky toolbar of a grid slides away while scrolling down. Images/StickyHeader.js sets the class at every width;
+   only here, below md, does it move the bar, so a window widened while the bar is away shows it again at once. */
 [data-grid-header] { transition: transform 0.2s ease; }
-[data-grid-header].grid-header-hidden { transform: translateY(-100%); }
+@media not all and screen(md) {
+    [data-grid-header].grid-header-hidden { transform: translateY(-100%); }
+}
 
 /* Modals (Details, ...) open above Single view, which covers the page (wire-elements puts them at z-10). */
 [x-data="LivewireUIModal()"] { z-index: 60; }

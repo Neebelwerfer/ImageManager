@@ -55,6 +55,17 @@ class ImageFileAccessTest extends TestCase
         $this->actingAs($this->stranger)->get('/thumbnail/' . $this->image->uuid)->assertNotFound();
     }
 
+    public function test_a_missing_file_is_an_empty_404_that_does_not_say_why(): void
+    {
+        $this->deleteImageFiles($this->image);
+        foreach (['/images/', '/thumbnail/'] as $route) {
+            $response = $this->actingAs($this->owner)->get($route . $this->image->uuid);
+            $response->assertNotFound();
+            $this->assertSame('', $response->getContent());
+            $this->assertFalse($response->headers->has('m'), 'the old error header leaked the server path');
+        }
+    }
+
     public function test_unknown_image_is_404_for_everyone(): void
     {
         $this->actingAs($this->owner)->get('/images/' . (string) \Illuminate\Support\Str::uuid())->assertNotFound();

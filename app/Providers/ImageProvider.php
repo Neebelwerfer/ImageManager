@@ -2,41 +2,19 @@
 
 namespace App\Providers;
 
-use Illuminate\Support\ServiceProvider;
 use App\Services\AlbumService;
 use App\Services\CategoryService;
 use App\Services\ImageService;
 use App\Services\TagService;
+use Illuminate\Support\ServiceProvider;
 
 class ImageProvider extends ServiceProvider
 {
-    /**
-     * Register services.
-     */
-    public function register(): void
-    {
-        $this->app->singleton(AlbumService::class, function ($app) {
-            return new AlbumService($app->make(\App\Services\ImageAccess::class));
-        });
-
-        $this->app->singleton(CategoryService::class, function ($app) {
-            return new CategoryService();
-        });
-
-        $this->app->singleton(TagService::class, function ($app) {
-            return new TagService();
-        });
-
-        $this->app->singleton(ImageService::class, function ($app) {
-            return new ImageService();
-        });
-    }
-
-    /**
-     * Bootstrap services.
-     */
-    public function boot(): void
-    {
-        //
-    }
+    /** One shared instance each per request; the container builds them from their constructors. */
+    public $singletons = [
+        AlbumService::class,
+        CategoryService::class,
+        TagService::class,
+        ImageService::class,
+    ];
 }

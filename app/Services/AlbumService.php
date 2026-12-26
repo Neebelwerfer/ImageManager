@@ -76,6 +76,12 @@ class AlbumService
         });
     }
 
+    /** A new folder: top-level when $parentId is null, otherwise a subfolder of that folder (same rules as below). */
+    public function create(User $actor, string $name, ?int $parentId = null): Album
+    {
+        return $parentId === null ? $this->createRoot($actor, $name) : $this->createSubfolder($actor, $parentId, $name);
+    }
+
     /** A new top-level folder. The owner's own folder; there is no one else to ask. */
     public function createRoot(User $user, string $name): Album
     {
@@ -105,12 +111,8 @@ class AlbumService
             }
             $this->assertNameFree($parent->owner_id, $parent->id, $name);
 
-            return $this->guardingNameClash(fn () => Album::create([
-                'name' => $name,
-                'owner_id' => $parent->owner_id,
-                'parent_id' => $parent->id,
-                'root_id' => $parent->root_id,
-            ]), $name);
+            // Tree and owner come from the parent (Album "creating" hook).
+            return $this->guardingNameClash(fn () => Album::create(['name' => $name, 'parent_id' => $parent->id]), $name);
         });
     }
 

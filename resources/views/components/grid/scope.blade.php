@@ -6,8 +6,8 @@
 <div {{ $attributes }} x-data="imageGrid({{ \Illuminate\Support\Js::from($config) }})"
      x-on:grid-reload.window="reload($event.detail)"
      @if($bulkPickers)
-     x-on:category-images-page.camel.window="applyCategory($event.detail?.selection)"
-     x-on:album-images-page.camel.window="applyAlbum($event.detail?.selection)"
+     x-on:grid-category-picked.window="applyCategory($event.detail?.selection)"
+     x-on:grid-folder-picked.window="applyAlbum($event.detail?.selection)"
      @endif
 >
     {{ $slot }}

@@ -4,7 +4,6 @@ namespace Tests\Feature;
 
 use App\Models\Image;
 use App\Models\User;
-use App\Services\ImageService;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Storage;
 use Tests\Support\WritesImageFiles;
@@ -20,10 +19,8 @@ class ImageDeleteTest extends TestCase
         $owner = User::factory()->create();
         $image = Image::factory()->create(['owner_id' => $owner->id]);
         $this->writeImageFiles($image);
-        $service = app(ImageService::class);
 
-        $this->assertTrue($service->canDeleteImage($owner, $image));
-        $service->deleteImage($image);
+        $image->delete();
 
         $this->assertTrue(Image::withTrashed()->find($image->uuid)->trashed());
         $this->assertTrue(Storage::disk('local')->exists($image->getImagePath()), 'files kept during grace period');
@@ -49,16 +46,6 @@ class ImageDeleteTest extends TestCase
         $this->assertFalse(Storage::disk('local')->exists($old->getImagePath()));
         $this->assertFalse(Storage::disk('local')->exists($old->getThumbnailPath()));
         $this->assertTrue(Storage::disk('local')->exists($fresh->getImagePath()), 'still inside the grace period');
-    }
-
-    public function test_stranger_may_not_delete(): void
-    {
-        $owner = User::factory()->create();
-        $stranger = User::factory()->create();
-        $image = Image::factory()->create(['owner_id' => $owner->id]);
-
-        $this->assertFalse(app(ImageService::class)->canDeleteImage($stranger, $image));
-        $this->assertSame($owner->id, $image->owner_id, 'check must not change the owner');
     }
 
     protected function tearDown(): void

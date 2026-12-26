@@ -35,7 +35,7 @@ class TagSearchTest extends TestCase
 
     private function search(string $terms): array
     {
-        return Tags::sortTags(Image::visibleTo($this->me->id), $terms)->pluck('uuid')->all();
+        return Image::visibleTo($this->me->id)->matchingTagSearch($terms)->pluck('uuid')->all();
     }
 
     public function test_positive_and_negative_terms(): void

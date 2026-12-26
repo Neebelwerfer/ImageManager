@@ -6,6 +6,7 @@ use App\Exceptions\RuleViolation;
 use App\Models\Image;
 use App\Models\Tags;
 use App\Models\User;
+use App\Support\SqlLike;
 use Illuminate\Support\Str;
 
 class TagService
@@ -33,8 +34,7 @@ class TagService
         $term = trim($term);
         if($term === '') return [];
 
-        $escaped = str_replace(['\\', '%', '_'], ['\\\\', '\\%', '\\_'], $term);
-        $query = Tags::whereHas('images', fn ($q) => $q->visibleTo($user->id))->where('name', 'ilike', '%'.$escaped.'%');
+        $query = Tags::whereHas('images', fn ($q) => $q->visibleTo($user->id))->where('name', 'ilike', SqlLike::containing($term));
         if($skipTagsOf !== null) {
             $query->whereNotIn('id', $skipTagsOf->tags()->select('tags.id'));
         }

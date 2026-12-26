@@ -8,8 +8,8 @@ use Illuminate\Support\Facades\Storage;
 use Intervention\Image\ImageManager;
 
 /**
- * Writes real encrypted image files for a model, the same way the app stores them.
- * Storage::fake() cannot be used: the controllers read straight from storage_path('app/...').
+ * Writes real encrypted image files for a model, the same way the app stores them, on the real local disk.
+ * (Reads and writes both go through Storage::disk('local') since M11, so Storage::fake() would also work now.)
  */
 trait WritesImageFiles
 {

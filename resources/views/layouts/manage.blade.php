@@ -1,13 +1,18 @@
 <x-app-layout>
-    <x-phone-tabs :links="[
-        ['label' => 'Folders', 'url' => route('manage.albums')],
-        ['label' => 'Categories', 'url' => route('manage.categories')],
-    ]" />
+    @php
+        // One list for the phone tabs and the left bar.
+        $links = [
+            ['label' => 'Folders', 'url' => route('manage.albums')],
+            ['label' => 'Categories', 'url' => route('manage.categories')],
+        ];
+    @endphp
+    <x-phone-tabs :links="$links" />
 
     <div class="flex flex-row flex-grow min-h-full">
         <x-sidebar>
-            <x-sidebar.link-button route="{{ route('manage.albums') }}">Folders</x-sidebar.link-button>
-            <x-sidebar.link-button route="{{ route('manage.categories') }}">Categories</x-sidebar.link-button>
+            @foreach ($links as $link)
+                <x-sidebar.link-button route="{{ $link['url'] }}">{{ $link['label'] }}</x-sidebar.link-button>
+            @endforeach
         </x-sidebar>
 
         <div class="flex justify-center flex-grow">

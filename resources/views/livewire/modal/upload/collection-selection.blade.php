@@ -1,3 +1,5 @@
+{{-- The category and folder picker. The opener names the event the answer comes back with in `context.answer` (in full,
+     e.g. 'grid-category-picked'; there is no default), and listens to exactly that name. --}}
 <x-simple-modal class="z-10" name="collection-selection">
     <x-slot name="title">
         <p x-text="context.type === 'album' ? 'Choose a folder' : context.type"></p>
@@ -11,7 +13,7 @@
                     folders: null,
                     async init() { this.folders = await this.$wire.getFolders(); }
                 }"
-                x-on:folder-picked="$dispatch('album' + (context.event ?? 'Selected'), {selection: $event.detail}); closeModal()"
+                x-on:folder-picked="$dispatch(context.answer, {selection: $event.detail}); closeModal()"
                 x-on:folder-add="$dispatch('modalOpen', {name: 'collection-create', context: {...context, parentId: $event.detail.parentId, parentName: $event.detail.parentName}})"
             >
                 <p x-show="folders === null">Loading...</p>
@@ -25,15 +27,6 @@
                     page: 1,
                     pageCount: 1,
 
-                    eventName()
-                    {
-                        if(this.context.event != null)
-                        {
-                            return this.context.event;
-                        }
-                        return 'Selected'
-                    },
-
                     async load(page)
                     {
                         const result = await this.$wire.getEntries(this.context.type, page);
@@ -46,7 +39,7 @@
             >
                 <div class="grid grid-cols-3 gap-2 mt-2 rounded" data-testid="collection-entries">
                     <template x-for="entry in data" :key="entry.id">
-                        <button class="flex items-center justify-center w-full p-2 border rounded bg-control text-ink hover:bg-control-hover" x-on:click="$dispatch(context.type + eventName(), {selection: entry}); closeModal()">
+                        <button class="flex items-center justify-center w-full p-2 border rounded bg-control text-ink hover:bg-control-hover" x-on:click="$dispatch(context.answer, {selection: entry}); closeModal()">
                             <p x-text="entry.name">
                         </button>
                     </template>
@@ -58,7 +51,7 @@
                     <button type="button" class="px-2 py-1 text-ink bg-control border rounded disabled:opacity-50" data-testid="collection-next" :disabled="page >= pageCount" x-on:click="load(page + 1)">Next</button>
                 </div>
                 <template x-if="context.noOption != null && context.noOption">
-                    <x-button wire:click="$dispatch(context.type + eventName(), {selection: []}); closeModal()">None</x-button>
+                    <x-button wire:click="$dispatch(context.answer, {selection: []}); closeModal()">None</x-button>
                 </template>
             </div>
         </template>
@@ -84,15 +77,6 @@
                             error: '',
                             busy: false,
 
-                            eventName()
-                            {
-                                if(this.context.event != null)
-                                {
-                                    return this.context.event;
-                                }
-                                return 'Selected'
-                            },
-
                             async submit()
                             {
                                 if(this.busy) return;
@@ -104,7 +88,7 @@
                                     this.error = result.error;
                                     return;
                                 }
-                                this.$dispatch(this.context.type + this.eventName(), {selection: result.entry});
+                                this.$dispatch(this.context.answer, {selection: result.entry});
                                 this.closeModal();
                                 // Closing this one shows the picker again; it goes too. Sent on the document because this
                                 // element leaves the page once the modal is closed.

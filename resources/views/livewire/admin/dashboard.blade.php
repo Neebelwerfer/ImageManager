@@ -16,17 +16,9 @@
                         <li><p class="p-1">Users: {{ $this->UserCount() }}</p></li>
                         <li><p class="p-1">Images: {{ $this->ImageCount() }}</p></li>
                         <li><p class="p-1">Memory Usage: {{ $this->MemoryUsage() }} MB</p></li>
-                        <li><p class="p-1">Storage available: {{ $this->SizeUsage()['free'] }} GB</p></li>
-                        <li><p class="p-1">Storagespace used by images & thumbnails: {{ $this->SizeUsage()['usedByImages'] }} MB</p></li>
-                        <li><p class="p-1">Storagespace used by full sized Images: {{ $this->SizeUsage()['usedByFullImages'] }} MB</p></li>
-                        <li>
-                            <div class="flex flex-row">
-                                <p class="p-1">Storagespace used by Livewire temporary files: {{ $this->SizeUsage()['usedByLiveWireTemp'] }} MB </p>
-                                <button class="p-1 ml-2 border rounded text-white bg-red-600/90" wire:click="deleteTempImages()"
-                                    wire:confirm="Delete all Livewire temporary files?">Delete
-                                    temporary files</button>
-                            </div>
-                        </li>
+                        <li><p class="p-1">Storage available: {{ $this->sizeUsage['free'] }} GB</p></li>
+                        <li><p class="p-1">Storagespace used by images & thumbnails: {{ $this->sizeUsage['usedByImages'] }} MB</p></li>
+                        <li><p class="p-1">Storagespace used by full sized Images: {{ $this->sizeUsage['usedByFullImages'] }} MB</p></li>
                         <li>
                             <div class="flex flex-row">
                                 <p class="p-1">Soft-deleted images: {{ $this->softDeletedImages() }} </p>

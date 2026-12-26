@@ -16,11 +16,11 @@ export function addAlbumTo(card, selection) {
 
 /**
  * Adds a typed tag to the card. Returns '' when it was added (or was already there) and the reason when it was refused,
- * so the panel can show it. The text is trimmed and lowercased like the server does.
+ * so the panel can show it. The text is trimmed and lowercased like the server does. limits: see tagProblem.
  */
-export function addTagTo(card, raw) {
+export function addTagTo(card, raw, limits) {
     const tag = String(raw ?? '').trim().toLowerCase();
-    const problem = tagProblem(tag);
+    const problem = tagProblem(tag, limits);
     if (problem) return problem;
     if (!card.tags.includes(tag)) card.tags.push(tag);
     return '';

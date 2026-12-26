@@ -20,6 +20,8 @@ export default {
         './vendor/laravel/framework/src/Illuminate/Pagination/resources/views/*.blade.php',
         './storage/framework/views/*.php',
         './resources/views/**/*.blade.php',
+        // Classes that appear only in a JS string (e.g. a toast or a card state) are built too.
+        './resources/js/**/*.js',
         './vendor/wire-elements/modal/src/ModalComponent.php',
         './vendor/wire-elements/modal/resources/views/*.blade.php',
     ],

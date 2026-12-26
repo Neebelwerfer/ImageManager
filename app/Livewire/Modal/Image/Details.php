@@ -27,14 +27,6 @@ class Details extends ModalComponent
 
     public Image $image;
 
-
-
-    #[On('echo-private:Image.{image.uuid},.tagEdited')]
-    public function tagEdited()
-    {
-        unset($this->tags);
-    }
-
     #[On('categorySelected')]
     public function categorySelected($category)
     {
@@ -112,7 +104,7 @@ class Details extends ModalComponent
     }
 
     // Albums holding this image that I can see (my own, or shared with me).
-    public function getAlbums()
+    protected function getAlbums()
     {
         return $this->image->albums()->accessibleBy(Auth::id())->get();
     }
@@ -122,7 +114,7 @@ class Details extends ModalComponent
      * All paths come from one query.
      * @return array<int, array{album: Album, path: string}>
      */
-    public function foldersWithPaths(): array
+    protected function foldersWithPaths(): array
     {
         $albums = $this->getAlbums();
         $paths = app(AlbumService::class)->fullPaths($albums);
@@ -130,7 +122,7 @@ class Details extends ModalComponent
         return $albums->map(fn (Album $album) => ['album' => $album, 'path' => $paths[$album->id]])->all();
     }
 
-    public function canRemoveFromAlbum(Album $album): bool
+    protected function canRemoveFromAlbum(Album $album): bool
     {
         return app(ImageAccess::class)->mayRemoveImage(Auth::user(), $album, $this->image);
     }
@@ -144,11 +136,7 @@ class Details extends ModalComponent
     #[Computed()]
     public function rating(): array
     {
-        // Access is checked when the modal opens; someone removed from the folder meanwhile must not keep seeing the average.
-        if(! app(RatingService::class)->canSee(Auth::user(), $this->image)) {
-            return ['mine' => null, 'average' => null, 'count' => 0];
-        }
-
+        // Someone removed from the folder while the modal is open gets the empty shape (the service checks access).
         return app(RatingService::class)->summary(Auth::user(), $this->image);
     }
 

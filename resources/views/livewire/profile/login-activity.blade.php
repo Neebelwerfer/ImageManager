@@ -15,7 +15,8 @@ new class extends Component
     #[Computed()]
     public function loginActivity()
     {
-        return Auth::user()->loginActivity()->get()->sortByDesc('time')->paginate(10);
+        // Paged in the query: only the ten rows shown are loaded.
+        return Auth::user()->loginActivity()->orderByDesc('time')->paginate(10);
     }
 
 }; ?>
@@ -28,7 +29,7 @@ new class extends Component
     </header>
 
     <div class="flex flex-col justify-center w-full">
-        {{ $this->loginActivity()->links('pagination.pages') }}
+        {{ $this->loginActivity->links('pagination.pages') }}
         <div class="overflow-x-auto">
         <table class="min-w-full divide-y divide-line ">
             <thead class="bg-bar ">
@@ -45,7 +46,7 @@ new class extends Component
                 </tr>
             </thead>
             <tbody class="bg-panel divide-y divide-line ">
-                @foreach ($this->loginActivity() as $login)
+                @foreach ($this->loginActivity as $login)
                     <tr class="hover:bg-control-hover ">
                         <td class="px-6 py-4 text-sm font-medium text-ink  whitespace-nowrap">
                             {{ $login->ip }}

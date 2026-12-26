@@ -310,7 +310,7 @@ class ImageListServiceTest extends TestCase
         $page = \Livewire\Livewire::actingAs($this->me)->test(\App\Livewire\Collection\Images::class)->set('tags', str_repeat('x', 500))->call('filter');
         $config = $page->viewData('gridConfig');
 
-        $this->assertSame(ImageListService::TAGS_MAX_CHARS, mb_strlen($config['params']['tags']));
+        $this->assertSame(ImageListService::SEARCH_MAX_CHARS, mb_strlen($config['params']['tags']));
         $this->getJson(route('grid.list', $config['params']))->assertOk();
         $this->assertSame(ImageListService::CARD_CHUNK_SIZE, $config['chunkSize']);
         $this->assertSame($this->me->id, $config['userId']);

@@ -134,8 +134,9 @@ class UploadImageEndpointTest extends TestCase
         $tooBigScaled = $this->payload(1, ['scaled' => UploadedFile::fake()->createWithContent('s.webp', $this->webpBytes($this->photo(1, 2000, 1200)))]);
         $tooBigThumb = $this->payload(1, ['thumbnail' => UploadedFile::fake()->createWithContent('t.webp', $this->webpBytes($this->photo(1, 300, 200)))]);
 
-        $this->send($tooBigScaled)->assertStatus(422)->assertJsonValidationErrors(['scaled']);
-        $this->send($tooBigThumb)->assertStatus(422)->assertJsonValidationErrors(['thumbnail']);
+        // The messages are built from the limits and read exactly as before.
+        $this->send($tooBigScaled)->assertStatus(422)->assertJsonValidationErrors(['scaled' => 'The scaled copy must fit in 1920x1080 (or 1080x1920).']);
+        $this->send($tooBigThumb)->assertStatus(422)->assertJsonValidationErrors(['thumbnail' => 'The thumbnail must be at most 256 pixels on its longest side.']);
 
         $this->assertNothingCreated($tooBigScaled['id']);
         $this->assertNothingCreated($tooBigThumb['id']);
@@ -268,10 +269,8 @@ class UploadImageEndpointTest extends TestCase
         $this->assertSame($thumbnailBytes, $this->decrypted($image->getThumbnailPath()));
     }
 
-    public function test_an_unreachable_websocket_server_does_not_fail_an_upload_with_tags(): void
+    public function test_an_upload_with_tags_stores_them(): void
     {
-        // Found in the real browser run: Reverb was down and the tag broadcast made every tagged upload a 500.
-        config(['broadcasting.default' => 'reverb', 'broadcasting.connections.reverb.options.host' => '127.0.0.1', 'broadcasting.connections.reverb.options.port' => 1, 'broadcasting.connections.reverb.options.scheme' => 'http']);
         $payload = $this->payload(3, ['tags' => ['sunny']]);
 
         $this->send($payload)->assertStatus(201);

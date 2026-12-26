@@ -6,18 +6,22 @@
         </x-slot>
     @endif
 
-    <x-phone-tabs :links="[
-        ['label' => 'Images', 'url' => route('collection'), 'exact' => true],
-        ['label' => 'Categories', 'url' => route('collection.category')],
-        ['label' => 'Folders', 'url' => route('collection.album')],
-    ]" />
+    @php
+        // One list for both: the phone tabs show it in this order, the left bar in its own (Folders first, with the tree).
+        $links = [
+            'images' => ['label' => 'Images', 'url' => route('collection'), 'exact' => true],
+            'categories' => ['label' => 'Categories', 'url' => route('collection.category')],
+            'folders' => ['label' => 'Folders', 'url' => route('collection.album')],
+        ];
+    @endphp
+    <x-phone-tabs :links="$links" />
 
     <div class="flex flex-row flex-grow">
         <x-sidebar>
-            <x-sidebar.link-button route="{{ route('collection.album') }}">Folders</x-sidebar.button>
+            <x-sidebar.link-button route="{{ $links['folders']['url'] }}">{{ $links['folders']['label'] }}</x-sidebar.link-button>
             <li class="px-1"><livewire:collection.folder-tree /></li>
-            <x-sidebar.link-button route="{{ route('collection.category') }}">Categories</x-sidebar.button>
-            <x-sidebar.link-button route="{{ route('collection') }}">Images</x-sidebar.button>
+            <x-sidebar.link-button route="{{ $links['categories']['url'] }}">{{ $links['categories']['label'] }}</x-sidebar.link-button>
+            <x-sidebar.link-button route="{{ $links['images']['url'] }}">{{ $links['images']['label'] }}</x-sidebar.link-button>
         </x-sidebar>
 
         <div class="flex justify-center w-full">

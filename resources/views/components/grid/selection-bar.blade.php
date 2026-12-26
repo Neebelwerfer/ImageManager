@@ -15,9 +15,9 @@
                 <x-slot name="content">
                     <div class="flex flex-col mx-0.5">
                         <button type="button" data-testid="bulk-category" :disabled="selectedCount === 0" class="p-1 bg-control border rounded border-line-strong hover:bg-control-hover disabled:opacity-50"
-                                x-on:click="$dispatch('modalOpen', {name: 'collection-selection', context: {type: 'category', noOption: true, event: 'ImagesPage'}})">Change Category</button>
+                                x-on:click="$dispatch('modalOpen', {name: 'collection-selection', context: {type: 'category', noOption: true, answer: 'grid-category-picked'}})">Change Category</button>
                         <button type="button" data-testid="bulk-folder" :disabled="selectedCount === 0" class="p-1 bg-control border rounded border-line-strong hover:bg-control-hover disabled:opacity-50"
-                                x-on:click="$dispatch('modalOpen', {name: 'collection-selection', context: {type: 'album', event: 'ImagesPage'}})">Add To Folder</button>
+                                x-on:click="$dispatch('modalOpen', {name: 'collection-selection', context: {type: 'album', answer: 'grid-folder-picked'}})">Add To Folder</button>
                         <button type="button" data-testid="bulk-delete" :disabled="selectedCount === 0" class="p-1 text-white bg-red-700 border rounded border-line-strong hover:bg-red-400 disabled:opacity-50"
                                 x-on:click="deleteSelected()">Delete</button>
                     </div>

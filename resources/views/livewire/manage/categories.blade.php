@@ -21,11 +21,12 @@
                             <button class="flex flex-col justify-between p-2 border rounded bg-panel w-fit hover:bg-control-hover"  wire:click="$dispatch('openModal', {component: 'modal.manage.edit-collection', arguments: {'collectionType': 'category', 'collectionId': '{{ $category->id }}'}})">
                                 <div class="w-full">
                                     <h1>{{ $category->name }}</h1>
-                                    <h1>Images: {{ $this->imageCount($category->id) }}</h1>
+                                    <h1>Images: {{ $category->images_count }}</h1>
                                 </div>
                             </button>
                         @endforeach
                     </div>
+                    <div class="mt-2">{{ $categories->links('pagination.pages') }}</div>
                 </div>
             </x-section>
         </div>

@@ -1,6 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { categoryFrom, addAlbumTo, addTagTo, distinctTags, distinctAlbums, removeTagFrom, removeAlbumFrom } from '../../resources/js/Images/CardEdits.js';
+import { serverLimits } from './support.js';
 
 const card = (over = {}) => ({ category: null, tags: [], albums: [], ...over });
 
@@ -22,13 +23,13 @@ test('addAlbumTo adds a folder once and keeps the path for the chip', () => {
 
 test('addTagTo trims and lowercases, adds once, and gives the reason when refused', () => {
     const c = card();
-    assert.equal(addTagTo(c, '  Holiday '), '');
-    assert.equal(addTagTo(c, 'holiday'), '');
+    assert.equal(addTagTo(c, '  Holiday ', serverLimits), '');
+    assert.equal(addTagTo(c, 'holiday', serverLimits), '');
     assert.deepEqual(c.tags, ['holiday']);
-    assert.match(addTagTo(c, 'two words'), /space/);
-    assert.match(addTagTo(c, 'ab'), /at least 3/);
-    assert.match(addTagTo(c, '-dash'), /dash/);
-    assert.match(addTagTo(c, 'x'.repeat(51)), /at most 50/);
+    assert.match(addTagTo(c, 'two words', serverLimits), /space/);
+    assert.match(addTagTo(c, 'ab', serverLimits), /at least 3/);
+    assert.match(addTagTo(c, '-dash', serverLimits), /dash/);
+    assert.match(addTagTo(c, 'x'.repeat(51), serverLimits), /at most 50/);
     assert.deepEqual(c.tags, ['holiday'], 'refused tags are not added');
 });
 

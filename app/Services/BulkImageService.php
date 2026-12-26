@@ -6,11 +6,11 @@ use App\Models\Album;
 use App\Models\Image;
 use App\Models\ImageCategory;
 use App\Models\User;
+use App\Support\BrowserIds;
 use Illuminate\Auth\Access\AuthorizationException;
 use Illuminate\Database\Eloquent\ModelNotFoundException;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
-use Illuminate\Support\Str;
 use Throwable;
 
 /**
@@ -68,13 +68,28 @@ class BulkImageService
             throw new AuthorizationException('You may not add images to this folder');
         }
 
-        $alreadyThere = $album->images()->whereIn('images.uuid', array_filter($uuids, fn ($id) => is_string($id) && Str::isUuid($id)))->pluck('images.uuid')->flip();
+        $alreadyThere = $album->images()->whereIn('images.uuid', BrowserIds::valid($uuids))->pluck('images.uuid')->flip();
 
         return $this->each($user, $uuids, function (Image $image) use ($user, $album, $alreadyThere) {
             if ($alreadyThere->has($image->uuid)) {
                 return false;
             }
             $this->albums->addImage($user, $image, $album);
+
+            return true;
+        });
+    }
+
+    /**
+     * Moves the images to Recently deleted (soft delete; the files stay for the grace period). Images that are not mine
+     * (shared ones) or already deleted are skipped.
+     * @param array<int, string> $uuids
+     * @return array{changed: int, unchanged: int, skipped: int, failed: int}
+     */
+    public function moveToRecentlyDeleted(User $user, array $uuids): array
+    {
+        return $this->each($user, $uuids, function (Image $image) {
+            $image->delete();
 
             return true;
         });
@@ -111,9 +126,9 @@ class BulkImageService
     /** @return array{changed: int, unchanged: int, skipped: int, failed: int} */
     private function each(User $user, array $uuids, callable $apply): array
     {
-        // Anything that is not a uuid cannot be an image of mine (and would make Postgres refuse the query).
-        $requested = array_values(array_unique(array_filter($uuids, 'is_string')));
-        $uuids = array_values(array_filter($requested, fn ($id) => Str::isUuid($id)));
+        // Every distinct id asked for counts: one that is not even a uuid is "skipped" like any id that is not mine.
+        $requested = BrowserIds::distinct($uuids);
+        $uuids = BrowserIds::valid($requested);
         // Postgres refuses a query with more than about 65,000 values, so a very long selection is looked up in chunks.
         $images = collect(array_chunk($uuids, self::LOOKUP_CHUNK_SIZE))
             ->flatMap(fn (array $chunk) => Image::ownedBy($user->id)->whereIn('uuid', $chunk)->get());

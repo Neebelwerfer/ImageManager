@@ -4,10 +4,10 @@ namespace App\Services;
 
 use App\Models\Image;
 use App\Models\User;
+use App\Support\BrowserIds;
 use App\Support\Enums\AlbumAbility;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Support\Facades\DB;
-use Illuminate\Support\Str;
 
 /**
  * M4: the owner's "Recently deleted" rules. Only the owner ever reaches a deleted image, and only while it is still
@@ -16,19 +16,11 @@ use Illuminate\Support\Str;
  */
 class DeletedImageService
 {
-    /** More ids than a page can show means a tampered request; the rest are ignored instead of becoming a huge query. */
+    /** "Select all" may send more ids than one request handles; the rest are ignored (the page says so) instead of becoming a huge query. */
     public const MAX_IDS_PER_ACTION = BulkImageService::MAX_IDS_PER_ACTION;
 
-    public function __construct(private readonly ImageAccess $access)
+    public function __construct(private readonly ImageAccess $access, private readonly AlbumService $albums)
     {
-    }
-
-    /** Ids the browser sent: anything that is not a UUID can match nothing, and must not reach the database as one. */
-    private function validUuids(array $uuids): array
-    {
-        $valid = array_filter($uuids, fn ($id) => is_string($id) && Str::isUuid($id));
-
-        return array_slice(array_values($valid), 0, self::MAX_IDS_PER_ACTION);
     }
 
     /** "Removed in 5 h" / "Removed in 40 min": how long until the scheduled purge may remove this image. Minutes up to an hour, then whole hours (never promises more time than is left). */
@@ -67,7 +59,7 @@ class DeletedImageService
 
         DB::transaction(function () use ($user, $uuids, &$restoredCount, &$droppedAlbums) {
             // Locked, so a second tab restoring the same image waits and then finds nothing left to restore.
-            foreach ($this->listFor($user)->whereIn('uuid', $this->validUuids($uuids))->lockForUpdate()->get() as $image) {
+            foreach ($this->listFor($user)->whereIn('uuid', BrowserIds::valid($uuids, self::MAX_IDS_PER_ACTION))->lockForUpdate()->get() as $image) {
                 $image->restore();
                 $restoredCount++;
 
@@ -81,7 +73,7 @@ class DeletedImageService
         });
 
         // Paths, not names: two dropped folders may share a name.
-        return ['restored' => $restoredCount, 'dropped_albums' => array_values(app(AlbumService::class)->fullPaths(array_values($droppedAlbums)))];
+        return ['restored' => $restoredCount, 'dropped_albums' => array_values($this->albums->fullPaths(array_values($droppedAlbums)))];
     }
 
     /**
@@ -93,7 +85,7 @@ class DeletedImageService
     public function deleteNow(User $user, array $uuids): int
     {
         $removedCount = 0;
-        foreach ($this->listFor($user)->whereIn('uuid', $this->validUuids($uuids))->pluck('uuid') as $uuid) {
+        foreach ($this->listFor($user)->whereIn('uuid', BrowserIds::valid($uuids, self::MAX_IDS_PER_ACTION))->pluck('uuid') as $uuid) {
             if (Image::forceDeleteIfStillDeleted($uuid)) {
                 $removedCount++;
             }

@@ -2,6 +2,8 @@
 
 namespace App\Models;
 
+use App\Support\SqlLike;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Concerns\HasUuids;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
@@ -84,6 +86,44 @@ class Image extends Model
             });
         });
     }
+    /**
+     * The search box: partial, case-insensitive tag names. "lan" finds "Landscape". "dog cat" = has a tag matching dog
+     * or cat; "-cat" = has no tag matching cat. Only AND-ed conditions are added, so the caller's owner/visibility scope
+     * cannot be widened.
+     */
+    public function scopeMatchingTagSearch(Builder $query, ?string $search): void
+    {
+        $positiveTerms = [];
+        $negativeTerms = [];
+        foreach (preg_split('/\s+/', trim((string) $search), -1, PREG_SPLIT_NO_EMPTY) as $term) {
+            if (str_starts_with($term, '-')) {
+                $name = substr($term, 1);
+                if ($name !== '') {
+                    $negativeTerms[] = $name;
+                }
+            } else {
+                $positiveTerms[] = $term;
+            }
+        }
+
+        if ($negativeTerms !== []) {
+            $query->whereDoesntHave('tags', fn (Builder $tags) => self::tagNameMatchesAny($tags, $negativeTerms));
+        }
+        if ($positiveTerms !== []) {
+            $query->whereHas('tags', fn (Builder $tags) => self::tagNameMatchesAny($tags, $positiveTerms));
+        }
+    }
+
+    // Grouped so the ORs between terms stay inside the tag subquery.
+    private static function tagNameMatchesAny(Builder $tags, array $terms): void
+    {
+        $tags->where(function (Builder $group) use ($terms) {
+            foreach ($terms as $term) {
+                $group->orWhere('tags.name', 'ilike', SqlLike::containing($term));
+            }
+        });
+    }
+
     /** Soft-deleted and still inside the grace period: the ones the owner can still restore. */
     public function scopeRestorable($query)
     {
@@ -136,15 +176,16 @@ class Image extends Model
 
     protected static function booted(): void
     {
-        static::deleting(function (Image $image) {
-            // A soft delete keeps the files for the grace period; only the final delete removes them.
-            if ($image->isForceDeleting()) {
+        // A soft delete keeps the files for the grace period; only the final delete removes them, and only once that
+        // delete is committed: if the transaction rolls back, the row survives and must still have its picture.
+        static::forceDeleted(function (Image $image) {
+            DB::afterCommit(function () use ($image) {
                 Storage::disk('local')->delete($image->getImagePath());
                 Storage::disk('local')->delete($image->getThumbnailPath());
                 Storage::disk('local')->delete($image->getOriginalImagePath());
                 // The thumbnail route caches the decoded picture for an hour; it must not outlive the image (or serve a reused id).
                 Cache::forget('thumbnail-' . $image->uuid);
-            }
+            });
         });
     }
 

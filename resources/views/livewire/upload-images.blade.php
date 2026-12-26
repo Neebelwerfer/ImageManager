@@ -4,14 +4,22 @@
     </h2>
 </x-slot>
 
-<div x-data="uploadPage({ endpoint: @js(route('upload.image.store')), concurrency: @js($concurrency), originalMaxBytes: @js($originalMaxBytes), originalMimeTypes: @js($originalMimeTypes) })" class="flex flex-col w-full">
+{{-- The picker answers (context.answer) and leaving the page are listened to here, so Alpine removes the listeners with the page.
+     The card-* answers come from the pickers opened in one card's panel, so they never touch the selection. --}}
+<div x-data="uploadPage({ endpoint: @js(route('upload.image.store')), concurrency: @js($concurrency), limits: @js($limits) })" class="flex flex-col w-full"
+     x-on:upload-category-picked.window="setCategory($event.detail?.selection)"
+     x-on:upload-folder-picked.window="addAlbum($event.detail?.selection)"
+     x-on:card-category-picked.window="setCardCategory($event.detail?.selection)"
+     x-on:card-folder-picked.window="addCardAlbum($event.detail?.selection)"
+     x-on:beforeunload.window="warnBeforeUnload($event)"
+     x-on:livewire:navigate.document="confirmLeave($event)">
 
     {{-- top bar, centred: one split button, Upload | cogwheel (Upload settings) --}}
     <div class="flex flex-row justify-center mx-4 mt-3">
         <div class="flex flex-row overflow-hidden border border-green-900 rounded">
             <button class="px-4 py-1 text-white bg-green-700 hover:bg-green-600 disabled:opacity-50 disabled:cursor-not-allowed"
                     data-testid="upload-button" :disabled="!canUpload()" x-on:click="upload()"
-                    x-text="preparingCount() > 0 ? 'Preparing…' : 'Upload ' + readyCount()"></button>
+                    x-text="countsByState().preparing > 0 ? 'Preparing…' : 'Upload ' + countsByState().ready"></button>
             <button class="px-2 text-white bg-green-700 border-l border-green-900 hover:bg-green-600" data-testid="settings-button"
                     title="Upload settings" x-bind:aria-label="'Upload settings. ' + settingsSummary()" x-on:click="settingsOpen = true">
                 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" class="w-5 h-5" aria-hidden="true">
@@ -31,7 +39,7 @@
         </div>
         <div x-show="started" x-cloak class="flex flex-row flex-wrap items-center justify-center gap-3">
             <span data-testid="summary" x-text="(finished() ? 'Finished: ' : 'Uploading: ') + summaryText()"></span>
-            <button x-show="duplicateCount() > 1" class="px-2 py-1 bg-control border rounded " x-on:click="skipAllDuplicates()">Skip all duplicates</button>
+            <button x-show="countsByState().duplicate > 1" class="px-2 py-1 bg-control border rounded " x-on:click="skipAllDuplicates()">Skip all duplicates</button>
             <template x-if="finished()">
                 <span class="flex flex-row gap-2">
                     <button class="px-2 py-1 bg-control border rounded " x-on:click="Livewire.navigate('{{ route('collection') }}')">Go to images</button>
@@ -50,13 +58,13 @@
             </label>
             <span class="mx-1 text-ink-muted">|</span>
             <button class="p-1 bg-control border rounded  disabled:opacity-50" :disabled="cards.length === 0" x-on:click="allSelected() ? selectAll(false) : selectAll(true)" x-text="allSelected() ? 'Deselect all' : 'Select all'"></button>
-            <button data-testid="set-category" :disabled="selectedCount() === 0" class="p-1 bg-control border rounded  disabled:opacity-50" x-on:click="$dispatch('modalOpen', {name: 'collection-selection', context: { type: 'category', noOption: true, event: 'UploadPage'}})">Set category</button>
+            <button data-testid="set-category" :disabled="selectedCount() === 0" class="p-1 bg-control border rounded  disabled:opacity-50" x-on:click="$dispatch('modalOpen', {name: 'collection-selection', context: { type: 'category', noOption: true, answer: 'upload-category-picked'}})">Set category</button>
             <button data-testid="add-tag" :disabled="selectedCount() === 0" class="p-1 bg-control border rounded  disabled:opacity-50" x-on:click="openTagModal()">Add tag</button>
-            <button data-testid="add-album" :disabled="selectedCount() === 0" class="p-1 bg-control border rounded  disabled:opacity-50" x-on:click="$dispatch('modalOpen', {name: 'collection-selection', context: { type: 'album', event: 'UploadPage'}})">Add folder</button>
+            <button data-testid="add-album" :disabled="selectedCount() === 0" class="p-1 bg-control border rounded  disabled:opacity-50" x-on:click="$dispatch('modalOpen', {name: 'collection-selection', context: { type: 'album', answer: 'upload-folder-picked'}})">Add folder</button>
             <button data-testid="bulk-remove-tag" :disabled="selectedCount() === 0" class="p-1 bg-control border rounded  disabled:opacity-50" x-on:click="toggleBulkRemove('tag')" title="Take one tag off the selected images">Remove tag…</button>
             <button data-testid="bulk-remove-folder" :disabled="selectedCount() === 0" class="p-1 bg-control border rounded  disabled:opacity-50" x-on:click="toggleBulkRemove('folder')" title="Take one folder off the selected images">Remove folder…</button>
             <button :disabled="selectedCount() === 0" class="p-1 text-white bg-red-700 border rounded disabled:opacity-50" title="Remove the selected images from this list" x-on:click="removeSelected()">Remove</button>
-            <span class="ml-2 text-sm" x-text="cards.length + ' images' + (selectedCount() > 0 ? ' · ' + selectedCount() + ' selected' : '') + (unsupportedCount() ? ' · ' + unsupportedCount() + ' can\'t be used' : '')"></span>
+            <span class="ml-2 text-sm" x-text="cards.length + ' images' + (selectedCount() > 0 ? ' · ' + selectedCount() + ' selected' : '') + (countsByState().unsupported ? ' · ' + countsByState().unsupported + ' can\'t be used' : '')"></span>
         </div>
 
         <div class="flex flex-row flex-wrap items-center gap-2 p-2 border-b border-line" x-show="bulkRemove && !started && selectedCount() > 0" x-cloak data-testid="bulk-remove-row">
@@ -192,7 +200,7 @@
         </div>
     </div>
 
-    {{-- upload settings modal. Inline position, not the `fixed` class: the old modal component teleports into the first `body div.fixed`. --}}
+    {{-- upload settings modal --}}
     <div x-show="settingsOpen" x-cloak style="position: fixed; inset: 0" class="z-50 flex items-center justify-center bg-black/60" x-on:keydown.escape.window="settingsOpen = false">
         <div class="flex flex-col gap-3 p-5 text-modal-ink rounded bg-modal md:min-w-96" x-on:click.outside="settingsOpen = false" style="max-width: calc(100vw - 1rem)">
             <h3 class="text-lg font-medium">Upload settings</h3>
@@ -203,8 +211,8 @@
                     <option value="confidence">Confidence (same picture, other size or quality)</option>
                 </select>
             </label>
-            <label class="flex flex-col gap-1" x-show="dupMode === 'confidence'">Confidence (50 to 100 %)
-                <input type="number" min="50" max="100" x-model="dupPercent" :disabled="started" class="w-24 py-1  rounded">
+            <label class="flex flex-col gap-1" x-show="dupMode === 'confidence'">Confidence ({{ $limits['dupPercentMin'] }} to {{ $limits['dupPercentMax'] }} %)
+                <input type="number" min="{{ $limits['dupPercentMin'] }}" max="{{ $limits['dupPercentMax'] }}" x-model="dupPercent" :disabled="started" class="w-24 py-1  rounded">
             </label>
             <div class="flex justify-end"><button class="px-3 py-1 text-ink bg-control border rounded" x-on:click="settingsOpen = false">Done</button></div>
         </div>

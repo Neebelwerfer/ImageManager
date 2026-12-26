@@ -5,10 +5,9 @@ namespace App\Services;
 use App\Models\Album;
 use App\Models\Image;
 use App\Models\ImageCategory;
-use App\Models\Tags;
 use App\Models\User;
 use Illuminate\Database\Eloquent\Builder;
-use Illuminate\Support\Str;
+use App\Support\BrowserIds;
 
 /**
  * M10: the one place that says which images a grid lists and in which order. The pages (Images, folder, category, Recently
@@ -28,7 +27,7 @@ class ImageListService
     public const VIEW_ALL = 'all';
 
     /** Longest search text the endpoints accept; the pages cut what a person typed to this before sending it. */
-    public const TAGS_MAX_CHARS = 200;
+    public const SEARCH_MAX_CHARS = 200;
 
     /** A list longer than this is cut (newest kept) and reported as truncated, so one request can never become huge. */
     public const LIST_MAX_IDS = 20000;
@@ -42,37 +41,35 @@ class ImageListService
         return $query->orderByDesc('images.created_at')->orderByDesc('images.uuid');
     }
 
-    /** The Images page: my images, or also those shared with me; optionally only those in no folder; filtered by tags. */
-    public function forImagesPage(User $user, string $tags = '', bool $unsorted = false, bool $includeShared = false): Builder
+    /** The Images page: my images, or also those shared with me; optionally only those in no folder; filtered by the tag search. */
+    public function forImagesPage(User $user, string $search = '', bool $unsorted = false, bool $includeShared = false): Builder
     {
         $query = $includeShared ? Image::visibleTo($user->id) : Image::ownedBy($user->id);
         if ($unsorted) {
             $query->whereDoesntHave('albums');
         }
 
-        return $this->newestFirst(Tags::sortTags($query, $tags));
+        return $this->newestFirst($query->matchingTagSearch($search));
     }
 
     /** One of my categories (404 for anyone else's). */
-    public function forCategory(User $user, int $categoryId, string $tags = ''): Builder
+    public function forCategory(User $user, int $categoryId, string $search = ''): Builder
     {
         ImageCategory::owned($user->id)->findOrFail($categoryId);
 
-        $query = Image::ownedBy($user->id)->whereHas('category', fn ($category) => $category->where('category_id', $categoryId));
-
-        return $this->newestFirst(Tags::sortTags($query, $tags));
+        return $this->newestFirst(Image::ownedBy($user->id)->where('images.category_id', $categoryId)->matchingTagSearch($search));
     }
 
     /** Does a folder list reach into the subfolders? A search always does; browsing only in the "all" view. */
-    public static function includesSubfolders(string $view, string $tags): bool
+    public static function includesSubfolders(string $view, string $search): bool
     {
-        return trim($tags) !== '' || $view === self::VIEW_ALL;
+        return trim($search) !== '' || $view === self::VIEW_ALL;
     }
 
     /** The search text as a page sends it to the endpoints: trimmed and not longer than they accept. */
-    public static function cleanTags(?string $tags): string
+    public static function cleanSearch(?string $search): string
     {
-        return mb_substr(trim((string) $tags), 0, self::TAGS_MAX_CHARS);
+        return mb_substr(trim((string) $search), 0, self::SEARCH_MAX_CHARS);
     }
 
     public static function cleanView(?string $view): string
@@ -81,14 +78,14 @@ class ImageListService
     }
 
     /** A folder I can open (404 otherwise): its own images, or also everything below it. */
-    public function forFolder(User $user, Album|int $folder, bool $includeSubfolders, string $tags = ''): Builder
+    public function forFolder(User $user, Album|int $folder, bool $includeSubfolders, string $search = ''): Builder
     {
         $folder = $this->folder($user, $folder);
         $folderIds = $includeSubfolders ? $this->albums->idsInTree($user, $folder) : [$folder->id];
 
         $query = Image::visibleTo($user->id)->whereHas('albums', fn ($albums) => $albums->whereIn('albums.id', $folderIds));
 
-        return $this->newestFirst(Tags::sortTags($query, $tags));
+        return $this->newestFirst($query->matchingTagSearch($search));
     }
 
     /** My soft-deleted images still inside the grace period (see DeletedImageService). */
@@ -128,7 +125,7 @@ class ImageListService
         // The folder is checked first, whatever the ids are: a folder the person may not open is 404 for every question about it.
         $viewed = $folder === null ? null : $this->folder($user, $folder);
 
-        $uuids = array_slice(array_values(array_unique(array_filter($uuids, fn ($id) => is_string($id) && Str::isUuid($id)))), 0, self::CARD_CHUNK_SIZE);
+        $uuids = BrowserIds::valid($uuids, self::CARD_CHUNK_SIZE);
         if ($uuids === []) {
             return [];
         }

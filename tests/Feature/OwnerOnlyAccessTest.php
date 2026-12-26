@@ -73,21 +73,11 @@ class OwnerOnlyAccessTest extends TestCase
         $tag = \App\Models\Tags::factory()->create();
 
         try {
-            app(ImageService::class)->addTag($this->stranger, $this->image, $tag, true);
+            app(ImageService::class)->addTag($this->stranger, $this->image, $tag);
             $this->fail('addTag by a stranger must be refused');
         } catch (\Illuminate\Database\Eloquent\ModelNotFoundException) {
             $this->assertSame(0, $this->image->tags()->count());
         }
-    }
-
-    public function test_private_channel_rules(): void
-    {
-        $broadcaster = app(\Illuminate\Contracts\Broadcasting\Factory::class)->connection();
-        $callbacks = (function () { return $this->channels; })->call($broadcaster);
-
-        $this->assertArrayNotHasKey('upload.{userId}', $callbacks, 'the old upload channel is gone');
-        $this->assertTrue($callbacks['Image.{uuid}']($this->owner, $this->image->uuid));
-        $this->assertFalse($callbacks['Image.{uuid}']($this->stranger, $this->image->uuid));
     }
 
     public function test_cannot_remove_tag_on_someone_elses_image(): void
@@ -129,7 +119,9 @@ class OwnerOnlyAccessTest extends TestCase
         $album = Album::factory()->create(['owner_id' => $this->owner->id]);
         $category = ImageCategory::factory()->create(['owner_id' => $this->owner->id]);
 
+        // The cover helper is only for the view: the browser cannot call it at all, with any id.
+        $this->expectException(\Livewire\Exceptions\MethodNotFoundException::class);
         Livewire::actingAs($this->stranger)->test(\App\Livewire\Collection\Categories::class)
-            ->call('getImageFromCategory', $category->id)->assertStatus(404);
+            ->call('getImageFromCategory', $category->id);
     }
 }

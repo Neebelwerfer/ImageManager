@@ -1,0 +1,12 @@
+{
+    "originalMaxBytes": 41943040,
+    "originalMimeTypes": ["image/jpeg", "image/png", "image/gif", "image/webp", "image/bmp", "image/avif"],
+    "scaledLongSidePx": 1920,
+    "scaledShortSidePx": 1080,
+    "thumbnailMaxSidePx": 256,
+    "tagMinChars": 3,
+    "tagMaxChars": 50,
+    "dupPercentMin": 50,
+    "dupPercentMax": 100,
+    "dupPercentDefault": 95
+}

@@ -5,6 +5,7 @@ namespace App\Livewire\Modal\Manage;
 use App\Exceptions\RuleViolation;
 use App\Models\Album;
 use App\Services\AlbumService;
+use App\Services\CategoryService;
 use App\Services\ImageAccess;
 use App\Support\Enums\AlbumAbility;
 use Illuminate\Auth\Access\AuthorizationException;
@@ -47,6 +48,8 @@ class EditCollection extends ModalComponent
 
     public function save()
     {
+        // A second try must show its own refusal, not the one from the try before.
+        $this->resetErrorBag();
         if($this->collection === null) return $this->addError('name', $this->goneMessage());
         if(!$this->mayRename()) return $this->addError('name', 'You are not allowed to do that');
 
@@ -61,7 +64,14 @@ class EditCollection extends ModalComponent
                 return $this->addError('name', $e->getMessage());
             }
         } else {
-            $this->collection->update(['name' => $this->name]);
+            // The same name rule as creating a category: not empty, not one I already use.
+            try {
+                app(CategoryService::class)->rename(Auth::user(), (int) $this->collectionID, (string) $this->name);
+            } catch (ModelNotFoundException $e) {
+                return $this->addError('name', $this->goneMessage());
+            } catch (RuleViolation $e) {
+                return $this->addError('name', $e->getMessage());
+            }
         }
         $this->dispatch('collectionEdited', $this->name);
         $this->dispatch('folderChanged'); // the left bar shows the new name
@@ -88,7 +98,7 @@ class EditCollection extends ModalComponent
     }
 
     /** Renaming: owner and managers for a folder; categories are always the owner's. Others only see the people. */
-    public function mayRename(): bool
+    protected function mayRename(): bool
     {
         if($this->collection === null) return false;
         if($this->collectionType !== 'album') return true;
@@ -97,7 +107,7 @@ class EditCollection extends ModalComponent
     }
 
     /** Moving: subfolders only (a root stays a root), for owner and managers. */
-    public function mayMove(): bool
+    protected function mayMove(): bool
     {
         if($this->collection === null || $this->collectionType !== 'album') return false;
 
@@ -105,7 +115,7 @@ class EditCollection extends ModalComponent
     }
 
     /** Owner and managers delete subfolders; only the owner deletes a root. Categories are always the owner's. */
-    public function mayDelete(): bool
+    protected function mayDelete(): bool
     {
         if($this->collection === null) return false;
         if($this->collectionType !== 'album') return true;
@@ -114,7 +124,7 @@ class EditCollection extends ModalComponent
     }
 
     /** Words for the delete confirm: how many subfolders go with it. */
-    public function deleteConfirmText(): string
+    protected function deleteConfirmText(): string
     {
         if($this->collectionType !== 'album') return 'Delete this ' . $this->collectionType . '?';
 

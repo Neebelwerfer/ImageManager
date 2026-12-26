@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers;
 
+use App\Models\ImageCategory;
 use App\Services\ImageListService;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
@@ -23,12 +24,12 @@ class ImageGridController extends Controller
     {
         $input = $this->validated($request);
         $user = $request->user();
-        $tags = (string) ($input['tags'] ?? '');
+        $search = (string) ($input['tags'] ?? ''); // the URL parameter is still called tags
 
         $query = match ($input['source']) {
-            'images' => $this->lists->forImagesPage($user, $tags, (bool) ($input['unsorted'] ?? false), (bool) ($input['shared'] ?? false)),
-            'category' => $this->lists->forCategory($user, (int) $input['id'], $tags),
-            'album' => $this->lists->forFolder($user, (int) $input['id'], ImageListService::includesSubfolders((string) ($input['view'] ?? ''), $tags), $tags),
+            'images' => $this->lists->forImagesPage($user, $search, (bool) ($input['unsorted'] ?? false), (bool) ($input['shared'] ?? false)),
+            'category' => $this->lists->forCategory($user, (int) $input['id'], $search),
+            'album' => $this->lists->forFolder($user, (int) $input['id'], ImageListService::includesSubfolders((string) ($input['view'] ?? ''), $search), $search),
             'deleted' => $this->lists->forDeleted($user),
         };
 
@@ -42,7 +43,7 @@ class ImageGridController extends Controller
         $user = $request->user();
         // The same 404 as the list gives for a category that is not the person's (cards of such a list are never asked for).
         if ($input['source'] === 'category') {
-            $this->lists->forCategory($user, (int) $input['id']);
+            ImageCategory::owned($user->id)->findOrFail((int) $input['id']);
         }
 
         $cards = $this->lists->cards(
@@ -61,7 +62,7 @@ class ImageGridController extends Controller
         return $request->validate([
             'source' => ['required', Rule::in(self::SOURCES)],
             'id' => ['required_if:source,album,category', 'nullable', 'integer'],
-            'tags' => ['nullable', 'string', 'max:' . ImageListService::TAGS_MAX_CHARS],
+            'tags' => ['nullable', 'string', 'max:' . ImageListService::SEARCH_MAX_CHARS],
             'unsorted' => ['nullable', 'boolean'],
             'shared' => ['nullable', 'boolean'],
             'view' => ['nullable', Rule::in([ImageListService::VIEW_FOLDER, ImageListService::VIEW_ALL])],
