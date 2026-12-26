@@ -101,7 +101,7 @@ export function forgetPlace(storage, key) {
     }
 }
 
-/** Forgets every remembered place. Called when a link is clicked: arriving through a link starts at the top, only Back/Forward restores. */
+/** Forgets every remembered place (and snapshot). NavigationRule.js calls it for any navigation that is not Back/Forward/reload. */
 export function forgetAllPlaces(storage) {
     try {
         Object.keys(storage)

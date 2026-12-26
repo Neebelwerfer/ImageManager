@@ -152,11 +152,11 @@ class Collection extends Component
     {
         if($this->collectionType == 'albums' && $this->parentFolderId !== null)
         {
-            return redirect()->route('collection.type.show', ['albums', $this->parentFolderId]);
+            return $this->redirectRoute('collection.type.show', ['albums', $this->parentFolderId], navigate: true);
         }
 
         $route = $this->collectionType == 'albums' ? 'album' : 'category';
-        return redirect()->route('collection.' . $route, );
+        return $this->redirectRoute('collection.' . $route, navigate: true);
     }
 
     // A folder was created, moved or deleted from a modal: reload this page's lists.

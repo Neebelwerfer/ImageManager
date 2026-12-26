@@ -3,8 +3,7 @@ import load from './darkmode';
 import { Livewire, Alpine } from '../../vendor/livewire/livewire/dist/livewire.esm';
 import subfolderView from './Images/SubfolderView';
 import imageGrid from './Images/ImageGrid';
-import { forgetAllPlaces } from './Images/GridLogic';
-import { safeStorage } from './Images/SafeStorage';
+import { watchNavigation } from './Images/NavigationRule';
 import { watchHeader } from './Images/StickyHeader';
 import { swipeNav } from './Images/Swipe';
 import folderPicker from './Images/FolderPicker';
@@ -33,15 +32,10 @@ document.addEventListener('livewire:init', () => {
     Alpine.data('toastArea', toastArea);
 });
 
-// Back/Forward between the entries of one grid page (the list and its ?image= entries) belongs to the grid: Livewire would swap
-// in its saved copy of the page, reloading the grid and losing the scroll. This listener must come BEFORE Livewire's own
-// (listeners of one target run in the order they were added), so it is registered here, before Livewire.start().
-window.addEventListener('popstate', (event) => { if (window.__gridPopHandler?.(event)) event.stopImmediatePropagation(); });
+// The endless grid restores its place only after Back/Forward/reload; any other navigation starts at the top (see NavigationRule.js).
+// Before Livewire.start(), so a full page load has settled the places before a grid reads them.
+watchNavigation();
 
 Livewire.start()
-
-// The endless grid restores its place only after Back/Forward: any click on a link first forgets the remembered places, so a
-// page opened through a link starts at the top. A link marked data-keep-place (the image page's Back) leaves them. (The grid itself saves its place when the page is left, after that click.)
-document.addEventListener('click', (event) => { const link = event.target.closest?.('a[href]'); if (link && !link.hasAttribute('data-keep-place')) forgetAllPlaces(safeStorage('sessionStorage')); }, true);
 
 watchHeader();

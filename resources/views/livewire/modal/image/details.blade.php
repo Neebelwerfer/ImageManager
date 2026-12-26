@@ -82,7 +82,8 @@
         <div class="flex flex-row items-center justify-between w-full gap-2">
             <div class="flex flex-row gap-2">
                 <x-button wire:click="closeModal">Close</x-button>
-                <x-button wire:confirm='This will redirect you to the image' wire:click="show">Show Image</x-button>
+                {{-- data-keep-place: the image page is a full page load, which would otherwise forget the grid's place before its Back link can restore it. --}}
+                <x-button wire:confirm='This will redirect you to the image' wire:click="show" data-keep-place>Show Image</x-button>
             </div>
             @if($this->isOwner)
             <x-button variant="danger" wire:confirm="Are your sure you want to delete this image?" wire:click="deleteImage">Delete</x-button>

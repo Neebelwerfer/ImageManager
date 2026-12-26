@@ -368,6 +368,13 @@ class FolderPagesTest extends TestCase
         $this->folderPage($this->owner, $this->family)->call('goBack')->assertRedirect(route('collection.album'));
     }
 
+    public function test_up_is_an_in_app_navigation_not_a_full_page_load(): void
+    {
+        // The browser's navigation rule (resources/js/Images/NavigationRule.js) sees only in-app navigations through livewire:navigate.
+        $this->assertTrue($this->folderPage($this->owner, $this->holiday)->call('goBack')->effects['redirectUsingNavigate'] ?? false);
+        $this->assertTrue($this->folderPage($this->owner, $this->family)->call('goBack')->effects['redirectUsingNavigate'] ?? false);
+    }
+
     // ---- Modals
 
     public function test_the_up_button_names_the_folder_above_and_a_root_goes_to_the_folders_page(): void

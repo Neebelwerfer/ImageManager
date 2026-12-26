@@ -24,13 +24,13 @@
         <div class="flex flex-row items-center justify-between w-full gap-2 px-4 pt-2 pb-2 mx-auto md:w-10/12" data-testid="toolbar-images">
             <div class="flex justify-start">
                 @if($collectionType === 'albums')
-                    {{-- Up: the folder above (its name is on the button), or the Folders page from a root. --}}
+                    {{-- Up: the folder above (its name is on the button), or the Folders page from a root. data-keep-place: the page above comes back at its remembered place (resources/js/Images/NavigationRule.js). --}}
                     @php($parentFolder = collect($this->breadcrumb)->last())
-                    <x-tool-button wire:click="goBack()" data-testid="back-button" title="{{ $parentFolder ? 'Open ' . $parentFolder->name : 'Open the Folders page' }}">
+                    <x-tool-button wire:click="goBack()" data-keep-place data-testid="back-button" title="{{ $parentFolder ? 'Open ' . $parentFolder->name : 'Open the Folders page' }}">
                         <span aria-hidden="true" class="mr-1">↑</span><span class="truncate max-w-[7rem] md:max-w-[14rem]">{{ $parentFolder->name ?? 'Folders' }}</span>
                     </x-tool-button>
                 @else
-                    <x-tool-button wire:click="goBack()" data-testid="back-button">Back</x-tool-button>
+                    <x-tool-button wire:click="goBack()" data-keep-place data-testid="back-button">Back</x-tool-button>
                 @endif
             </div>
             <div class="flex flex-row justify-end gap-2" data-testid="toolbar-collection">

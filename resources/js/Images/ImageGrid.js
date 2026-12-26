@@ -9,6 +9,9 @@ import gridSelection from './GridSelection.js';
 import gridSingleView from './GridSingleView.js';
 import { LOAD_AHEAD_PX, buildQuery, countToShow, firstVisibleIndex, forgetPlace, indexAfterReload, listAddress, loadSnapshot, nextChunk, placeKey, recallPlace, rememberPlace, saveSnapshot, snapshotKey } from './GridLogic.js';
 
+/** How many grid pages are on screen (pages swap, so for a moment there are two); while any is, the grid owns scroll restoration. */
+let gridPagesShown = 0;
+
 /**
  * config = { listUrl, cardsUrl, params: { source, id?, tags?, view?, unsorted?, shared? }, thumbnailUrl: '/thumbnail/',
  *            imageUrl: '/images/' (the full-size picture), chunkSize (cards per request, from the server; required), userId? (whose snapshot may be shown), details?: false hides the round "i", alwaysSelect?: true makes every click a tick }
@@ -35,15 +38,17 @@ export function gridParts(config, deps = {}) {
 
     // While a grid page is on screen the browser must not move the scroll by itself on Back/Forward: the grid restores its own
     // place. (With the default, a long list jumped to the scroll of another page's history entry.) Counted, since pages swap.
-    const takeScrollControl = () => { window.__gridPages = (window.__gridPages ?? 0) + 1; if ('scrollRestoration' in window.history) window.history.scrollRestoration = 'manual'; };
-    const giveScrollControlBack = () => setTimeout(() => { window.__gridPages = Math.max(0, (window.__gridPages ?? 1) - 1); if (window.__gridPages === 0 && 'scrollRestoration' in window.history) window.history.scrollRestoration = 'auto'; }, 0);
+    const takeScrollControl = () => { gridPagesShown++; if ('scrollRestoration' in window.history) window.history.scrollRestoration = 'manual'; };
+    const giveScrollControlBack = () => setTimeout(() => { gridPagesShown = Math.max(0, gridPagesShown - 1); if (gridPagesShown === 0 && 'scrollRestoration' in window.history) window.history.scrollRestoration = 'auto'; }, 0);
+    const doc = deps.document ?? (typeof document === 'undefined' ? null : document);
 
     let observer = null;
     let generation = 0; // each reload bumps it, so an answer to an older question is thrown away
     // Kept here, not on `this`: Alpine writes a key the data object does not declare to the OUTERMOST x-data of the page.
     let pagePath = null; // the path this grid was opened on
     let ownAddress = null; // the list address this grid shows (see placeAddress)
-    let onPop = null; // this grid's answer to a popstate (window.__gridPopHandler)
+    let onPop = null; // follows Back/Forward inside this page (Single view open or closed)
+    let onHistoryNavigate = null; // keeps Livewire from swapping in its saved copy of this page on Back/Forward inside it
     let leaving = null; // saves the place when the page is left
 
     const list = {
@@ -65,16 +70,12 @@ export function gridParts(config, deps = {}) {
             ownAddress = addressNow();
             // Back/Forward between the entries of THIS page (the list and its ?image= entries) is ours: Livewire must not swap in
             // its saved copy of the page, which would reload the grid and lose the scroll. Entries of other pages stay Livewire's.
-            // app.js owns the one popstate listener (registered before Livewire's, so it runs first) and asks us.
-            onPop = () => {
-                // Same page AND same list (search, view): two entries of one path with different lists, such as a search and the
-                // unfiltered page opened from a link, are two pages for Livewire.
-                if (where().pathname !== pagePath || listAddress(where().pathname, where().search) !== ownAddress) return false;
-                this.syncSingleFromAddress();
-
-                return true;
-            };
-            window.__gridPopHandler = onPop;
+            // Livewire asks first with a cancelable livewire:navigate (history: true; the address has already moved), then the
+            // grid's own popstate listener follows the address (Livewire ignores entries without its state, so it cannot do that).
+            onHistoryNavigate = (event) => { if (event.detail?.history === true && this.ownsAddressNow()) event.preventDefault(); };
+            onPop = () => { if (this.ownsAddressNow()) this.syncSingleFromAddress(); };
+            doc?.addEventListener('livewire:navigate', onHistoryNavigate);
+            window.addEventListener('popstate', onPop);
             if (!this.$refs?.sentinel) return;
             observer = makeObserver(() => this.loadMore());
             observer.observe(this.$refs.sentinel);
@@ -86,11 +87,20 @@ export function gridParts(config, deps = {}) {
         destroy() {
             observer?.disconnect();
             giveScrollControlBack();
-            if (window.__gridPopHandler === onPop) window.__gridPopHandler = null;
+            if (onHistoryNavigate) doc?.removeEventListener('livewire:navigate', onHistoryNavigate);
+            if (onPop) window.removeEventListener('popstate', onPop);
             if (leaving) {
                 window.removeEventListener('pagehide', leaving);
                 document.removeEventListener('livewire:navigating', leaving);
             }
+        },
+
+        /**
+         * Is the address now (after Back/Forward) an entry of this page? Same path AND same list (search, view): two entries of one
+         * path with different lists, such as a search and the unfiltered page opened from a link, are two pages for Livewire.
+         */
+        ownsAddressNow() {
+            return where().pathname === pagePath && listAddress(where().pathname, where().search) === ownAddress;
         },
 
         // ---------- the list and the cards ----------
@@ -282,7 +292,7 @@ export function gridParts(config, deps = {}) {
             saveSnapshot(storage, snapshotKey(address), { userId: config.userId ?? null, ids: this.ids, cards: this.cards, consumed: this.consumed, total: this.total, truncated: this.truncated });
         },
 
-        /** A place exists only when the page was left without a link click being involved later (see app.js): Back/Forward restores, a link starts at the top. */
+        /** A place is left only for Back/Forward/reload and data-keep-place (see NavigationRule.js); any other navigation forgot it, so the page starts at the top. */
         takeRememberedPlace() {
             const key = placeKey(addressNow());
             const place = recallPlace(storage, key);

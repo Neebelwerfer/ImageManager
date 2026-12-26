@@ -251,7 +251,7 @@ test('retry asks for the list when there is none yet, else for the next cards', 
 });
 
 /** A browser stand-in for Single view: a location and a history that records what was done to it. */
-function singleGrid(ids, { search = '', address = null, ...options } = {}) {
+function singleGrid(ids, { search = '', address = null, document: fakeDoc = null, ...options } = {}) {
     const location = { pathname: '/collection/albums/7', search };
     const log = [];
     const fakeHistory = {
@@ -263,7 +263,7 @@ function singleGrid(ids, { search = '', address = null, ...options } = {}) {
     const preloaded = [];
     const scrollSpy = { y: 700, set(y) { this.y = y; this.sets.push(y); }, get() { return this.y; }, sets: [] };
     const s = server(ids, options);
-    const g = imageGrid(config, { fetch: s.fetch, storage: memory(), address: address ?? (() => '/x'), where: () => location, history: () => fakeHistory, preload: (uuid) => preloaded.push(uuid), scroll: scrollSpy });
+    const g = imageGrid(config, { fetch: s.fetch, storage: memory(), address: address ?? (() => '/x'), where: () => location, history: () => fakeHistory, preload: (uuid) => preloaded.push(uuid), scroll: scrollSpy, ...(fakeDoc ? { document: fakeDoc } : {}) });
     g.$nextTick = (fn) => fn();
 
     return { g, log, location, preloaded, s, scrollSpy };
@@ -462,28 +462,51 @@ test('the grid takes the browser scroll restoration while it is on screen and gi
     await new Promise((r) => setTimeout(r, 5));
     assert.equal(window.history.scrollRestoration, 'auto');
 });
-test('Back/Forward inside the page is answered by the grid (so app.js keeps it from Livewire); another page is left to Livewire', async () => {
-    // The address the grid remembers its list under, read from the (fake) browser location, as in a page.
-    const holder = {};
-    const { g, location } = singleGrid(idsOf(10), { address: () => holder.location.pathname + holder.location.search });
-    holder.location = location;
-    g.$refs = {};
-    await g.loadList();
-    g.init();
-    assert.equal(typeof window.__gridPopHandler, 'function');
+/** Listeners by event name, like addEventListener on a window or document; fire() returns the event so preventDefault can be checked. */
+function listenerHost() {
+    const listeners = {};
 
-    location.search = '?image=id0003';
-    assert.equal(window.__gridPopHandler(), true);
-    assert.equal(g.single, 3);
+    return {
+        listeners,
+        addEventListener: (type, fn) => { (listeners[type] ??= []).push(fn); },
+        removeEventListener: (type, fn) => { listeners[type] = (listeners[type] ?? []).filter((f) => f !== fn); },
+        fire(type, detail) { const event = { type, detail, defaultPrevented: false, preventDefault() { this.defaultPrevented = true; } }; (listeners[type] ?? []).forEach((fn) => fn(event)); return event; },
+    };
+}
+test('Back/Forward inside the page is answered by the grid (Livewire is told no); another page is left to Livewire', async () => {
+    const win = listenerHost();
+    const realAdd = window.addEventListener; const realRemove = window.removeEventListener;
+    window.addEventListener = win.addEventListener; window.removeEventListener = win.removeEventListener;
+    const doc = listenerHost();
+    try {
+        // The address the grid remembers its list under, read from the (fake) browser location, as in a page.
+        const holder = {};
+        const { g, location } = singleGrid(idsOf(10), { address: () => holder.location.pathname + holder.location.search, document: doc });
+        holder.location = location;
+        g.$refs = {};
+        await g.loadList();
+        g.init();
 
-    location.search = '?tags=beach'; // the same path but another list (a search): not this page's entry
-    assert.equal(window.__gridPopHandler(), false, 'Livewire swaps the page');
-    location.search = '';
+        location.search = '?image=id0003'; // the browser has moved the address before popstate and Livewire's navigate
+        assert.equal(doc.fire('livewire:navigate', { history: true }).defaultPrevented, true, 'Livewire keeps its copy of the page');
+        win.fire('popstate');
+        assert.equal(g.single, 3);
+        assert.equal(doc.fire('livewire:navigate', { history: false }).defaultPrevented, false, 'a link is never stopped');
 
-    location.pathname = '/collection/images'; // the entry belongs to another page
-    assert.equal(window.__gridPopHandler(), false, 'Livewire swaps the page');
-    g.destroy();
-    assert.equal(window.__gridPopHandler, null);
+        location.search = '?tags=beach'; // the same path but another list (a search): not this page's entry
+        assert.equal(doc.fire('livewire:navigate', { history: true }).defaultPrevented, false, 'Livewire swaps the page');
+        win.fire('popstate');
+        assert.equal(g.single, 3, 'Single view is left alone for another page');
+        location.search = '';
+
+        location.pathname = '/collection/images'; // the entry belongs to another page
+        assert.equal(doc.fire('livewire:navigate', { history: true }).defaultPrevented, false, 'Livewire swaps the page');
+        g.destroy();
+        assert.equal((doc.listeners['livewire:navigate'] ?? []).length, 0);
+        assert.equal((win.listeners.popstate ?? []).length, 0);
+    } finally {
+        window.addEventListener = realAdd; window.removeEventListener = realRemove;
+    }
 });
 test('leaving by Back/Forward saves the place under this page\'s own address, not the address already switched to', async () => {
     const storage = memory();
