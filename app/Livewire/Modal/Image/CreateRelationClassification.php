@@ -2,12 +2,12 @@
 
 namespace App\Livewire\Modal\Image;
 
+use App\Exceptions\RuleViolation;
 use App\Livewire\Modal\Upload\EditRelations;
 use App\Models\Album;
 use App\Models\ImageCategory;
 use App\Services\AlbumService;
 use App\Services\CategoryService;
-use Exception;
 use Illuminate\Auth\Access\AuthorizationException;
 use Illuminate\Database\Eloquent\ModelNotFoundException;
 use Illuminate\Support\Facades\Auth;
@@ -46,7 +46,7 @@ class CreateRelationClassification extends ModalComponent
                 return $this->addError('name', 'You are not allowed to do that');
             } catch (ModelNotFoundException $e) {
                 return $this->addError('name', 'That folder no longer exists');
-            } catch (Exception $e) {
+            } catch (RuleViolation $e) {
                 return $this->addError('name', $e->getMessage());
             }
         }

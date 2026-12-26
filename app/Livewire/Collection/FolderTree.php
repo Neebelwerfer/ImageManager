@@ -3,8 +3,7 @@
 namespace App\Livewire\Collection;
 
 use App\Models\Album;
-use App\Models\AlbumShare;
-use App\Support\Enums\AlbumAbility;
+use App\Services\ImageAccess;
 use App\Support\Enums\AlbumRole;
 use Illuminate\Support\Facades\Auth;
 use Livewire\Attributes\Computed;
@@ -86,7 +85,7 @@ class FolderTree extends Component
         $rows = Album::accessibleBy(Auth::id())->get(['albums.id', 'albums.name', 'albums.parent_id', 'albums.root_id', 'albums.owner_id']);
         $byId = $rows->keyBy('id');
         // The role on a root decides, for every folder of its tree, whether a subfolder may be created there.
-        $roleByRootId = AlbumShare::where('shared_with_user_id', Auth::id())->get()->mapWithKeys(fn ($share) => [$share->album_id => $share->role instanceof AlbumRole ? $share->role : AlbumRole::tryFrom((string) $share->role)]);
+        $roleByRootId = app(ImageAccess::class)->rolesOnSharedRoots(Auth::user());
         $childrenOf = $rows->groupBy(fn ($row) => $row->parent_id ?? 0);
 
         // The path from the current folder up to its root stays open.
@@ -130,8 +129,8 @@ class FolderTree extends Component
                 'id' => $row->id,
                 'name' => $row->name,
                 'mine' => $row->owner_id === Auth::id(),
-                // Owner and managers shape the tree; a folder on the deepest level cannot get a subfolder.
-                'canAdd' => ($row->owner_id === Auth::id() || ($roleByRootId->get($row->root_id)?->can(AlbumAbility::ManageFolders) ?? false)) && $level + 1 < Album::MAX_DEPTH_LEVELS,
+                // Owner and managers shape the tree; a folder on the deepest level cannot get a subfolder (the level counts from 0 here, the rule from 1).
+                'canAdd' => ImageAccess::mayShapeTree($row->owner_id === Auth::id() ? AlbumRole::Owner : $roleByRootId->get($row->root_id)) && Album::allowsChildAtLevel($level + 1),
                 'open' => isset($openIds[$row->id]) || in_array($row->id, $this->alsoOpenIds, true) || ($terms !== [] && $children !== []),
                 'current' => $row->id === $this->currentId,
                 'matched' => isset($matchedIds[$row->id]),

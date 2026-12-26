@@ -91,4 +91,15 @@ class PhoneShellTest extends TestCase
         auth()->logout();
         $this->get(route('login'))->assertSee($marker, false);
     }
+
+    public function test_the_collection_links_lead_to_the_folders_page_and_stay_marked_on_every_collection_page(): void
+    {
+        $folders = route('collection.album');
+        foreach (['home', 'collection', 'collection.album', 'collection.category'] as $name) {
+            $html = $this->actingAs($this->me)->get(route($name))->assertOk()->getContent();
+            $this->assertStringContainsString('href="' . $folders . '"', $html, "$name: the Collection link opens Folders");
+            $this->assertStringNotContainsString('<a href="' . route('collection') . '" class="block p-6', $html, "$name: the home card no longer opens Images");
+        }
+        $this->actingAs($this->me)->get(route('collection'))->assertSee('Images'); // the Images page itself is still there
+    }
 }

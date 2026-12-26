@@ -2,13 +2,13 @@
 
 namespace App\Services;
 
+use App\Exceptions\RuleViolation;
 use App\Models\Album;
 use App\Models\AlbumShare;
 use App\Models\Image;
 use App\Models\User;
 use App\Support\Enums\AlbumAbility;
 use App\Support\Enums\AlbumRole;
-use Exception;
 use Illuminate\Auth\Access\AuthorizationException;
 use Illuminate\Database\Eloquent\ModelNotFoundException;
 use Illuminate\Database\UniqueConstraintViolationException;
@@ -54,9 +54,7 @@ class AlbumService
     {
         $album = $this->resolve($user, $album);
 
-        $mayRemove = $this->access->albumCan($user, $album, AlbumAbility::RemoveAnyImage)
-            || ($image->owner_id === $user->id && $this->access->albumCan($user, $album, AlbumAbility::RemoveOwnImages));
-        if(!$mayRemove)
+        if(!$this->access->mayRemoveImage($user, $album, $image))
         {
             throw new AuthorizationException('You may not remove this image from the folder');
         }
@@ -101,9 +99,9 @@ class AlbumService
 
         return $this->inLockedTree($parent->root_id, function () use ($parent, $name) {
             $parent = $this->reload($parent->id);
-            if($this->levelOf($this->treeRows($parent->root_id), $parent->id) + 1 > Album::MAX_DEPTH_LEVELS)
+            if(!Album::allowsChildAtLevel($this->levelOf($this->treeRows($parent->root_id), $parent->id)))
             {
-                throw new Exception(self::TOO_DEEP_MESSAGE);
+                throw new RuleViolation(self::TOO_DEEP_MESSAGE);
             }
             $this->assertNameFree($parent->owner_id, $parent->id, $name);
 
@@ -131,12 +129,12 @@ class AlbumService
             $folder = $this->reload($folder->id);
             $newParent = $this->reload($newParent->id);
 
-            if($folder->isRoot()) throw new Exception('A root folder cannot be moved');
-            if($newParent->root_id !== $folder->root_id) throw new Exception('A folder can only be moved inside its own tree');
+            if($folder->isRoot()) throw new RuleViolation('A root folder cannot be moved');
+            if($newParent->root_id !== $folder->root_id) throw new RuleViolation('A folder can only be moved inside its own tree');
             if($newParent->id === $folder->parent_id) return;
 
             $problem = $this->moveProblem($this->treeRows($folder->root_id), $folder, $newParent->id);
-            if($problem !== null) throw new Exception($problem);
+            if($problem !== null) throw new RuleViolation($problem);
             $this->assertNameFree($folder->owner_id, $newParent->id, $folder->name, $folder->id);
 
             $this->guardingNameClash(fn () => $folder->update(['parent_id' => $newParent->id]), $folder->name);
@@ -185,7 +183,7 @@ class AlbumService
     {
         $folders = $query->with('owner:id,name')->get(['albums.id', 'albums.name', 'albums.parent_id', 'albums.root_id', 'albums.owner_id']);
         $parentOf = $folders->pluck('parent_id', 'id');
-        $roleByRootId = AlbumShare::where('shared_with_user_id', $user->id)->get()->mapWithKeys(fn ($share) => [$share->album_id => $share->role]);
+        $roleByRootId = $this->access->rolesOnSharedRoots($user);
 
         return $folders->map(function (Album $folder) use ($user, $parentOf, $roleByRootId) {
             $level = 1;
@@ -199,7 +197,7 @@ class AlbumService
                 'parentId' => $folder->parent_id,
                 'section' => $mine ? 'mine' : 'shared',
                 'note' => !$mine && $folder->isRoot() ? $folder->owner->name . ' · ' . ($role?->value ?? '') : '',
-                'canAdd' => ($mine || ($role?->can(AlbumAbility::ManageFolders) ?? false)) && $level < Album::MAX_DEPTH_LEVELS,
+                'canAdd' => ImageAccess::mayShapeTree($mine ? AlbumRole::Owner : $role) && Album::allowsChildAtLevel($level),
             ];
         })->values()->all();
     }
@@ -327,8 +325,7 @@ class AlbumService
     public function delete(User $user, Album|int $album)
     {
         $album = $this->resolve($user, $album);
-        // Only the owner deletes a root; owner and managers delete subfolders. The images are never deleted, only their links.
-        $this->authorize($user, $album, $album->isRoot() ? AlbumAbility::Delete : AlbumAbility::ManageFolders);
+        if(!$this->access->mayDeleteFolder($user, $album)) $this->refuse();
 
         $album->delete();
     }
@@ -339,9 +336,9 @@ class AlbumService
         $this->authorize($actor, $album, AlbumAbility::ManageParticipants);
         $this->requireRoot($album);
 
-        if($role === AlbumRole::Owner) throw new Exception('The owner role cannot be given');
-        if($target->id === $album->owner_id) throw new Exception('The owner already has full access');
-        if($album->shares()->where('shared_with_user_id', $target->id)->exists()) throw new Exception('Already shared with this person');
+        if($role === AlbumRole::Owner) throw new RuleViolation('The owner role cannot be given');
+        if($target->id === $album->owner_id) throw new RuleViolation('The owner already has full access');
+        if($album->shares()->where('shared_with_user_id', $target->id)->exists()) throw new RuleViolation('Already shared with this person');
 
         return $album->shares()->create(['shared_with_user_id' => $target->id, 'role' => $role]);
     }
@@ -352,7 +349,7 @@ class AlbumService
         $this->authorize($actor, $album, AlbumAbility::ManageParticipants);
         $this->requireRoot($album);
 
-        if($role === AlbumRole::Owner) throw new Exception('The owner role cannot be given');
+        if($role === AlbumRole::Owner) throw new RuleViolation('The owner role cannot be given');
         $share = $album->shares()->where('shared_with_user_id', $target->id)->first();
         if($share === null) throw new ModelNotFoundException('That person is not a participant');
 
@@ -395,7 +392,7 @@ class AlbumService
 
     private function requireRoot(Album $album): void
     {
-        if(!$album->isRoot()) throw new Exception(self::ROOT_ONLY_MESSAGE);
+        if(!$album->isRoot()) throw new RuleViolation(self::ROOT_ONLY_MESSAGE);
     }
 
     /**
@@ -411,8 +408,8 @@ class AlbumService
         }
         $name = preg_replace('/[\x{200B}-\x{200D}\x{FEFF}]/u', '', $name) ?? '';
         $name = preg_replace('/^[\p{Z}\p{Cc}]+|[\p{Z}\p{Cc}]+$/u', '', $name) ?? '';
-        if($name === '') throw new Exception('Folder name cannot be empty');
-        if(mb_strlen($name) > self::NAME_MAX_CHARS) throw new Exception('Folder name is too long');
+        if($name === '') throw new RuleViolation('Folder name cannot be empty');
+        if(mb_strlen($name) > self::NAME_MAX_CHARS) throw new RuleViolation('Folder name is too long');
 
         return $name;
     }
@@ -422,7 +419,7 @@ class AlbumService
     {
         try {
             return mb_strtolower($this->cleanName($name));
-        } catch (Exception) {
+        } catch (RuleViolation) {
             return mb_strtolower($name); // an old stored name that would not pass today's rules still takes part
         }
     }
@@ -439,7 +436,7 @@ class AlbumService
             ->when($exceptId !== null, fn ($q) => $q->where('id', '!=', $exceptId))
             ->pluck('name')
             ->contains(fn ($sibling) => $this->nameKey($sibling) === $key);
-        if($clash) throw new Exception(self::nameTakenMessage($name));
+        if($clash) throw new RuleViolation(self::nameTakenMessage($name));
     }
 
     /** The database index (when present) is the last line of defence against two requests racing past the check above. */
@@ -448,7 +445,7 @@ class AlbumService
         try {
             return $write();
         } catch (UniqueConstraintViolationException) {
-            throw new Exception(self::nameTakenMessage($name));
+            throw new RuleViolation(self::nameTakenMessage($name));
         }
     }
 
@@ -545,9 +542,11 @@ class AlbumService
 
     private function authorize(User $user, Album $album, AlbumAbility $ability)
     {
-        if(!$this->access->albumCan($user, $album, $ability))
-        {
-            throw new AuthorizationException('You are not allowed to do that in this folder');
-        }
+        if(!$this->access->albumCan($user, $album, $ability)) $this->refuse();
+    }
+
+    private function refuse(): never
+    {
+        throw new AuthorizationException('You are not allowed to do that in this folder');
     }
 }

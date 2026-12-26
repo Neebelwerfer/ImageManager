@@ -2,9 +2,9 @@
 
 namespace App\Livewire\Manage;
 
+use App\Exceptions\RuleViolation;
 use App\Models\Album;
 use App\Services\AlbumService;
-use Exception;
 use Illuminate\Support\Facades\Auth;
 use Livewire\Attributes\Layout;
 use Livewire\Attributes\Validate;
@@ -29,7 +29,7 @@ class Albums extends Component
 
         try {
             app(AlbumService::class)->createRoot(Auth::user(), $this->name);
-        } catch (Exception $e) {
+        } catch (RuleViolation $e) {
             return $this->addError('name', $e->getMessage());
         }
         $this->name = '';

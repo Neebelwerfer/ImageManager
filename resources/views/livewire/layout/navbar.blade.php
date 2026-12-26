@@ -32,7 +32,7 @@ $logout = function (Logout $logout) {
                         @endif
 
                         @if (Route::has('collection'))
-                        <x-nav-link :href="route('collection')" :active="request()->routeIs('collection')" wire:navigate>
+                        <x-nav-link :href="route('collection.album')" :active="request()->routeIs('collection*')" wire:navigate>
                             {{ __('Collection') }}
                         </x-nav-link>
                         @endif
@@ -182,7 +182,7 @@ $logout = function (Logout $logout) {
                     <x-responsive-nav-link :href="route('admin')" :active="request()->routeIs('admin')" wire:navigate>{{ __('Admin') }}</x-responsive-nav-link>
                 @endif
                 @if (Route::has('collection'))
-                    <x-responsive-nav-link :href="route('collection')" :active="request()->routeIs('collection')" wire:navigate>{{ __('Collection') }}</x-responsive-nav-link>
+                    <x-responsive-nav-link :href="route('collection.album')" :active="request()->routeIs('collection*')" wire:navigate>{{ __('Collection') }}</x-responsive-nav-link>
                 @endif
                 @if (Route::has('manage'))
                     <x-responsive-nav-link :href="route('manage')" :active="request()->routeIs('manage')" wire:navigate>{{ __('Manage') }}</x-responsive-nav-link>

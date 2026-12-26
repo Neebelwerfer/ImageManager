@@ -30,7 +30,7 @@
                     <h1 class="text-3xl font-bold">Welcome, {{ Auth::user()->name }}!</h1>
 
                     <div class="grid gap-3 px-4 mt-4 sm:grid-cols-3">
-                        <a href="{{ route('collection') }}" class="block p-6 bg-panel border border-line rounded-lg shadow hover:bg-control-hover ">
+                        <a href="{{ route('collection.album') }}" class="block p-6 bg-panel border border-line rounded-lg shadow hover:bg-control-hover ">
                             <h5 class="mb-2 text-2xl font-bold tracking-tight text-ink ">Collection</h5>
                         </a>
 

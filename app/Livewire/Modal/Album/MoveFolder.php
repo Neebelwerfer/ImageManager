@@ -2,9 +2,9 @@
 
 namespace App\Livewire\Modal\Album;
 
+use App\Exceptions\RuleViolation;
 use App\Models\Album;
 use App\Services\AlbumService;
-use Exception;
 use Illuminate\Auth\Access\AuthorizationException;
 use Illuminate\Support\Facades\Auth;
 use Livewire\Attributes\Locked;
@@ -61,7 +61,7 @@ class MoveFolder extends ModalComponent
             app(AlbumService::class)->move(Auth::user(), $folder, $parent);
         } catch (AuthorizationException $e) {
             return $this->addError('move', 'You are not allowed to do that');
-        } catch (Exception $e) {
+        } catch (RuleViolation $e) {
             return $this->addError('move', $e->getMessage());
         }
 

@@ -17,6 +17,12 @@ class Album extends Model
     /** Levels from a root (level 1) down to its deepest subfolder. One named place to raise it. */
     public const MAX_DEPTH_LEVELS = 6;
 
+    /** Levels count from 1 (a root is level 1). May a folder on this level get a subfolder? The one place the depth cap is applied to a single folder. */
+    public static function allowsChildAtLevel(int $level): bool
+    {
+        return $level < self::MAX_DEPTH_LEVELS;
+    }
+
     // parent_id and root_id are set by the folder rules (AlbumService / factory), never from user input.
     protected $fillable = [
         'name',

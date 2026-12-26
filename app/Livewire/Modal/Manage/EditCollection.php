@@ -2,11 +2,11 @@
 
 namespace App\Livewire\Modal\Manage;
 
+use App\Exceptions\RuleViolation;
 use App\Models\Album;
 use App\Services\AlbumService;
 use App\Services\ImageAccess;
 use App\Support\Enums\AlbumAbility;
-use Exception;
 use Illuminate\Auth\Access\AuthorizationException;
 use App\Models\ImageCategory;
 use Illuminate\Database\Eloquent\ModelNotFoundException;
@@ -57,7 +57,7 @@ class EditCollection extends ModalComponent
                 return $this->addError('name', 'You are not allowed to do that');
             } catch (ModelNotFoundException $e) {
                 return $this->addError('name', $this->goneMessage());
-            } catch (Exception $e) {
+            } catch (RuleViolation $e) {
                 return $this->addError('name', $e->getMessage());
             }
         } else {
@@ -99,9 +99,9 @@ class EditCollection extends ModalComponent
     /** Moving: subfolders only (a root stays a root), for owner and managers. */
     public function mayMove(): bool
     {
-        if($this->collection === null || $this->collectionType !== 'album' || $this->collection->isRoot()) return false;
+        if($this->collection === null || $this->collectionType !== 'album') return false;
 
-        return app(ImageAccess::class)->albumCan(Auth::user(), $this->collection, AlbumAbility::ManageFolders);
+        return app(ImageAccess::class)->mayMoveFolder(Auth::user(), $this->collection);
     }
 
     /** Owner and managers delete subfolders; only the owner deletes a root. Categories are always the owner's. */
@@ -110,7 +110,7 @@ class EditCollection extends ModalComponent
         if($this->collection === null) return false;
         if($this->collectionType !== 'album') return true;
 
-        return app(ImageAccess::class)->albumCan(Auth::user(), $this->collection, $this->collection->isRoot() ? AlbumAbility::Delete : AlbumAbility::ManageFolders);
+        return app(ImageAccess::class)->mayDeleteFolder(Auth::user(), $this->collection);
     }
 
     /** Words for the delete confirm: how many subfolders go with it. */

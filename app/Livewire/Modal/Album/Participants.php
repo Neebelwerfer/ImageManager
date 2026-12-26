@@ -2,13 +2,13 @@
 
 namespace App\Livewire\Modal\Album;
 
+use App\Exceptions\RuleViolation;
 use App\Models\Album;
 use App\Models\User;
 use App\Services\AlbumService;
 use App\Services\ImageAccess;
 use App\Support\Enums\AlbumAbility;
 use App\Support\Enums\AlbumRole;
-use Exception;
 use Illuminate\Auth\Access\AuthorizationException;
 use Illuminate\Support\Facades\Auth;
 use Livewire\Attributes\Computed;
@@ -127,7 +127,7 @@ class Participants extends Component
             $done = true;
         } catch (AuthorizationException $e) {
             $this->addError($errorField, 'You are not allowed to do that');
-        } catch (Exception $e) {
+        } catch (RuleViolation $e) {
             $this->addError($errorField, $e->getMessage());
         }
         unset($this->album);

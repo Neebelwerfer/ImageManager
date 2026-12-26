@@ -2,6 +2,7 @@
 
 namespace App\Livewire\Modal\Upload;
 
+use App\Exceptions\RuleViolation;
 use App\Models\Album;
 use App\Models\ImageCategory;
 use App\Services\AlbumService;
@@ -73,7 +74,7 @@ class CollectionSelection extends Component
                 return ['error' => 'You are not allowed to create a folder there.'];
             } catch (\Illuminate\Database\Eloquent\ModelNotFoundException $e) {
                 return ['error' => 'That folder no longer exists.'];
-            } catch (\Exception $e) {
+            } catch (RuleViolation $e) {
                 return ['error' => $e->getMessage()];
             }
         } else {

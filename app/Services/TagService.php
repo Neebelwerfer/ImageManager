@@ -2,10 +2,10 @@
 
 namespace App\Services;
 
+use App\Exceptions\RuleViolation;
 use App\Models\Image;
 use App\Models\Tags;
 use App\Models\User;
-use Exception;
 use Illuminate\Support\Str;
 
 class TagService
@@ -52,7 +52,7 @@ class TagService
 
         $problem = $this->nameProblem($name);
         if($problem !== null)
-            throw new Exception($problem);
+            throw new RuleViolation($problem);
 
         // createOrFirst: two uploads creating the same new tag at once must not fail on the unique name.
         return Tags::createOrFirst(['name' => $name]);

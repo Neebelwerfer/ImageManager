@@ -2,6 +2,7 @@
 
 namespace App\Services;
 
+use App\Exceptions\RuleViolation;
 use App\Models\Image;
 use App\Models\ImageCategory;
 use App\Models\User;
@@ -148,7 +149,7 @@ class ImageUploadService
         foreach ($data->tagNames as $name) {
             try {
                 $tag = $this->tags->getOrCreate($name);
-            } catch (\Exception $e) {
+            } catch (RuleViolation $e) {
                 throw ValidationException::withMessages(['tags' => "Tag '$name': " . $e->getMessage()]);
             }
             $this->images->addTag($user, $image, $tag, announce: false);

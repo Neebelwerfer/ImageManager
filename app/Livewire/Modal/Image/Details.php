@@ -10,7 +10,6 @@ use App\Services\CategoryService;
 use App\Services\ImageAccess;
 use App\Services\ImageService;
 use App\Services\RatingService;
-use App\Support\Enums\AlbumAbility;
 use Illuminate\Auth\Access\AuthorizationException;
 use Illuminate\Support\Facades\Auth;
 use Livewire\Attributes\Computed;
@@ -133,9 +132,7 @@ class Details extends ModalComponent
 
     public function canRemoveFromAlbum(Album $album): bool
     {
-        $access = app(ImageAccess::class);
-        return $access->albumCan(Auth::user(), $album, AlbumAbility::RemoveAnyImage)
-            || ($this->isOwner && $access->albumCan(Auth::user(), $album, AlbumAbility::RemoveOwnImages));
+        return app(ImageAccess::class)->mayRemoveImage(Auth::user(), $album, $this->image);
     }
 
     public function show()

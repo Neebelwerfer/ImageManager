@@ -2,6 +2,7 @@
 
 namespace App\Livewire\Modal\Image;
 
+use App\Exceptions\RuleViolation;
 use App\Models\Image;
 use App\Services\ImageService;
 use App\Services\TagService;
@@ -49,7 +50,7 @@ class AddTag extends ModalComponent
         // Rules apply to new names only; getOrCreate reuses an existing tag even if it predates them.
         try {
             $tag = app(TagService::class)->getOrCreate($this->name);
-        } catch (\Exception $e) {
+        } catch (RuleViolation $e) {
             $this->addError('name', $e->getMessage());
             return;
         }
