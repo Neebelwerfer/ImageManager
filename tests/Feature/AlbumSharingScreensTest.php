@@ -301,11 +301,19 @@ class AlbumSharingScreensTest extends TestCase
         $modal->call('$refresh')->assertNotFound();
     }
 
+    public function test_the_image_page_ignores_a_deleted_event_for_another_image(): void
+    {
+        $page = Livewire::actingAs($this->sharee)->test(\App\Livewire\ImageShow::class, ['imageUuid' => $this->shared->uuid]);
+        $page->dispatch('imageDeleted', uuid: $this->private->uuid)->assertNoRedirect();
+        $this->assertNotNull(Image::find($this->shared->uuid));
+        $this->assertNotNull(Image::find($this->private->uuid));
+    }
+
     public function test_a_sharee_cannot_delete_through_the_image_page_event(): void
     {
         Livewire::actingAs($this->sharee)->test(\App\Livewire\ImageShow::class, ['imageUuid' => $this->shared->uuid])
-            ->dispatch('deleteImage')->assertNotFound();
-        $this->assertNotNull(Image::find($this->shared->uuid));
+            ->dispatch('imageDeleted', uuid: $this->shared->uuid)->assertRedirect(route('collection'));
+        $this->assertNotNull(Image::find($this->shared->uuid), 'the page only leaves, it deletes nothing');
     }
 
     public function test_foreign_album_and_category_ids_into_details_events_change_nothing(): void

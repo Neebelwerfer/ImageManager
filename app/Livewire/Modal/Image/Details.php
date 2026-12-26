@@ -114,7 +114,7 @@ class Details extends ModalComponent
         }
         $this->image->delete();
         $this->closeModal();
-        $this->dispatch('deleteImage');
+        $this->dispatch('imageDeleted', uuid: $this->image->uuid);
     }
 
     // Albums holding this image that I can see (my own, or shared with me).

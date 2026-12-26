@@ -33,15 +33,13 @@ class ImageShow extends Component
         $this->image = $image;
     }
 
-    #[On('deleteImage')]
-    public function delete()
+    /** Details already moved an image to Recently deleted; this page only leaves when it was the image shown here. */
+    #[On('imageDeleted')]
+    public function imageDeleted(string $uuid)
     {
-        if($this->image->owner_id !== Auth::id()) {
-            abort(404, 'Image not found');
+        if($uuid === $this->image->uuid) {
+            return $this->redirect(route('collection'), true);
         }
-
-        $this->image->delete();
-        return $this->redirect(route('collection'), true);
     }
 
     public function render()

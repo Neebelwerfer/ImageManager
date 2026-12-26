@@ -1,6 +1,7 @@
 // The endless grid. One Alpine scope on the page holds the toolbar and the cards, so the selection bar and the Options
 // menu talk to the grid directly. The server sends the ordered ids once (GET grid/list), the cards' small extras come in
 // chunks as the bottom marker nears the screen (GET grid/cards); a thumbnail's address needs only the id.
+import { safeStorage } from './SafeStorage.js';
 import { CARD_CHUNK_SIZE, LOAD_AHEAD_PX, buildQuery, countToShow, firstVisibleIndex, forgetPlace, imageFromSearch, indexAfterReload, listAddress, loadSnapshot, nextChunk, placeKey, recallPlace, rememberPlace, saveSnapshot, snapshotKey, stepIndex, withImage } from './GridLogic.js';
 
 /**
@@ -10,7 +11,7 @@ import { CARD_CHUNK_SIZE, LOAD_AHEAD_PX, buildQuery, countToShow, firstVisibleIn
  */
 export default (config, deps = {}) => {
     const fetchJson = deps.fetch ?? ((url) => window.fetch(url, { headers: { Accept: 'application/json', 'X-Requested-With': 'XMLHttpRequest' }, credentials: 'same-origin' }));
-    const storage = deps.storage ?? window.sessionStorage;
+    const storage = deps.storage ?? safeStorage('sessionStorage');
     // The place of a list is remembered under the page's address without ?image=, so Single view does not make a second place.
     const addressNow = deps.address ?? (() => listAddress(window.location.pathname, window.location.search));
     const where = deps.where ?? (() => window.location);

@@ -4,6 +4,7 @@ import { Livewire, Alpine } from '../../vendor/livewire/livewire/dist/livewire.e
 import subfolderView from './Images/SubfolderView';
 import imageGrid from './Images/ImageGrid';
 import { forgetAllPlaces } from './Images/GridLogic';
+import { safeStorage } from './Images/SafeStorage';
 import { watchHeader } from './Images/StickyHeader';
 import { swipeNav } from './Images/Swipe';
 import folderPicker from './Images/FolderPicker';
@@ -41,6 +42,6 @@ Livewire.start()
 
 // The endless grid restores its place only after Back/Forward: any click on a link first forgets the remembered places, so a
 // page opened through a link starts at the top. A link marked data-keep-place (the image page's Back) leaves them. (The grid itself saves its place when the page is left, after that click.)
-document.addEventListener('click', (event) => { const link = event.target.closest?.('a[href]'); if (link && !link.hasAttribute('data-keep-place')) forgetAllPlaces(window.sessionStorage); }, true);
+document.addEventListener('click', (event) => { const link = event.target.closest?.('a[href]'); if (link && !link.hasAttribute('data-keep-place')) forgetAllPlaces(safeStorage('sessionStorage')); }, true);
 
 watchHeader();

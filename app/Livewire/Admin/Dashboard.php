@@ -26,7 +26,8 @@ class Dashboard extends Component
         return Image::count();
     }
 
-    function GetDirectorySize($path){
+    // Private: a public Livewire method can be called from the browser with any argument (any path on the server).
+    private function GetDirectorySize($path){
         $bytestotal = 0;
         $path = realpath($path);
         if($path!==false && $path!='' && file_exists($path)){

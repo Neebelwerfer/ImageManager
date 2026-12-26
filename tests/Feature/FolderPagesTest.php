@@ -306,7 +306,7 @@ class FolderPagesTest extends TestCase
         $page = $this->folderPage($this->owner, $this->family)->set('tags', ' beach ')->call('filter');
 
         $page->assertDispatched('grid-reload', params: ['source' => 'album', 'id' => $this->family->id, 'tags' => 'beach', 'view' => 'folder'], clearSelection: true);
-        $page->dispatch('deleteImage')->assertDispatched('grid-reload', keepExtent: true);
+        $page->dispatch('imageDeleted', uuid: 'x')->assertDispatched('grid-reload', keepExtent: true);
     }
     public function test_back_goes_to_the_parent_folder_and_from_a_root_to_the_folders_page(): void
     {

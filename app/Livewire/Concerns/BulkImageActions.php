@@ -68,8 +68,8 @@ trait BulkImageActions
         $this->finishBulkAction(BulkImageService::summary($result, 'added to the folder', 'already in the folder'));
     }
 
-    /** Details deleted an image (event deleteImage): the open list reloads. */
-    #[On('deleteImage')]
+    /** Details deleted an image (event imageDeleted): the open list reloads. */
+    #[On('imageDeleted')]
     public function imageDeletedInDetails()
     {
         $this->updateImages();

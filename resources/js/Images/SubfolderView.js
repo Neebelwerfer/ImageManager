@@ -1,3 +1,4 @@
+import { safeStorage } from './SafeStorage.js';
 // Which images a folder page lists ("This folder" or "With subfolders") is remembered per device. The server reads the
 // choice from the URL (?view=all); this only restores the remembered one when the URL has none.
 export const SUBFOLDER_VIEW_STORAGE_KEY = 'imagemanager.subfolderView';
@@ -34,12 +35,12 @@ export function viewToRestore(addressNamesView, storage) {
 
 export default (addressNamesView) => ({
     init() {
-        const view = viewToRestore(addressNamesView, window.localStorage);
+        const view = viewToRestore(addressNamesView, safeStorage('localStorage'));
         // Livewire registers the page's component a moment after Alpine starts; asking for it earlier throws.
         if (view) setTimeout(() => this.$wire.setSubfolderView(view), 0);
     },
     choose(view) {
-        storeView(window.localStorage, view);
+        storeView(safeStorage('localStorage'), view);
         this.$wire.setSubfolderView(view);
     },
 });

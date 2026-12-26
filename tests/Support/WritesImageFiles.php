@@ -13,8 +13,22 @@ use Intervention\Image\ImageManager;
  */
 trait WritesImageFiles
 {
+    /** @var array<int, Image> every image this test wrote files for; the files are removed when the test ends */
+    private array $imagesWithFiles = [];
+
+    /** Called by Laravel after each test that uses this trait (tearDown + trait name). */
+    protected function tearDownWritesImageFiles(): void
+    {
+        foreach ($this->imagesWithFiles as $image) {
+            $this->deleteImageFiles($image);
+        }
+        $this->imagesWithFiles = [];
+    }
+
     protected function writeImageFiles(Image $image): void
     {
+        $this->imagesWithFiles[] = $image;
+
         $webpBytes = (string) ImageManager::gd()->create(8, 8)->fill('f00')->toWebp();
         $disk = Storage::disk('local');
 

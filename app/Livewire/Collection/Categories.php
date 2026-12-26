@@ -9,10 +9,14 @@ use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Cache;
 use Livewire\Attributes\Layout;
 use Livewire\Component;
+use Livewire\WithPagination;
 
 #[Layout('layouts.collection')]
 class Categories extends Component
 {
+    // The shared paging bar calls nextPage()/previousPage(): they exist only with this trait.
+    use WithPagination;
+
     public $name = '';
 
     public function getImageFromCategory(ImageCategory $category)

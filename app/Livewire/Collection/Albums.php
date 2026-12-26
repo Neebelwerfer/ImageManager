@@ -3,6 +3,7 @@
 namespace App\Livewire\Collection;
 
 use Livewire\Component;
+use Livewire\WithPagination;
 use App\Models\Album;
 use App\Models\Image;
 use App\Services\AlbumService;
@@ -15,6 +16,9 @@ use Livewire\Attributes\Url;
 #[Layout('layouts.collection')]
 class Albums extends Component
 {
+    // The shared paging bar calls nextPage()/previousPage(): they exist only with this trait.
+    use WithPagination;
+
 
     #[Url('name', except:"")]
     public $name="";
