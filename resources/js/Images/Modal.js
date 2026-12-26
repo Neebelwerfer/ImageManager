@@ -10,7 +10,6 @@ export default (name) => {
         isOpen: false,
         name: name,
         context: [],
-        level: 0,
 
         open(context) {
             if(this.isOpen) return;

@@ -7,9 +7,6 @@ use App\Component\CollectionView;
 use App\Models\Album;
 use App\Services\AlbumService;
 use App\Services\ImageListService;
-use App\Services\ImageAccess;
-use App\Support\Enums\AlbumAbility;
-use App\Support\Enums\AlbumRole;
 use App\Models\ImageCategory;
 use Illuminate\Support\Facades\Auth;
 use Livewire\Attributes\Computed;
@@ -71,36 +68,12 @@ class Collection extends CollectionView
 
     }
 
-    // What the current user may do in this album; empty for categories (always owner-only).
-    #[Computed()]
-    public function albumRole(): ?AlbumRole
-    {
-        if($this->collectionType !== 'albums') return null;
-
-        $album = Album::find($this->collectionID);
-        return $album === null ? null : app(ImageAccess::class)->albumRole(Auth::user(), $album);
-    }
-
     #[Computed()]
     public function album(): ?Album
     {
         if($this->collectionType !== 'albums') return null;
 
         return Album::accessibleBy(Auth::id())->find($this->collectionID);
-    }
-
-    /** Can the current user do this in the folder they are looking at? */
-    public function may(AlbumAbility $ability): bool
-    {
-        $album = $this->album;
-
-        return $album !== null && app(ImageAccess::class)->albumCan(Auth::user(), $album, $ability);
-    }
-
-    /** Owner and managers shape a tree; only the owner deletes a root. */
-    public function mayDeleteFolder(): bool
-    {
-        return $this->album !== null && $this->may($this->album->isRoot() ? AlbumAbility::Delete : AlbumAbility::ManageFolders);
     }
 
     public function setSubfolderView(string $view): void

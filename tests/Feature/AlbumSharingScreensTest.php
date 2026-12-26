@@ -73,7 +73,6 @@ class AlbumSharingScreensTest extends TestCase
         $page = Livewire::actingAs($this->sharee)->test(AlbumPage::class, ['collectionType' => 'albums', 'collectionID' => $this->album->id])->assertOk();
         $this->assertSame('Holiday', $page->instance()->collectionName);
         $this->getJson(route('grid.list', $page->viewData('gridConfig')['params']))->assertJson(['ids' => [$this->shared->uuid]]);
-        $this->assertSame(AlbumRole::Viewer, $page->instance()->albumRole());
         Livewire::actingAs($this->stranger)->test(AlbumPage::class, ['collectionType' => 'albums', 'collectionID' => $this->album->id])
             ->assertNotFound();
     }
@@ -161,7 +160,7 @@ class AlbumSharingScreensTest extends TestCase
     public function test_album_thumbnail_cache_cannot_point_at_an_image_that_left_the_album(): void
     {
         \Illuminate\Support\Facades\Cache::put('album-thumbnail-'.$this->album->id, $this->private->uuid, 3600);
-        $image = Livewire::actingAs($this->sharee)->test(AlbumsPage::class)->instance()->getImageFromAlbum($this->album);
+        $image = $this->album->coverImage();
         $this->assertSame($this->shared->uuid, $image->uuid);
     }
 
@@ -236,13 +235,6 @@ class AlbumSharingScreensTest extends TestCase
         Livewire::actingAs($this->sharee)->test(Participants::class, ['albumId' => $this->album->id])->call('leave');
         $this->assertFalse($this->album->shares()->where('shared_with_user_id', $this->sharee->id)->exists());
         $this->actingAs($this->sharee)->get('/images/' . $this->shared->uuid)->assertNotFound();
-    }
-
-    public function test_add_tag_modal_without_an_image_hands_the_tag_back_to_the_upload_page(): void
-    {
-        Livewire::actingAs($this->owner)->test(AddTag::class)->set('name', 'Sunset')->call('save')
-            ->assertDispatched('tagSelected', fn ($event, $params) => ($params[0]['name'] ?? null) === 'sunset' && isset($params[0]['id']));
-        $this->assertSame(1, Tags::where('name', 'sunset')->count());
     }
 
     public function test_add_tag_modal_enforces_the_name_rules(): void

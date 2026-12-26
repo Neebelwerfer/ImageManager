@@ -54,13 +54,10 @@ class AddTag extends ModalComponent
             return;
         }
 
-        if($this->imageUuid !== null) {
-            $image = Image::ownedBy(Auth::id())->findOrFail($this->imageUuid);
-            app(ImageService::class)->addTag(Auth::user(), $image, $tag);
-            $this->dispatch('imageTagsChanged');
-        } else {
-            $this->dispatch('tagSelected', ['id' => $tag->id, 'name' => $tag->name]);
-        }
+        // The upload page has its own tag modal; this one always belongs to an image of mine.
+        $image = Image::ownedBy(Auth::id())->findOrFail($this->imageUuid);
+        app(ImageService::class)->addTag(Auth::user(), $image, $tag);
+        $this->dispatch('imageTagsChanged');
 
         $this->closeModal();
     }

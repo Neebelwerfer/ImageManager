@@ -6,7 +6,6 @@ use App\Models\Image;
 use App\Models\ImageCategory;
 use App\Models\User;
 use Illuminate\Database\Eloquent\ModelNotFoundException;
-use Illuminate\Support\Facades\Auth;
 
 class CategoryService
 {
@@ -34,32 +33,19 @@ class CategoryService
         $imageCategory->images()->save($image);
     }
 
-    public function removeImage(User $user, Image $image, ImageCategory $imageCategory = null)
+    public function removeImage(User $user, Image $image)
     {
         if($image->owner_id !== $user->id)
         {
             throw new ModelNotFoundException('Image not found');
         }
 
-        if($imageCategory === null && $image->category === null)
+        if($image->category_id === null)
         {
             throw new ModelNotFoundException("Could not find category to remove image from");
         }
 
         $image->category_id = null;
         $image->save();
-    }
-
-    public function delete(User $user, $id) : void
-    {
-        $cat = ImageCategory::owned($user->id)->find($id);
-        if(isset($cat)) {
-            $cat->delete();
-        }
-    }
-
-    public function find(User $user, $id) : ?ImageCategory
-    {
-        return ImageCategory::owned($user->id)->find($id);
     }
 }

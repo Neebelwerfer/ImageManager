@@ -5,10 +5,8 @@ namespace App\Livewire\Collection;
 use Livewire\Component;
 use Livewire\WithPagination;
 use App\Models\Album;
-use App\Models\Image;
 use App\Services\AlbumService;
 use Illuminate\Support\Facades\Auth;
-use Illuminate\Support\Facades\Cache;
 use Livewire\Attributes\Layout;
 use Livewire\Attributes\On;
 use Livewire\Attributes\Url;
@@ -27,14 +25,6 @@ class Albums extends Component
     #[On('folderChanged')]
     public function folderChanged()
     {
-    }
-
-    public function getImageFromAlbum(Album $album)
-    {
-        // Public Livewire methods can be called with any id from the browser.
-        abort_unless(Album::accessibleBy(Auth::id())->whereKey($album->id)->exists(), 404);
-
-        return $album->coverImage();
     }
 
     public function render()

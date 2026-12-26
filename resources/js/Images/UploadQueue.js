@@ -54,12 +54,6 @@ export class UploadQueue {
         this.#changed();
     }
 
-    remove(id) {
-        if (this.running) return; // the list is locked once Upload is pressed
-        this.items.delete(id);
-        this.#changed();
-    }
-
     start() {
         this.running = true;
         this.pausedForLogin = false;

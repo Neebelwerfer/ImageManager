@@ -4,9 +4,7 @@ namespace App\Http\Controllers;
 
 use App\Models\Image;
 use App\Services\DeletedImageService;
-use App\Services\ImageService;
 use Exception;
-use Illuminate\Http\Request;
 use Illuminate\Support\Facades\App;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Cache;
@@ -17,29 +15,6 @@ class ImageController extends Controller
 {
     /** How long a browser may keep a thumbnail without asking again (one day). */
     private const THUMBNAIL_BROWSER_CACHE_SECONDS = 86400;
-
-    private ImageService $ImageService;
-
-    public function __construct()
-    {
-        $this->ImageService = App::make(ImageService::class);
-    }
-
-    /**
-     * Store a newly created resource in storage.
-     */
-    public function store(Request $request)
-    {
-        //
-    }
-
-    /**
-     * Display the specified resource.
-     */
-    public function show(string $imageUuid)
-    {
-        return view('image.show', $imageUuid);
-    }
 
     public function getImage(string $uuid)
     {

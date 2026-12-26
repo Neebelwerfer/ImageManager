@@ -201,15 +201,15 @@ class SubfolderViewTest extends TestCase
                 $this->assertSame($this->y2025->id, $page->instance()->album->id);
                 $this->assertSame($this->family->id, $page->instance()->parentFolderId);
                 $this->assertSame(['Family'], collect($page->instance()->breadcrumb)->pluck('name')->all());
-                $this->assertSame($manages, $page->instance()->may(\App\Support\Enums\AlbumAbility::ManageFolders));
-                $this->assertSame($manages, $page->instance()->mayDeleteFolder());
+                // The Delete button of the Manage folder modal is what a person may really do here.
+                $modal = Livewire::actingAs($user)->test(\App\Livewire\Modal\Manage\EditCollection::class, ['collectionId' => $this->y2025->id, 'collectionType' => 'album']);
+                $this->assertSame($manages, $modal->instance()->mayDelete());
                 $page->assertSeeHtml('data-testid="edit-folder"');
             }
             foreach (['', '?view=all'] as $query) {
                 $this->actingAs($user)->get(route('collection.type.show', ['albums', $this->y2025->id]) . $query)->assertOk()
                     ->assertSeeInOrder(['data-testid="breadcrumb"', 'Folders', 'Family', 'data-testid="breadcrumb-current"', '2025'], false);
             }
-            $this->assertSame($folder->instance()->albumRole, $all->instance()->albumRole);
         }
     }
 

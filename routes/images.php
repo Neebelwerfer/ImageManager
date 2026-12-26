@@ -2,7 +2,6 @@
 
 use App\Http\Controllers\ImageController;
 use App\Http\Controllers\ImageGridController;
-use App\Livewire\Collection;
 use App\Livewire\Collection\Albums as CollectionAlbums;
 use App\Livewire\Collection\Categories as CollectionCategories;
 use App\Livewire\Collection\Deleted as CollectionDeleted;
@@ -12,7 +11,6 @@ use App\Livewire\ImageShow;
 use App\Livewire\Manage;
 use App\Livewire\Manage\Albums;
 use App\Livewire\Manage\Categories;
-use Illuminate\Foundation\Http\Middleware\VerifyCsrfToken;
 use Illuminate\Support\Facades\Route;
 
 Route::middleware(['auth'])->group(function () {

@@ -83,7 +83,6 @@ export function ancestorIds(folders, id) {
     return ids;
 }
 
-/** Alpine data: the folder picker. It tells its surroundings what happened through two events and does nothing else. */
 /** The address of a folder from a template like "/collection/albums/__ID__" (the server knows the real route). */
 export function openUrlFor(template, id) {
     return template.replace('__ID__', String(id));
@@ -94,6 +93,7 @@ export function openUrlFor(template, id) {
  * folder at options.openUrl; there the + still creates a subfolder (the surroundings answer `folder-add`).
  * options.hereId = the folder the page shows now: its branches start open and its row is marked.
  */
+/** Alpine data: the folder picker. It tells its surroundings what happened through three events and navigates. */
 export default (folders, options = {}) => ({
     folders,
     filter: '',

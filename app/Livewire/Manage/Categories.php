@@ -18,18 +18,6 @@ class Categories extends Component
     #[Validate('required|min:1')]
     public string $name = '';
 
-    public function delete($id){
-        $category = ImageCategory::owned(Auth::id())->find($id);
-        if(isset($category)) {
-            $category->delete();
-        }
-    }
-
-    public function isOwned($id) : bool
-    {
-        $category = ImageCategory::owned(Auth::user()->id)->find($id);
-        return isset($category);
-    }
 
     public function imageCount($id) : int
     {

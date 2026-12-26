@@ -3,7 +3,6 @@
 namespace Tests\Feature;
 
 use App\Livewire\Collection\Deleted;
-use App\Models\Album;
 use App\Models\Image;
 use App\Models\User;
 use App\Services\AlbumService;

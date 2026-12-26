@@ -7,7 +7,6 @@ use App\Models\Image;
 use App\Models\ImageRating;
 use App\Models\User;
 use App\Services\AlbumService;
-use App\Services\RatingService;
 use App\Support\Enums\AlbumRole;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Livewire\Livewire;

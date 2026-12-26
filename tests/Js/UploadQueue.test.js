@@ -103,18 +103,17 @@ test('a refusal (422) fails the card and is not retried automatically', async ()
     assert.equal(q.items.get('img0').error, 'Tag too short');
 });
 
-test('unsent count drives the leave warning; the list locks once running', async () => {
+test('unsent count drives the leave warning', async () => {
     const { send, calls } = manualSender();
     const q = new UploadQueue({ send, concurrency: 1 });
     q.add(ids(2));
     assert.equal(q.unsentCount(), 2);
-    q.remove('img1');
-    assert.equal(q.items.size, 1);
     q.start();
-    q.remove('img0');
-    assert.equal(q.items.size, 1, 'removing is refused while running');
-    assert.equal(q.unsentCount(), 1);
+    assert.equal(q.unsentCount(), 2, 'one is sending, one waits: both are still unsent');
     calls[0].resolve({ kind: 'ok' });
+    await tick();
+    assert.equal(q.unsentCount(), 1);
+    calls[1].resolve({ kind: 'ok' });
     await tick();
     assert.equal(q.unsentCount(), 0);
 });

@@ -2,11 +2,9 @@
 
 namespace App\Livewire\Modal\Image;
 
-use App\Events\ImageTagEdited;
 use App\Models\Album;
 use App\Models\Image;
 use App\Models\ImageCategory;
-use App\Models\Tags;
 use App\Services\AlbumService;
 use App\Services\CategoryService;
 use App\Services\ImageAccess;
@@ -14,10 +12,7 @@ use App\Services\ImageService;
 use App\Services\RatingService;
 use App\Support\Enums\AlbumAbility;
 use Illuminate\Auth\Access\AuthorizationException;
-use Exception;
 use Illuminate\Support\Facades\Auth;
-use Illuminate\Support\Facades\Broadcast;
-use Illuminate\Support\Facades\Log;
 use Livewire\Attributes\Computed;
 use Livewire\Attributes\On;
 use LivewireUI\Modal\ModalComponent;

@@ -10,11 +10,6 @@ use Illuminate\Support\Str;
 
 class TagService
 {
-    public function find($id) : ?Tags
-    {
-        return Tags::find($id);
-    }
-
     private const SUGGESTION_LIMIT = 8;
     public const MIN_NAME_LENGTH_CHARS = 3;
     public const MAX_NAME_LENGTH_CHARS = 50;

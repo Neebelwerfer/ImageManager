@@ -2,7 +2,6 @@
 
 namespace App\Services;
 
-use App\Models\Album;
 use App\Models\Image;
 use App\Models\User;
 use App\Support\Enums\AlbumAbility;

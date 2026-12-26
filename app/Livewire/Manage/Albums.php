@@ -16,14 +16,6 @@ class Albums extends Component
     #[Validate('required|min:1')]
     public string $name = '';
 
-    public function delete($id){
-
-        $album = Album::owned(Auth::id())->find($id);
-        if(isset($album)) {
-            $album->delete();
-        }
-    }
-
     public function imageCount($id) : int
     {
         $album = Album::owned(Auth::id())->find($id);

@@ -4,7 +4,6 @@ namespace App\Livewire\Collection;
 
 use App\Livewire\Concerns\BulkImageActions;
 use App\Services\ImageListService;
-use Illuminate\Support\Facades\Auth;
 use Livewire\Attributes\Layout;
 use Livewire\Attributes\Url;
 use Livewire\Component;

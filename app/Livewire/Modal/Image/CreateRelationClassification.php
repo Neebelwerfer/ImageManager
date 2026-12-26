@@ -10,10 +10,8 @@ use App\Services\CategoryService;
 use Exception;
 use Illuminate\Auth\Access\AuthorizationException;
 use Illuminate\Database\Eloquent\ModelNotFoundException;
-use App\Services\TagService;
 use Illuminate\Support\Facades\Auth;
 use Livewire\Attributes\Validate;
-use Livewire\Component;
 use LivewireUI\Modal\ModalComponent;
 
 class CreateRelationClassification extends ModalComponent

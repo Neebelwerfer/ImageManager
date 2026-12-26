@@ -257,22 +257,6 @@ class AlbumService
         return $labels;
     }
 
-    /** Folders below $folder (all levels) whose name contains any of the terms, ignoring case. Empty terms match nothing. */
-    public function searchBelow(User $actor, Album $folder, array $terms)
-    {
-        $ids = array_slice($this->idsInTree($actor, $folder), 1);
-        $terms = array_values(array_filter($terms, fn ($term) => $term !== ''));
-        if($ids === [] || $terms === []) return Album::whereRaw('1 = 0');
-
-        return Album::whereIn('albums.id', $ids)->where(function ($query) use ($terms) {
-            foreach($terms as $term)
-            {
-                // Escape LIKE wildcards so a typed % or _ is searched for literally.
-                $query->orWhere('albums.name', 'ilike', '%' . addcslashes($term, '\\%_') . '%');
-            }
-        });
-    }
-
     /** Folders from the root down to (not including) $folder, for the breadcrumb. */
     public function ancestors(User $actor, Album $folder): array
     {

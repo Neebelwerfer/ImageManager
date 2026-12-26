@@ -3,8 +3,6 @@
 namespace Tests\Feature;
 
 use App\Livewire\ImageShow;
-use App\Livewire\Manage\Albums as ManageAlbums;
-use App\Livewire\Manage\Categories as ManageCategories;
 use App\Livewire\Modal\Image\Details;
 use App\Livewire\Modal\Manage\EditCollection;
 use App\Models\Album;
@@ -14,7 +12,6 @@ use App\Models\User;
 use App\Services\AlbumService;
 use App\Services\ImageService;
 use Illuminate\Foundation\Testing\RefreshDatabase;
-use Illuminate\Support\Str;
 use Livewire\Livewire;
 use Tests\TestCase;
 
@@ -61,18 +58,6 @@ class OwnerOnlyAccessTest extends TestCase
             ->assertDispatched('closeModal');
         Livewire::actingAs($this->stranger)->test(EditCollection::class, ['collectionId' => $category->id, 'collectionType' => 'category'])
             ->assertDispatched('closeModal');
-    }
-
-    public function test_stranger_cannot_delete_others_album_or_category_from_manage_pages(): void
-    {
-        $album = Album::factory()->create(['owner_id' => $this->owner->id]);
-        $category = ImageCategory::factory()->create(['owner_id' => $this->owner->id]);
-
-        Livewire::actingAs($this->stranger)->test(ManageAlbums::class)->call('delete', $album->id);
-        Livewire::actingAs($this->stranger)->test(ManageCategories::class)->call('delete', $category->id);
-
-        $this->assertNotNull(Album::find($album->id));
-        $this->assertNotNull(ImageCategory::find($category->id));
     }
 
     public function test_services_refuse_strangers(): void
@@ -139,13 +124,11 @@ class OwnerOnlyAccessTest extends TestCase
         }
     }
 
-    public function test_stranger_cannot_read_others_album_or_category_thumbnail(): void
+    public function test_stranger_cannot_read_others_category_thumbnail(): void
     {
         $album = Album::factory()->create(['owner_id' => $this->owner->id]);
         $category = ImageCategory::factory()->create(['owner_id' => $this->owner->id]);
 
-        Livewire::actingAs($this->stranger)->test(\App\Livewire\Collection\Albums::class)
-            ->call('getImageFromAlbum', $album->id)->assertStatus(404);
         Livewire::actingAs($this->stranger)->test(\App\Livewire\Collection\Categories::class)
             ->call('getImageFromCategory', $category->id)->assertStatus(404);
     }

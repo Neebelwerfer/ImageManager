@@ -45,11 +45,6 @@ class Album extends Model
         return $this->belongsToMany(Image::class, 'album_images', 'album_id', 'image_uuid')->withPivot('added_by');
     }
 
-    public function parent() : BelongsTo
-    {
-        return $this->belongsTo(Album::class, 'parent_id');
-    }
-
     public function children() : HasMany
     {
         return $this->hasMany(Album::class, 'parent_id');
@@ -113,13 +108,6 @@ class Album extends Model
     public function scopeOwned($query, $user_id)
     {
         $query->where('owner_id', $user_id);
-    }
-
-    // Folders the user can reach through a share on their ROOT (every folder of a shared tree, not the roots only).
-    // Callers that list top-level folders add ->roots().
-    public function scopeSharedWith($query, $user_id)
-    {
-        $query->whereIn('albums.root_id', AlbumShare::select('album_id')->where('shared_with_user_id', $user_id));
     }
 
     // Albums the user owns or has been invited to, with any role.

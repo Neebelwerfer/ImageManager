@@ -4,17 +4,10 @@ namespace App\Services;
 
 use App\Events\ImageTagEdited;
 use App\Models\Image;
-use App\Models\ImageCategory;
 use App\Models\Tags;
 use App\Models\User;
 use Illuminate\Database\Eloquent\ModelNotFoundException;
-use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Broadcast;
-use Illuminate\Support\Facades\Cache;
-use Illuminate\Support\Facades\Crypt;
-use Illuminate\Support\Facades\Log;
-use Illuminate\Support\Facades\Storage;
-use Illuminate\Support\LazyCollection;
 
 class ImageService
 {
@@ -38,7 +31,7 @@ class ImageService
 
         $image->tags()->syncWithoutDetaching([$tag->id => ['added_by' => $user->id]]);
         if($announce) {
-            Broadcast(new ImageTagEdited($user, $image->uuid))->toOthers();
+            Broadcast(new ImageTagEdited($image->uuid))->toOthers();
         }
     }
 
@@ -53,6 +46,6 @@ class ImageService
         if($tag === null) return;
 
         $image->tags()->detach($tag);
-        Broadcast(new ImageTagEdited($user, $image->uuid))->toOthers();
+        Broadcast(new ImageTagEdited($image->uuid))->toOthers();
     }
 }

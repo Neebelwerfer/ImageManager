@@ -6,7 +6,6 @@ use App\Models\Image;
 use Illuminate\Support\Facades\Auth;
 use Livewire\Component;
 use Livewire\Attributes\Layout;
-use Livewire\Attributes\Locked;
 use Livewire\Attributes\On;
 
 #[Layout('layouts.app')]

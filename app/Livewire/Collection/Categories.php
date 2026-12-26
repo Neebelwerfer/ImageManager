@@ -4,7 +4,6 @@ namespace App\Livewire\Collection;
 
 use App\Models\Image;
 use App\Models\ImageCategory;
-use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Cache;
 use Livewire\Attributes\Layout;
