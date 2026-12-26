@@ -183,7 +183,7 @@ class SubfolderViewTest extends TestCase
         $this->image($this->family, 'mountain');
 
         foreach (['folder', 'all'] as $view) {
-            $page = $this->page($this->owner, $this->family, $view)->set('tags', 'bea');
+            $page = $this->page($this->owner, $this->family, $view)->set('tags', 'bea')->call('filter');
             $this->assertEqualsCanonicalizing([$below->uuid, $own->uuid], $this->uuids($page), "view $view");
             $page->assertDontSeeHtml('data-testid="subfolders-heading"');
             $this->assertSame('2025 / Holiday', $this->labels($page, [$below->uuid, $own->uuid])[$below->uuid]);
@@ -208,7 +208,7 @@ class SubfolderViewTest extends TestCase
             }
             foreach (['', '?view=all'] as $query) {
                 $this->actingAs($user)->get(route('collection.type.show', ['albums', $this->y2025->id]) . $query)->assertOk()
-                    ->assertSeeInOrder(['data-testid="breadcrumb"', 'Folders', 'Family', 'data-testid="breadcrumb-current"', '2025'], false);
+                    ->assertSeeInOrder(['data-testid="breadcrumb"', 'Family', 'data-testid="breadcrumb-current"', '2025'], false);
             }
         }
     }

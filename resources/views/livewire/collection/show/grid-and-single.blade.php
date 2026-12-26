@@ -4,12 +4,12 @@
         <h2 class="text-xl font-semibold leading-tight text-ink">
             @if($collectionType === 'albums')
                 <nav class="flex items-center gap-1 overflow-x-auto whitespace-nowrap md:flex-wrap md:overflow-visible md:whitespace-normal" data-testid="breadcrumb" x-data x-init="$nextTick(() => $el.scrollLeft = $el.scrollWidth)">
-                    <a class="inline-flex items-center hover:underline min-h-11 md:min-h-0" href="{{ route('collection.album') }}" wire:navigate>Folders</a>
+                    {{-- Starts at the root folder; the Folders page is reached with the Up button from a root and from the sidebar. --}}
                     @foreach($this->breadcrumb as $ancestor)
-                        <span class="opacity-60">/</span>
+                        @unless($loop->first)<span class="opacity-60">/</span>@endunless
                         <a class="inline-flex items-center hover:underline min-h-11 md:min-h-0" data-testid="breadcrumb-link" href="{{ route('collection.type.show', ['albums', $ancestor->id]) }}" wire:navigate>{{ $ancestor->name }}</a>
                     @endforeach
-                    <span class="opacity-60">/</span>
+                    @if(count($this->breadcrumb) > 0)<span class="opacity-60">/</span>@endif
                     <span data-testid="breadcrumb-current">{{ $collectionName }}</span>
                 </nav>
             @else
@@ -19,10 +19,7 @@
     </x-slot>
     @endif
 
-    <div class="relative flex flex-col" x-data="imageGrid({{ \Illuminate\Support\Js::from($gridConfig) }})"
-         x-on:grid-reload.window="reload($event.detail?.params ?? null, { keepExtent: !!$event.detail?.keepExtent, clearSelection: !!$event.detail?.clearSelection })"
-         x-on:category-images-page.camel.window="applyCategory($event.detail?.selection)"
-         x-on:album-images-page.camel.window="applyAlbum($event.detail?.selection)">
+    <x-grid.scope :config="$gridConfig" class="relative flex flex-col">
         {{-- One top row: Up (or Back) on the left, the folder's own button on the right. Search, the views and selecting sit in the sticky bar right above the grid. --}}
         <div class="flex flex-row items-center justify-between w-full gap-2 px-4 pt-2 pb-2 mx-auto md:w-10/12" data-testid="toolbar-images">
             <div class="flex justify-start">
@@ -95,5 +92,5 @@
         {{-- The picker for Change Category and Add To Folder (the same one the upload page uses). --}}
         <livewire:modal.upload.collection-selection />
         <x-grid.single-view />
-    </div>
+    </x-grid.scope>
 </div>

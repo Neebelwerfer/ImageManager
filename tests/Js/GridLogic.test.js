@@ -1,28 +1,29 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { SNAPSHOT_MAX_CHARS, loadSnapshot, saveSnapshot, snapshotKey, IMAGE_PARAM, imageFromSearch, indexAfterReload, listAddress, stepIndex, withImage, CARD_CHUNK_SIZE, SCROLL_MEMORY_MINUTES, buildQuery, countToShow, firstVisibleIndex, forgetAllPlaces, forgetPlace, nextChunk, placeKey, recallPlace, rememberPlace } from '../../resources/js/Images/GridLogic.js';
+import { SNAPSHOT_MAX_CHARS, loadSnapshot, saveSnapshot, snapshotKey, IMAGE_PARAM, imageFromSearch, indexAfterReload, listAddress, stepIndex, withImage, SCROLL_MEMORY_MINUTES, buildQuery, countToShow, firstVisibleIndex, forgetAllPlaces, forgetPlace, nextChunk, placeKey, recallPlace, rememberPlace } from '../../resources/js/Images/GridLogic.js';
 
 const memory = () => { const data = {}; return { getItem: (k) => data[k] ?? null, setItem: (k, v) => { data[k] = v; }, removeItem: (k) => { delete data[k]; }, data }; };
+const CHUNK = 60; // what the server sends as chunkSize
 const broken = { getItem() { throw new Error('denied'); }, setItem() { throw new Error('denied'); }, removeItem() { throw new Error('denied'); } };
 
 test('the next chunk is the ids after the ones already asked for, at most one chunk', () => {
     const ids = Array.from({ length: 130 }, (_, i) => 'id' + i);
-    assert.equal(nextChunk(ids, 0).length, CARD_CHUNK_SIZE);
-    assert.equal(nextChunk(ids, 60)[0], 'id60');
-    assert.equal(nextChunk(ids, 120).length, 10);
-    assert.deepEqual(nextChunk(ids, 130), []);
-    assert.deepEqual(nextChunk([], 0), []);
+    assert.equal(nextChunk(ids, 0, CHUNK).length, CHUNK);
+    assert.equal(nextChunk(ids, 60, CHUNK)[0], 'id60');
+    assert.equal(nextChunk(ids, 120, CHUNK).length, 10);
+    assert.deepEqual(nextChunk(ids, 130, CHUNK), []);
+    assert.deepEqual(nextChunk([], 0, CHUNK), []);
 });
 
 test('countToShow makes whole chunks so the remembered card is on the page, never more than the list', () => {
-    assert.equal(countToShow(0, 500), 60);
-    assert.equal(countToShow(59, 500), 60);
-    assert.equal(countToShow(60, 500), 120);
-    assert.equal(countToShow(130, 500), 180);
-    assert.equal(countToShow(9999, 500), 500);
-    assert.equal(countToShow(5, 20), 20);
-    assert.equal(countToShow(-1, 500), 60);
-    assert.equal(countToShow(NaN, 500), 60);
+    assert.equal(countToShow(0, 500, CHUNK), 60);
+    assert.equal(countToShow(59, 500, CHUNK), 60);
+    assert.equal(countToShow(60, 500, CHUNK), 120);
+    assert.equal(countToShow(130, 500, CHUNK), 180);
+    assert.equal(countToShow(9999, 500, CHUNK), 500);
+    assert.equal(countToShow(5, 20, CHUNK), 20);
+    assert.equal(countToShow(-1, 500, CHUNK), 60);
+    assert.equal(countToShow(NaN, 500, CHUNK), 60);
 });
 
 test('a place is remembered per address and read back', () => {

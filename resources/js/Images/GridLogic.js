@@ -1,7 +1,7 @@
 // The endless grid's rules as plain functions (no browser code), so Node tests can run them.
 
-/** Cards drawn per step; the server accepts at most this many ids per cards request (ImageListService::CARD_CHUNK_SIZE). */
-export const CARD_CHUNK_SIZE = 60;
+// Cards drawn per step (`size` below) come from the page's grid config: the server owns the number (ImageListService::CARD_CHUNK_SIZE).
+
 /** The next cards are asked for when the bottom marker comes this close (px) to the screen. */
 export const LOAD_AHEAD_PX = 800;
 /** A remembered place is dropped after this long, so an old visit never throws a new one to a strange place. */
@@ -10,12 +10,12 @@ export const SCROLL_MEMORY_MINUTES = 30;
 const STORAGE_PREFIX = 'imagemanager.gridplace.';
 
 /** The ids of the next chunk to draw. */
-export function nextChunk(ids, shownCount, size = CARD_CHUNK_SIZE) {
+export function nextChunk(ids, shownCount, size) {
     return ids.slice(shownCount, shownCount + size);
 }
 
 /** How many cards must be drawn so the card at `index` is on the page (whole chunks, never more than there are). */
-export function countToShow(index, total, size = CARD_CHUNK_SIZE) {
+export function countToShow(index, total, size) {
     if (!Number.isFinite(index) || index < 0) return Math.min(total, size);
 
     return Math.min(total, (Math.floor(index / size) + 1) * size);
@@ -130,6 +130,12 @@ export function buildQuery(params, ids = null) {
 
     return query.toString();
 }
+
+/**
+ * How the markup of wire-elements/modal marks its modal root (vendor/wire-elements/modal/resources/views/modal.blade.php).
+ * resources/css/app.css uses the same text for the z-index rule; tests/Js/WireModalSelector.test.js keeps all three in step.
+ */
+export const WIRE_MODAL_SELECTOR = '[x-data="LivewireUIModal()"]';
 
 /** The query-string name that holds the image open in Single view (`?image=<uuid>`). */
 export const IMAGE_PARAM = 'image';

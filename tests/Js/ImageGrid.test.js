@@ -1,13 +1,14 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import imageGrid from '../../resources/js/Images/ImageGrid.js';
+import { readFileSync } from 'node:fs';
+import imageGrid, { gridParts } from '../../resources/js/Images/ImageGrid.js';
 import { placeKey, recallPlace, rememberPlace, saveSnapshot, snapshotKey } from '../../resources/js/Images/GridLogic.js';
 
 // The grid reads the address and the history of the browser by default; most tests do not care, so give them a quiet one.
 globalThis.window = { location: { pathname: '/x', search: '' }, history: { state: null, scrollRestoration: 'auto', pushState() {}, replaceState() {}, back() {} }, scrollY: 0, scrollTo() {}, addEventListener() {}, removeEventListener() {} };
 
 globalThis.Image = class { set src(value) {} };
-const config = { listUrl: '/grid/list', cardsUrl: '/grid/cards', params: { source: 'images' }, thumbnailUrl: '/thumbnail/', imageUrl: '/images/' };
+const config = { listUrl: '/grid/list', cardsUrl: '/grid/cards', params: { source: 'images' }, thumbnailUrl: '/thumbnail/', imageUrl: '/images/', chunkSize: 60 };
 const idsOf = (n) => Array.from({ length: n }, (_, i) => 'id' + String(i).padStart(4, '0'));
 const memory = () => { const data = {}; return { getItem: (k) => data[k] ?? null, setItem: (k, v) => { data[k] = v; }, removeItem: (k) => { delete data[k]; } }; };
 
@@ -109,14 +110,27 @@ test('reload takes new filters and starts again; keepExtent redraws as many card
     await g.loadMore();
     await g.loadMore();
     assert.equal(g.cards.length, 180);
-    g.reload({ tags: 'beach' });
+    g.reload({ params: { tags: 'beach' } }); // the detail of a grid-reload event
     await new Promise((r) => setTimeout(r, 0));
     assert.deepEqual(g.params, { source: 'images', tags: 'beach' });
     assert.equal(g.cards.length, 60, 'a new search starts at the top');
     await g.loadMore();
-    g.reload(null, { keepExtent: true });
+    g.reload({ keepExtent: true });
     await new Promise((r) => setTimeout(r, 0));
     assert.equal(g.cards.length, 120);
+});
+
+test('reload takes the event detail as it comes: nothing, null or only some keys', async () => {
+    const { g, s } = grid(idsOf(5));
+    await g.loadList();
+    g.toggleSelected('id0001');
+    g.reload();
+    g.reload(null);
+    g.reload({ clearSelection: true });
+    await new Promise((r) => setTimeout(r, 0));
+    assert.equal(s.calls.list, 4);
+    assert.deepEqual(g.params, { source: 'images' }, 'without params the grid keeps its own');
+    assert.equal(g.selectedCount, 0);
 });
 
 test('selecting: tick one, tick it off, select everything in the list (not only what is drawn), clear', async () => {
@@ -237,7 +251,7 @@ test('retry asks for the list when there is none yet, else for the next cards', 
 });
 
 /** A browser stand-in for Single view: a location and a history that records what was done to it. */
-function singleGrid(ids, { search = '', ...options } = {}) {
+function singleGrid(ids, { search = '', address = null, ...options } = {}) {
     const location = { pathname: '/collection/albums/7', search };
     const log = [];
     const fakeHistory = {
@@ -249,7 +263,7 @@ function singleGrid(ids, { search = '', ...options } = {}) {
     const preloaded = [];
     const scrollSpy = { y: 700, set(y) { this.y = y; this.sets.push(y); }, get() { return this.y; }, sets: [] };
     const s = server(ids, options);
-    const g = imageGrid(config, { fetch: s.fetch, storage: memory(), address: () => '/x', where: () => location, history: () => fakeHistory, preload: (uuid) => preloaded.push(uuid), scroll: scrollSpy });
+    const g = imageGrid(config, { fetch: s.fetch, storage: memory(), address: address ?? (() => '/x'), where: () => location, history: () => fakeHistory, preload: (uuid) => preloaded.push(uuid), scroll: scrollSpy });
     g.$nextTick = (fn) => fn();
 
     return { g, log, location, preloaded, s, scrollSpy };
@@ -449,11 +463,13 @@ test('the grid takes the browser scroll restoration while it is on screen and gi
     assert.equal(window.history.scrollRestoration, 'auto');
 });
 test('Back/Forward inside the page is answered by the grid (so app.js keeps it from Livewire); another page is left to Livewire', async () => {
-    const { g, location } = singleGrid(idsOf(10));
+    // The address the grid remembers its list under, read from the (fake) browser location, as in a page.
+    const holder = {};
+    const { g, location } = singleGrid(idsOf(10), { address: () => holder.location.pathname + holder.location.search });
+    holder.location = location;
     g.$refs = {};
     await g.loadList();
     g.init();
-    g.ownAddress = '/collection/albums/7'; // the list this page shows
     assert.equal(typeof window.__gridPopHandler, 'function');
 
     location.search = '?image=id0003';
@@ -519,6 +535,13 @@ test('a reload that keeps the extent never empties the grid while it draws (the 
     assert.ok(lengths.every((length) => length === 120), `the grid kept its ${120} cards while redrawing: ${lengths}`);
 });
 
+test('a grid without a chunk size from the page fails loudly', () => {
+    const { chunkSize, ...withoutChunk } = config;
+    void chunkSize;
+    assert.throws(() => imageGrid(withoutChunk, { fetch: server([]).fetch, storage: memory(), address: () => '/x' }), /chunkSize/);
+    assert.throws(() => imageGrid({ ...config, chunkSize: 0 }, { fetch: server([]).fetch, storage: memory(), address: () => '/x' }), /chunkSize/);
+});
+
 test('the chunk size comes from the server when it says so', async () => {
     const s = server(idsOf(50));
     const g = imageGrid({ ...config, chunkSize: 20 }, { fetch: s.fetch, storage: memory(), address: () => '/x' });
@@ -559,4 +582,46 @@ test('a snapshot kept by another person is not shown', async () => {
     rememberPlace(storage, placeKey('/collection/images'), 0);
     const other = imageGrid({ ...config, userId: 8 }, { fetch: server(['a']).fetch, storage, address: () => '/collection/images' });
     assert.equal(other.applySnapshot(), false);
+});
+// The grid is three parts spread into one object (ImageGrid.js): a name in two parts would silently replace the other.
+test('the list, the selection and Single view have no name in common', () => {
+    const parts = gridParts(config, { fetch: server([]).fetch, storage: memory(), address: () => '/x' });
+    const names = Object.fromEntries(Object.entries(parts).map(([part, object]) => [part, Object.keys(object)]));
+    const seen = new Map();
+    for (const [part, keys] of Object.entries(names)) {
+        for (const key of keys) {
+            assert.equal(seen.has(key), false, `"${key}" is in both ${seen.get(key)} and ${part}`);
+            seen.set(key, part);
+        }
+    }
+    assert.deepEqual(Object.keys(parts).sort(), ['list', 'selection', 'single']);
+});
+
+// Every name the Blade files call inside x-data="imageGrid(...)" must be on the composed grid.
+test('the composed grid has every method and field the grid views use', () => {
+    const views = [
+        'resources/views/livewire/collection/images.blade.php',
+        'resources/views/livewire/collection/deleted.blade.php',
+        'resources/views/livewire/collection/show/grid-and-single.blade.php',
+        'resources/views/components/grid/scope.blade.php',
+        'resources/views/components/grid/endless-cards.blade.php',
+        'resources/views/components/grid/selection-bar.blade.php',
+        'resources/views/components/grid/single-view.blade.php',
+    ];
+    // Methods of other x-data scopes nested in these views (subfolderView, swipeNav) and plain JavaScript.
+    const notTheGrid = new Set(['choose', 'touchStart', 'touchEnd', 'if']);
+    const called = new Set();
+    for (const view of views) {
+        const source = readFileSync(new URL('../../' + view, import.meta.url), 'utf8');
+        for (const [, code] of source.matchAll(/(?:x-on:[\w.:-]+|x-show|x-text|x-effect|x-bind:[\w-]+|\s:[\w-]+)="([^"]*)"/g)) {
+            for (const [, name] of code.matchAll(/(?<![.\w$>])([A-Za-z_]\w*)\s*\(/g)) if (!notTheGrid.has(name)) called.add(name);
+        }
+    }
+    const g = imageGrid(config, { fetch: server([]).fetch, storage: memory(), address: () => '/x' });
+    assert.ok(called.size >= 15, 'the views were read: ' + [...called].join(', '));
+    for (const name of called) assert.equal(typeof g[name], 'function', name);
+    // Fields the views read (x-show, x-text, :class ...).
+    for (const field of ['ids', 'cards', 'total', 'truncated', 'listReady', 'loading', 'error', 'selected', 'selectedCount', 'selectMode', 'single', 'singleChrome', 'config_details']) {
+        assert.ok(field in g, field);
+    }
 });

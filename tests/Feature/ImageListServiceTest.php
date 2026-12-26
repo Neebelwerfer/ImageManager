@@ -307,7 +307,7 @@ class ImageListServiceTest extends TestCase
 
     public function test_the_pages_cut_a_search_text_the_endpoint_would_refuse_and_say_the_chunk_size_and_user(): void
     {
-        $page = \Livewire\Livewire::actingAs($this->me)->test(\App\Livewire\Collection\Images::class)->set('tags', str_repeat('x', 500));
+        $page = \Livewire\Livewire::actingAs($this->me)->test(\App\Livewire\Collection\Images::class)->set('tags', str_repeat('x', 500))->call('filter');
         $config = $page->viewData('gridConfig');
 
         $this->assertSame(ImageListService::TAGS_MAX_CHARS, mb_strlen($config['params']['tags']));

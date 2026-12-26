@@ -3,7 +3,7 @@
 namespace App\Livewire\Collection\Show;
 
 use App\Livewire\Concerns\BulkImageActions;
-use App\Component\CollectionView;
+use App\Livewire\Concerns\EndlessGrid;
 use App\Models\Album;
 use App\Services\AlbumService;
 use App\Services\ImageListService;
@@ -14,11 +14,16 @@ use Livewire\Attributes\Layout;
 use Livewire\Attributes\Locked;
 use Livewire\Attributes\On;
 use Livewire\Attributes\Url;
+use Livewire\Component;
 
+/**
+ * The folder and category pages. Since M10 the images are not rendered here: the endless grid in the browser asks the list
+ * endpoints (ImageListService) and this page only holds the toolbar state (search text, view) and tells the grid to reload.
+ */
 #[Layout('layouts.collection')]
-class Collection extends CollectionView
+class Collection extends Component
 {
-    use BulkImageActions;
+    use BulkImageActions, EndlessGrid;
 
     // What a folder page lists: only the images filed in this folder ('folder', the default) or also everything below it
     // ('all'). It decides nothing else on the page (tree, rights, folder actions). Anything but 'all' counts as 'folder'.
@@ -37,6 +42,14 @@ class Collection extends CollectionView
     // Where "Back" and a deleted subfolder lead to: the folder above, or null for a root and for categories.
     #[Locked]
     public ?int $parentFolderId = null;
+
+    // The search text of the toolbar (only sent to the grid when submitted).
+    #[Url('tags', except:'')]
+    public $tags = '';
+
+    // 'albums' (a folder page) or 'categories'.
+    #[Locked()]
+    public $collectionType;
 
     public function mount($collectionType, $collectionID = null)
     {
@@ -83,7 +96,7 @@ class Collection extends CollectionView
         if ($view === $this->subfolderView) return;
         $this->subfolderView = $view;
         // A new list: the grid starts at the top, not at the old extent.
-        $this->dispatch('grid-reload', params: $this->gridParams(), clearSelection: true);
+        $this->reloadGridWithNewList();
     }
 
     /** Does the image list reach into the subfolders? A search always does; browsing only in the "with subfolders" view. */
@@ -128,10 +141,10 @@ class Collection extends CollectionView
         return $album === null ? [] : app(AlbumService::class)->ancestors(Auth::user(), $album);
     }
 
-    // The folder tree in the left bar narrows to matching folders while a search is typed.
+    /** A new search: the grid asks for its list again. The folder tree in the left bar narrows to matching folders. */
     public function filter()
     {
-        parent::filter();
+        $this->reloadGridWithNewList();
         if($this->collectionType === 'albums') $this->dispatch('folderSearchChanged', text: (string) $this->tags);
     }
 
@@ -173,6 +186,11 @@ class Collection extends CollectionView
         return $this->collectionType === 'categories'
             ? ['source' => 'category', 'id' => (int) $this->collectionID, 'tags' => ImageListService::cleanTags($this->tags)]
             : ['source' => 'album', 'id' => (int) $this->collectionID, 'tags' => ImageListService::cleanTags($this->tags), 'view' => ImageListService::cleanView($this->subfolderView)];
+    }
+
+    public function render()
+    {
+        return view('livewire.collection.show.grid-and-single', ['gridConfig' => $this->gridConfig()]);
     }
 
     /** The line under an empty grid, chosen from what the folder holds. */

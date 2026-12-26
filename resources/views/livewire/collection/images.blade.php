@@ -1,7 +1,4 @@
-<div class="flex justify-center w-full h-full" x-data="imageGrid({{ \Illuminate\Support\Js::from($gridConfig) }})"
-     x-on:grid-reload.window="reload($event.detail?.params ?? null, { keepExtent: !!$event.detail?.keepExtent, clearSelection: !!$event.detail?.clearSelection })"
-     x-on:category-images-page.camel.window="applyCategory($event.detail?.selection)"
-     x-on:album-images-page.camel.window="applyAlbum($event.detail?.selection)">
+<x-grid.scope :config="$gridConfig" class="flex justify-center w-full h-full">
     <x-grid class="w-full md:w-10/12">
         <x-slot name="header">
             <div>
@@ -31,4 +28,4 @@
     <x-grid.single-view />
     {{-- The picker for Change Category and Add To Folder (the same one the upload page uses). --}}
     <livewire:modal.upload.collection-selection />
-</div>
+</x-grid.scope>

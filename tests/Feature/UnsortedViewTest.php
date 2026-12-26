@@ -26,7 +26,7 @@ class UnsortedViewTest extends TestCase
         $album->images()->attach($inAlbum, ['added_by' => $me->id]);
         $othersLoose = Image::factory()->create(['owner_id' => $other->id]);
 
-        $component = Livewire::actingAs($me)->test(Images::class)->set('unsorted', true);
+        $component = Livewire::actingAs($me)->test(Images::class)->set('unsorted', true)->call('filter');
         $uuids = $this->actingAs($me)->getJson(route('grid.list', $component->viewData('gridConfig')['params']))->json('ids');
 
         $this->assertSame([$loose->uuid], $uuids);

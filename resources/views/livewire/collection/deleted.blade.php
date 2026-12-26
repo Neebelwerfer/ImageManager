@@ -1,5 +1,4 @@
-<div class="flex justify-center w-full h-full" x-data="imageGrid({{ \Illuminate\Support\Js::from($gridConfig) }})"
-     x-on:grid-reload.window="reload($event.detail?.params ?? null, { keepExtent: !!$event.detail?.keepExtent, clearSelection: !!$event.detail?.clearSelection })">
+<x-grid.scope :config="$gridConfig" :bulk-pickers="false" class="flex justify-center w-full h-full">
     <x-grid class="w-full md:w-10/12">
         <x-slot name="header">
             <div class="mx-3">
@@ -29,4 +28,4 @@
 
         <x-grid.endless-cards empty="Nothing deleted recently." />
     </x-grid>
-</div>
+</x-grid.scope>

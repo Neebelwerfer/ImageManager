@@ -2,6 +2,7 @@
 
 namespace App\Livewire\Collection;
 
+use App\Livewire\Concerns\EndlessGrid;
 use App\Services\DeletedImageService;
 use Illuminate\Support\Facades\Auth;
 use Livewire\Attributes\Layout;
@@ -14,6 +15,8 @@ use Livewire\Component;
 #[Layout('layouts.collection')]
 class Deleted extends Component
 {
+    use EndlessGrid;
+
     /** Shown after a restore until dismissed: which album links were dropped. */
     public string $notice = '';
 
@@ -48,17 +51,23 @@ class Deleted extends Component
             $this->notice .= ' At most ' . DeletedImageService::MAX_IDS_PER_ACTION . ' are handled at a time: select the rest and do it again.';
         }
         // The grid reloads its list (keeping how far it was drawn) and drops the ticks.
-        $this->dispatch('grid-reload', keepExtent: true, clearSelection: true);
+        $this->updateImages();
+    }
+
+    protected function gridParams(): array
+    {
+        return ['source' => 'deleted'];
+    }
+
+    protected function gridOptions(): array
+    {
+        // The thumbnail route of this page is owner-only and the only one that serves deleted images. A card is a tick box
+        // (Restore, Delete now) and has no Details.
+        return ['thumbnailUrl' => url('deleted-thumbnail') . '/', 'details' => false, 'alwaysSelect' => true];
     }
 
     public function render()
     {
-        return view('livewire.collection.deleted', ['gridConfig' => [
-            'listUrl' => route('grid.list'), 'cardsUrl' => route('grid.cards'),
-            // The thumbnail route of this page is owner-only and the only one that serves deleted images.
-            'thumbnailUrl' => url('deleted-thumbnail') . '/',
-            'params' => ['source' => 'deleted'], 'details' => false, 'alwaysSelect' => true,
-            'chunkSize' => \App\Services\ImageListService::CARD_CHUNK_SIZE, 'userId' => auth()->id(),
-        ]]);
+        return view('livewire.collection.deleted', ['gridConfig' => $this->gridConfig()]);
     }
 }

@@ -86,7 +86,7 @@ class AlbumSharingScreensTest extends TestCase
         $this->assertFalse($page->viewData('gridConfig')['params']['shared']);
         $this->actingAs($this->sharee)->getJson(route('grid.list', $page->viewData('gridConfig')['params']))->assertJson(['ids' => [$mine->uuid]]);
 
-        $page->set('includeShared', true);
+        $page->set('includeShared', true)->call('filter'); // the Search button applies the boxes
         $params = $page->viewData('gridConfig')['params'];
         $this->assertTrue($params['shared']);
         $this->assertEqualsCanonicalizing([$mine->uuid, $this->shared->uuid], $this->actingAs($this->sharee)->getJson(route('grid.list', $params))->json('ids'));
@@ -198,7 +198,7 @@ class AlbumSharingScreensTest extends TestCase
     public function test_partial_tag_search_on_shared_images(): void
     {
         $this->shared->tags()->attach(Tags::factory()->create(['name' => 'landscape']), ['added_by' => $this->owner->id]);
-        $page = Livewire::actingAs($this->sharee)->test(ImagesPage::class)->set('includeShared', true)->set('tags', 'land');
+        $page = Livewire::actingAs($this->sharee)->test(ImagesPage::class)->set('includeShared', true)->set('tags', 'land')->call('filter');
         $this->actingAs($this->sharee)->getJson(route('grid.list', $page->viewData('gridConfig')['params']))->assertJson(['ids' => [$this->shared->uuid]]);
     }
 

@@ -1,15 +1,21 @@
 // The endless grid. One Alpine scope on the page holds the toolbar and the cards, so the selection bar and the Options
 // menu talk to the grid directly. The server sends the ordered ids once (GET grid/list), the cards' small extras come in
 // chunks as the bottom marker nears the screen (GET grid/cards); a thumbnail's address needs only the id.
+// Three parts make the Alpine data: the list (here: ids, cards, loading, the place), the ticks (GridSelection.js) and Single view
+// (GridSingleView.js). They are spread into ONE object, so every method's `this` is the whole grid; their names must not overlap
+// (tests/Js/ImageGrid.test.js checks it).
 import { safeStorage } from './SafeStorage.js';
-import { CARD_CHUNK_SIZE, LOAD_AHEAD_PX, buildQuery, countToShow, firstVisibleIndex, forgetPlace, imageFromSearch, indexAfterReload, listAddress, loadSnapshot, nextChunk, placeKey, recallPlace, rememberPlace, saveSnapshot, snapshotKey, stepIndex, withImage } from './GridLogic.js';
+import gridSelection from './GridSelection.js';
+import gridSingleView from './GridSingleView.js';
+import { LOAD_AHEAD_PX, buildQuery, countToShow, firstVisibleIndex, forgetPlace, indexAfterReload, listAddress, loadSnapshot, nextChunk, placeKey, recallPlace, rememberPlace, saveSnapshot, snapshotKey } from './GridLogic.js';
 
 /**
  * config = { listUrl, cardsUrl, params: { source, id?, tags?, view?, unsorted?, shared? }, thumbnailUrl: '/thumbnail/',
- *            imageUrl: '/images/' (the full-size picture), chunkSize? (cards per request, from the server), userId? (whose snapshot may be shown), details?: false hides the round "i", alwaysSelect?: true makes every click a tick }
+ *            imageUrl: '/images/' (the full-size picture), chunkSize (cards per request, from the server; required), userId? (whose snapshot may be shown), details?: false hides the round "i", alwaysSelect?: true makes every click a tick }
  * deps are for tests: fetch, storage, window-like (location, setTimeout), observer factory.
+ * Returns the three parts separately (for the test that their names do not overlap); the page uses the default export.
  */
-export default (config, deps = {}) => {
+export function gridParts(config, deps = {}) {
     const fetchJson = deps.fetch ?? ((url) => window.fetch(url, { headers: { Accept: 'application/json', 'X-Requested-With': 'XMLHttpRequest' }, credentials: 'same-origin' }));
     const storage = deps.storage ?? safeStorage('sessionStorage');
     // The place of a list is remembered under the page's address without ?image=, so Single view does not make a second place.
@@ -22,7 +28,8 @@ export default (config, deps = {}) => {
     const makeObserver = deps.makeObserver ?? ((onNear) => new IntersectionObserver((entries) => entries.some((e) => e.isIntersecting) && onNear(), { rootMargin: `0px 0px ${LOAD_AHEAD_PX}px 0px` }));
 
     // The server fixes how many cards one request may carry; it sends the number, so both sides cannot drift apart.
-    const chunkSize = config.chunkSize ?? CARD_CHUNK_SIZE;
+    const chunkSize = config.chunkSize;
+    if (!Number.isInteger(chunkSize) || chunkSize < 1) throw new Error('imageGrid: config.chunkSize (cards per request, sent by the page) is missing or not a positive whole number.');
 
     const askLivewire = deps.livewire ?? ((name, payload) => window.Livewire.dispatch(name, payload));
 
@@ -33,8 +40,13 @@ export default (config, deps = {}) => {
 
     let observer = null;
     let generation = 0; // each reload bumps it, so an answer to an older question is thrown away
+    // Kept here, not on `this`: Alpine writes a key the data object does not declare to the OUTERMOST x-data of the page.
+    let pagePath = null; // the path this grid was opened on
+    let ownAddress = null; // the list address this grid shows (see placeAddress)
+    let onPop = null; // this grid's answer to a popstate (window.__gridPopHandler)
+    let leaving = null; // saves the place when the page is left
 
-    return {
+    const list = {
         params: { ...config.params },
         config_details: config.details !== false,
         ids: [],
@@ -43,48 +55,41 @@ export default (config, deps = {}) => {
         cards: [],
         consumed: 0, // how many of the ids have been asked for; cards can be fewer when the server no longer shows one
         listReady: false,
-        scrollBeforeSingle: null, // where the page was scrolled when Single view opened; closing puts it back
-        singleChrome: true, // the bars of Single view are shown (a tap on the picture hides them, like a zoom)
-        single: null, // index in `ids` of the image open in Single view, or null
-        singlePushed: false, // did opening Single view add a history entry (so closing it can go back)?
         loading: false,
         error: '',
-        selectMode: config.alwaysSelect === true, // Recently deleted: a card is always a tick box
-        selected: {},
-        selectedCount: 0,
 
         init() {
             takeScrollControl();
             if (this.applySnapshot()) this.refreshQuietly(); else this.loadList({ restore: true });
-            this.pagePath = where().pathname;
-            this.ownAddress = addressNow();
+            pagePath = where().pathname;
+            ownAddress = addressNow();
             // Back/Forward between the entries of THIS page (the list and its ?image= entries) is ours: Livewire must not swap in
             // its saved copy of the page, which would reload the grid and lose the scroll. Entries of other pages stay Livewire's.
             // app.js owns the one popstate listener (registered before Livewire's, so it runs first) and asks us.
-            this.onPop = () => {
+            onPop = () => {
                 // Same page AND same list (search, view): two entries of one path with different lists, such as a search and the
                 // unfiltered page opened from a link, are two pages for Livewire.
-                if (where().pathname !== this.pagePath || listAddress(where().pathname, where().search) !== this.ownAddress) return false;
+                if (where().pathname !== pagePath || listAddress(where().pathname, where().search) !== ownAddress) return false;
                 this.syncSingleFromAddress();
 
                 return true;
             };
-            window.__gridPopHandler = this.onPop;
+            window.__gridPopHandler = onPop;
             if (!this.$refs?.sentinel) return;
             observer = makeObserver(() => this.loadMore());
             observer.observe(this.$refs.sentinel);
-            this.leaving = () => this.rememberPlaceNow();
-            window.addEventListener('pagehide', this.leaving);
-            document.addEventListener('livewire:navigating', this.leaving);
+            leaving = () => this.rememberPlaceNow();
+            window.addEventListener('pagehide', leaving);
+            document.addEventListener('livewire:navigating', leaving);
         },
 
         destroy() {
             observer?.disconnect();
             giveScrollControlBack();
-            if (window.__gridPopHandler === this.onPop) window.__gridPopHandler = null;
-            if (this.leaving) {
-                window.removeEventListener('pagehide', this.leaving);
-                document.removeEventListener('livewire:navigating', this.leaving);
+            if (window.__gridPopHandler === onPop) window.__gridPopHandler = null;
+            if (leaving) {
+                window.removeEventListener('pagehide', leaving);
+                document.removeEventListener('livewire:navigating', leaving);
             }
         },
 
@@ -133,7 +138,7 @@ export default (config, deps = {}) => {
             } finally {
                 if (mine === generation) {
                     this.loading = false;
-                    this.ownAddress = addressNow();
+                    ownAddress = addressNow();
                     this.watchAgain();
                 }
             }
@@ -224,178 +229,19 @@ export default (config, deps = {}) => {
             observer.observe(this.$refs.sentinel);
         },
 
-        /** A new search, filter or view: the page tells us (event grid-reload) and the list is asked for again. */
-        reload(params = null, { keepExtent = false, clearSelection = false } = {}) {
+        /**
+         * The page tells us (event grid-reload, `detail` = the event's detail) and the list is asked for again.
+         * detail = { params?: a new search, filter or view (else the grid's own), keepExtent?: draw as many cards as before, clearSelection? }
+         */
+        reload(detail = null) {
+            const { params = null, keepExtent = false, clearSelection = false } = detail ?? {};
             if (params) this.params = { ...this.params, ...params };
             if (clearSelection) this.clearSelection();
-            this.loadList({ keepExtent });
+            this.loadList({ keepExtent: !!keepExtent });
         },
 
         thumbnailUrl(uuid) {
             return config.thumbnailUrl + uuid;
-        },
-
-        // ---------- Single view (one image at a time, over the grid) ----------
-
-        fullImageUrl(uuid) {
-            return config.imageUrl + uuid;
-        },
-
-        /** A modal (Details, ...) is open on top of Single view. */
-        modalIsOpen() {
-            return [...document.querySelectorAll('[x-data="LivewireUIModal()"]')].some((el) => el.style.display !== 'none');
-        },
-
-        /** Arrow keys step and Escape closes, unless the person is typing or a modal is open on top. */
-        onKey(event, action) {
-            if (this.single === null || this.modalIsOpen()) return;
-            if (/^(input|textarea|select)$/i.test(event.target?.tagName ?? '') || event.target?.isContentEditable) return;
-            if (action === 'close') this.closeSingle(); else this.step(action === 'next' ? 1 : -1);
-        },
-
-        singleUuid() {
-            return this.single === null ? null : this.ids[this.single] ?? null;
-        },
-
-        /** Opens Single view at `index` and puts ?image=<uuid> in the address, so Back closes it. */
-        openSingle(index) {
-            if (index < 0 || index >= this.ids.length) return;
-            const first = this.single === null;
-            if (first) {
-                this.singleChrome = true;
-                this.scrollBeforeSingle = scroll.get();
-            }
-            this.single = index;
-            this.afterSingleMoved(first ? 'push' : 'replace');
-        },
-
-        /** The Single button of the toolbar: starts at the first card on the screen. */
-        openFirstVisible() {
-            const cards = [...(this.$root?.querySelectorAll?.('[data-grid-index]') ?? [])];
-            const first = cards.length ? Number(cards[firstVisibleIndex(cards.map((el) => el.getBoundingClientRect().bottom))].dataset.gridIndex) : 0;
-            this.openSingle(first);
-        },
-
-        step(delta) {
-            if (this.single === null) return;
-            const next = stepIndex(this.single, delta, this.ids.length);
-            if (next === null || next === this.single) return;
-            this.single = next;
-            this.afterSingleMoved('replace');
-        },
-
-        /** Closing: when opening added a history entry, go back (the address then loses ?image= by itself). */
-        closeSingle() {
-            if (this.single === null) return;
-            this.single = null;
-            this.leaveSingleAddress();
-            this.restoreScrollAfterSingle();
-        },
-
-        restoreScrollAfterSingle() {
-            if (this.scrollBeforeSingle === null) return;
-            const y = this.scrollBeforeSingle;
-            this.scrollBeforeSingle = null;
-            this.$nextTick?.(() => scroll.set(y));
-        },
-
-        leaveSingleAddress() {
-            if (this.singlePushed) {
-                this.singlePushed = false;
-                history_().back();
-            } else if (imageFromSearch(where().search)) {
-                history_().replaceState(history_().state, '', withImage(where().pathname, where().search, null));
-            }
-        },
-
-        afterSingleMoved(mode) {
-            const address = withImage(where().pathname, where().search, this.singleUuid());
-            if (mode === 'push') {
-                history_().pushState(history_().state, '', address);
-                this.singlePushed = true;
-            } else {
-                history_().replaceState(history_().state, '', address);
-            }
-            // The next and the previous picture are fetched ahead, so a step shows at once.
-            [this.ids[this.single + 1], this.ids[this.single - 1]].filter(Boolean).forEach((uuid) => preload(uuid));
-        },
-
-        /** The address says which image is open (page loaded with ?image=, or Back/Forward): make Single view agree. */
-        syncSingleFromAddress() {
-            if (!this.listReady) return;
-            const uuid = imageFromSearch(where().search);
-            if (!uuid) {
-                const wasOpen = this.single !== null;
-                this.single = null;
-                this.singlePushed = false;
-                if (wasOpen) this.restoreScrollAfterSingle();
-
-                return;
-            }
-            const index = this.ids.indexOf(uuid);
-            if (index === -1) {
-                // Not in this list (deleted, or another search): drop the parameter and stay on the grid.
-                this.single = null;
-                history_().replaceState(history_().state, '', withImage(where().pathname, where().search, null));
-
-                return;
-            }
-            this.single = index;
-        },
-
-        // ---------- selection ----------
-
-        toggleSelectMode() {
-            if (config.alwaysSelect === true) return;
-            this.selectMode = !this.selectMode;
-            if (!this.selectMode) this.clearSelection();
-        },
-        toggleSelected(uuid) {
-            if (this.selected[uuid]) {
-                delete this.selected[uuid];
-                this.selectedCount--;
-            } else {
-                this.selected[uuid] = true;
-                this.selectedCount++;
-            }
-        },
-        // The pickers answer with the chosen entry; an empty answer from the category picker means "None". The server checks every id again.
-        applyCategory(selection) {
-            if (this.selectedCount === 0) return;
-            this.$wire.setCategoryOfSelected(this.selectedUuids(), selection && selection.id ? Number(selection.id) : null);
-        },
-        applyAlbum(selection) {
-            if (this.selectedCount === 0 || !selection || !selection.id) return;
-            this.$wire.addSelectedToFolder(this.selectedUuids(), Number(selection.id));
-        },
-        deleteSelected() {
-            const count = this.selectedCount;
-            if (count === 0) return;
-            if (!(deps.confirm ?? ((text) => window.confirm(text)))(`Delete ${count} ${count === 1 ? 'image' : 'images'}? Only your own images are deleted. They stay in Recently deleted for a day.`)) return;
-            this.$wire.deleteSelected(this.selectedUuids());
-        },
-
-        /** Every image of the whole list (not only the drawn ones), as the plan says. */
-        selectAllMatching() {
-            this.selected = Object.fromEntries(this.ids.map((id) => [id, true]));
-            this.selectedCount = this.ids.length;
-        },
-        clearSelection() {
-            this.selected = {};
-            this.selectedCount = 0;
-        },
-        allSelected() {
-            return this.ids.length > 0 && this.selectedCount === this.ids.length;
-        },
-        selectedUuids() {
-            return Object.keys(this.selected);
-        },
-        /** After a new list, ticks on images that are no longer in it are dropped. */
-        pruneSelection() {
-            const inList = new Set(this.ids);
-            const kept = this.selectedUuids().filter((id) => inList.has(id));
-            this.selected = Object.fromEntries(kept.map((id) => [id, true]));
-            this.selectedCount = kept.length;
         },
 
         // ---------- opening a card, remembering the place ----------
@@ -422,9 +268,9 @@ export default (config, deps = {}) => {
          * the other page's address and wipe that page's place).
          */
         placeAddress() {
-            if (where().pathname === this.pagePath || !this.ownAddress) this.ownAddress = addressNow();
+            if (where().pathname === pagePath || !ownAddress) ownAddress = addressNow();
 
-            return this.ownAddress;
+            return ownAddress;
         },
 
         rememberPlaceNow() {
@@ -455,4 +301,17 @@ export default (config, deps = {}) => {
             });
         },
     };
+
+    return {
+        list,
+        selection: gridSelection({ alwaysSelect: config.alwaysSelect === true, confirm: deps.confirm ?? ((text) => window.confirm(text)) }),
+        single: gridSingleView({ imageUrl: config.imageUrl, scroll, preload, where, history: history_ }),
+    };
+}
+
+/** The Alpine data of an endless grid page: x-data="imageGrid({...})". */
+export default (config, deps = {}) => {
+    const { list, selection, single } = gridParts(config, deps);
+
+    return { ...list, ...selection, ...single };
 };

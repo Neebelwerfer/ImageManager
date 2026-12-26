@@ -110,11 +110,22 @@ class FolderPagesTest extends TestCase
         $page = $this->folderPage($this->owner, $this->y2025);
 
         $this->actingAs($this->owner)->get(route('collection.type.show', ['albums', $this->holiday->id]))->assertOk()
-            ->assertSeeInOrder(['data-testid="breadcrumb"', 'Folders', 'Family', '2025', 'data-testid="breadcrumb-current"', 'Holiday'], false);
+            ->assertSeeInOrder(['data-testid="breadcrumb"', 'Family', '2025', 'data-testid="breadcrumb-current"', 'Holiday'], false);
+        $this->assertStringNotContainsString('href="' . route('collection.album') . '"', $this->breadcrumbHtml($this->holiday), 'the breadcrumb starts at the root folder, not at Folders');
+        $this->assertStringNotContainsString('/', trim(strip_tags($this->breadcrumbHtml($this->family))), 'a root folder has nothing before it');
         $this->assertSame([], $this->listed($page), '2025 holds no image itself');
         $this->assertSame([$inFamily->uuid], $this->listed($this->folderPage($this->owner, $this->family)));
         $this->assertSame([$inHoliday->uuid], $this->listed($this->folderPage($this->owner, $this->holiday)));
         $this->assertSame(['Family'], collect($page->instance()->breadcrumb)->pluck('name')->all());
+    }
+
+    /** The HTML of the breadcrumb bar of a folder page. */
+    private function breadcrumbHtml(Album $folder): string
+    {
+        $html = $this->actingAs($this->owner)->get(route('collection.type.show', ['albums', $folder->id]))->getContent();
+        $start = strpos($html, '>', strpos($html, 'data-testid="breadcrumb"')) + 1; // inside the bar, after its opening tag
+
+        return substr($html, $start, strpos($html, '</nav>', $start) - $start);
     }
 
     public function test_a_sharee_reads_every_folder_of_the_tree_and_a_stranger_gets_404(): void
@@ -134,23 +145,23 @@ class FolderPagesTest extends TestCase
         $sibling = $this->service->createSubfolder($this->owner, $this->family, 'Beach trips');
         $this->taggedImage('mountain', $sibling);
 
-        $page = $this->folderPage($this->owner, $this->family)->set('tags', 'bea');
+        $page = $this->folderPage($this->owner, $this->family)->set('tags', 'bea')->call('filter');
 
         $this->assertEqualsCanonicalizing([$below->uuid, $same->uuid], $this->listed($page), 'this folder and everything below, not the other tree, not other tags');
 
-        $deep = $this->folderPage($this->owner, $this->family)->set('tags', 'holi');
+        $deep = $this->folderPage($this->owner, $this->family)->set('tags', 'holi')->call('filter');
         $this->assertSame([], $this->listed($deep), 'no image carries that tag');
 
-        $this->assertSame([$below->uuid], $this->listed($this->folderPage($this->owner, $this->y2025)->set('tags', 'bea')), 'a search from 2025 sees only below 2025');
+        $this->assertSame([$below->uuid], $this->listed($this->folderPage($this->owner, $this->y2025)->set('tags', 'bea')->call('filter')), 'a search from 2025 sees only below 2025');
     }
 
     public function test_clearing_the_search_returns_to_the_folders_own_images(): void
     {
         $this->taggedImage('beach', $this->holiday);
 
-        $page = $this->folderPage($this->owner, $this->family)->set('tags', 'bea');
+        $page = $this->folderPage($this->owner, $this->family)->set('tags', 'bea')->call('filter');
         $this->assertCount(1, $this->listed($page));
-        $page->set('tags', '');
+        $page->set('tags', '')->call('filter');
 
         $this->assertCount(0, $this->listed($page));
     }
@@ -301,12 +312,55 @@ class FolderPagesTest extends TestCase
         $this->assertSame(['source' => 'category', 'id' => $category->id, 'tags' => ''], $page->viewData('gridConfig')['params']);
     }
 
+    public function test_text_typed_but_not_submitted_never_changes_what_the_grid_is_given(): void
+    {
+        // The search box travels with every request (a bulk action, a refresh). If the config attribute changed with it,
+        // Alpine would build a new grid and the ticks and the scroll extent would be lost.
+        $page = $this->folderPage($this->owner, $this->family);
+        $first = $page->viewData('gridConfig')['params'];
+
+        $page->set('tags', 'typed')->call('$refresh');
+        $this->assertSame($first, $page->viewData('gridConfig')['params']);
+
+        $page->call('filter');
+        $this->assertSame('typed', $page->viewData('gridConfig')['params']['tags'], 'Search applies it');
+    }
+
     public function test_a_search_or_a_change_makes_the_grid_reload(): void
     {
         $page = $this->folderPage($this->owner, $this->family)->set('tags', ' beach ')->call('filter');
 
         $page->assertDispatched('grid-reload', params: ['source' => 'album', 'id' => $this->family->id, 'tags' => 'beach', 'view' => 'folder'], clearSelection: true);
         $page->dispatch('imageDeleted', uuid: 'x')->assertDispatched('grid-reload', keepExtent: true);
+    }
+
+    /**
+     * M11: after a change (bulk action, delete, folder change) every grid page reloads with the grid's OWN params. The page's
+     * params would carry search text that was typed but not submitted, and the list would quietly turn into that search.
+     */
+    public function test_after_a_change_every_grid_page_reloads_with_the_grids_own_params(): void
+    {
+        $image = $this->taggedImage('beach', $this->family);
+        $category = \App\Models\ImageCategory::factory()->create(['owner_id' => $this->owner->id]);
+        $ownParams = fn (string $event, array $params) => !array_key_exists('params', $params) && $params['keepExtent'] === true && $params['clearSelection'] === true;
+
+        $folder = $this->folderPage($this->owner, $this->family)->set('tags', 'typed but not searched');
+        $folder->call('setCategoryOfSelected', [$image->uuid], $category->id)->assertDispatched('grid-reload', $ownParams);
+        $folder->dispatch('imageDeleted', uuid: $image->uuid)->assertDispatched('grid-reload', $ownParams);
+        $folder->dispatch('folderChanged')->assertDispatched('grid-reload', $ownParams);
+
+        Livewire::actingAs($this->owner)->test(FolderPage::class, ['collectionType' => 'categories', 'collectionID' => $category->id])
+            ->set('tags', 'typed')->call('setCategoryOfSelected', [$image->uuid], null)->assertDispatched('grid-reload', $ownParams);
+
+        Livewire::actingAs($this->owner)->test(\App\Livewire\Collection\Images::class)
+            ->set('tags', 'typed')->call('addSelectedToFolder', [$image->uuid], $this->y2025->id)->assertDispatched('grid-reload', $ownParams);
+
+        $image->delete();
+        Livewire::actingAs($this->owner)->test(\App\Livewire\Collection\Deleted::class)
+            ->call('restore', [$image->uuid])->assertDispatched('grid-reload', $ownParams);
+
+        // A submitted search is a new list: that one does send the page's params.
+        $folder->call('filter')->assertDispatched('grid-reload', fn (string $event, array $params) => $params['params']['tags'] === 'typed but not searched');
     }
     public function test_back_goes_to_the_parent_folder_and_from_a_root_to_the_folders_page(): void
     {
