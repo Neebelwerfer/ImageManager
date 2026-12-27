@@ -4,10 +4,7 @@ namespace App\Http\Controllers;
 
 use App\Models\Image;
 use App\Services\DeletedImageService;
-use Exception;
 use Illuminate\Support\Facades\Auth;
-use Illuminate\Support\Facades\Cache;
-use Illuminate\Support\Facades\Crypt;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Str;
 use Symfony\Component\HttpFoundation\Response;
@@ -17,10 +14,8 @@ class ImageController extends Controller
     /** How long a browser may keep a thumbnail without asking again (one day). */
     private const THUMBNAIL_BROWSER_CACHE_SECONDS = 86400;
 
-    /** How long the server keeps a decrypted thumbnail, so scrolling a grid does not decrypt the same file again. */
-    private const THUMBNAIL_SERVER_CACHE_SECONDS = 3600;
-
-    private const WEBP_HEADERS = ['Content-Type' => 'image/webp;base64'];
+    /** The stored scaled copy and thumbnail are webp (made by the browser); the paths have no extension, so the type is set here. */
+    private const WEBP_HEADERS = ['Content-Type' => 'image/webp', 'X-Content-Type-Options' => 'nosniff'];
 
     public function __construct(private readonly DeletedImageService $deletedImages)
     {
@@ -38,7 +33,7 @@ class ImageController extends Controller
             abort(404);
         }
 
-        return $this->serveEncrypted($image->getImagePath(), self::WEBP_HEADERS);
+        return $this->serveStored($image->getImagePath(), self::WEBP_HEADERS);
     }
 
     public function getThumbnail(string $uuid)
@@ -53,11 +48,10 @@ class ImageController extends Controller
             abort(404);
         }
 
-        // A thumbnail never changes for its uuid, so the browser may keep it: scrolling back must not decrypt it again.
-        return $this->serveEncrypted(
+        // A thumbnail never changes for its uuid, so the browser may keep it: scrolling back must not ask again.
+        return $this->serveStored(
             $image->getThumbnailPath(),
             self::WEBP_HEADERS + ['Cache-Control' => 'private, max-age=' . self::THUMBNAIL_BROWSER_CACHE_SECONDS, 'Vary' => 'Cookie'],
-            cacheKey: 'thumbnail-' . $image->uuid,
         );
     }
 
@@ -74,30 +68,20 @@ class ImageController extends Controller
             abort(404);
         }
 
-        return $this->serveEncrypted($image->getThumbnailPath(), self::WEBP_HEADERS);
+        return $this->serveStored($image->getThumbnailPath(), self::WEBP_HEADERS);
     }
 
     /**
-     * The decrypted bytes of one stored file, read through the same disk that wrote it. A missing or unreadable file is
-     * an empty 404 (it says nothing about why). With a cache key the decrypted bytes are kept on the server for a while.
+     * One stored file, streamed from the disk that wrote it (never read whole into memory). A missing file is an empty
+     * 404 (it says nothing about why). Rights were checked by the caller before this is reached.
      */
-    private function serveEncrypted(string $path, array $headers, ?string $cacheKey = null): Response
+    private function serveStored(string $path, array $headers): Response
     {
-        $readDecrypted = function () use ($path): ?string {
-            $encrypted = Storage::disk('local')->get($path);
-
-            return $encrypted === null ? null : Crypt::decryptString($encrypted);
-        };
-
-        try {
-            $bytes = $cacheKey === null ? $readDecrypted() : Cache::remember($cacheKey, self::THUMBNAIL_SERVER_CACHE_SECONDS, $readDecrypted);
-        } catch (Exception) {
-            $bytes = null;
-        }
-        if ($bytes === null) {
+        $disk = Storage::disk('local');
+        if (!$disk->exists($path)) {
             return response()->noContent(404);
         }
 
-        return response()->make($bytes, 200, $headers);
+        return $disk->response($path, null, $headers);
     }
 }

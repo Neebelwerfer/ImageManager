@@ -4,6 +4,7 @@ namespace App\Http\Controllers;
 
 use App\Models\ImageCategory;
 use App\Services\ImageListService;
+use App\Support\ImageSort;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Validation\Rule;
@@ -25,11 +26,13 @@ class ImageGridController extends Controller
         $input = $this->validated($request);
         $user = $request->user();
         $search = (string) ($input['tags'] ?? ''); // the URL parameter is still called tags
+        $sort = $input['sort'] ?? ImageSort::DEFAULT_SORT;
+        $dir = $input['dir'] ?? ImageSort::DEFAULT_DIRECTION;
 
         $query = match ($input['source']) {
-            'images' => $this->lists->forImagesPage($user, $search, (bool) ($input['unsorted'] ?? false), (bool) ($input['shared'] ?? false)),
-            'category' => $this->lists->forCategory($user, (int) $input['id'], $search),
-            'album' => $this->lists->forFolder($user, (int) $input['id'], ImageListService::includesSubfolders((string) ($input['view'] ?? ''), $search), $search),
+            'images' => $this->lists->forImagesPage($user, $search, (bool) ($input['unsorted'] ?? false), (bool) ($input['shared'] ?? false), $sort, $dir),
+            'category' => $this->lists->forCategory($user, (int) $input['id'], $search, $sort, $dir),
+            'album' => $this->lists->forFolder($user, (int) $input['id'], ImageListService::includesSubfolders((string) ($input['view'] ?? ''), $search), $search, $sort, $dir),
             'deleted' => $this->lists->forDeleted($user),
         };
 
@@ -66,6 +69,8 @@ class ImageGridController extends Controller
             'unsorted' => ['nullable', 'boolean'],
             'shared' => ['nullable', 'boolean'],
             'view' => ['nullable', Rule::in([ImageListService::VIEW_FOLDER, ImageListService::VIEW_ALL])],
+            'sort' => ['nullable', Rule::in(ImageSort::SORTS)],
+            'dir' => ['nullable', Rule::in(ImageSort::DIRECTIONS)],
         ]);
     }
 

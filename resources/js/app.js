@@ -1,6 +1,7 @@
 import load from './darkmode';
 import { Livewire, Alpine } from '../../vendor/livewire/livewire/dist/livewire.esm';
 import subfolderView from './Images/SubfolderView';
+import sortChoice from './Images/SortChoice';
 import imageGrid from './Images/ImageGrid';
 import { watchNavigation } from './Images/NavigationRule';
 import { watchHeader } from './Images/StickyHeader';
@@ -23,6 +24,7 @@ Livewire.on('reloadPage', () => {
 document.addEventListener('livewire:init', () => {
     Alpine.store('modalManagement', ModalManagement);
     Alpine.data('subfolderView', subfolderView);
+    Alpine.data('sortChoice', sortChoice);
     Alpine.data('imageGrid', imageGrid);
     Alpine.data('swipeNav', swipeNav);
     Alpine.data('folderPicker', folderPicker);

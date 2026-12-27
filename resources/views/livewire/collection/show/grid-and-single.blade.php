@@ -68,6 +68,7 @@
                                     <x-tool-button class="md:hidden" data-testid="phone-folders" wire:click="$dispatch('openModal', {component: 'modal.album.folder-browser', arguments: {folderId: {{ $collectionID }}}})">Select Folder</x-tool-button>
                                 @endif
                                 <x-grid.selection-bar />
+                                <x-grid.sort-control :sort="$sort" :dir="$dir" />
                                 <x-tool-button x-on:click="openFirstVisible()" x-show="listReady && ids.length > 0" x-cloak data-testid="open-single">Single View</x-tool-button>
                                 <span class="ml-auto text-sm opacity-80" data-testid="grid-total" x-show="listReady" x-cloak x-text="total + (total === 1 ? ' image' : ' images')"></span>
                             </form>

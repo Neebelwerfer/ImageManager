@@ -67,7 +67,7 @@ END: summary "10 uploaded, 1 failed, 2 duplicates skipped", link to Images
 - Not checked: that the scaled copy really comes from the original (accepted: only the owner sees it).
 
 ## Stored result (as today, plus two columns)
-`images` row (uuid, owner, width, height, format, `image_hash` from the thumbnail, new nullable `original_sha256`), `images/a/b/c/d/<sha1(uuid)>` (scaled webp), `.thumbnail` sibling (now the browser's thumbnail), `originalImages/...` (original bytes), all encrypted with `Crypt`. A migration makes `image_hash` nullable and clears the old values (made by another function from full-size originals).
+`images` row (uuid, owner, width, height, format, `image_hash` from the thumbnail, new nullable `original_sha256`), `images/a/b/c/d/<sha1(uuid)>` (scaled webp), `.thumbnail` sibling (now the browser's thumbnail), `originalImages/...` (original bytes), (M14: plain files since; they were encrypted with `Crypt` when this note was written). A migration makes `image_hash` nullable and clears the old values (made by another function from full-size originals).
 
 ## Kept, changed, removed
 

@@ -77,6 +77,48 @@ trait MakesPhotos
         return strlen($bytes) >= $sizeBytes ? $bytes : $bytes . str_repeat("\0", $sizeBytes - strlen($bytes));
     }
 
+    /** The EXIF TIFF block that holds this exact text as a date tag (also junk, for the edge cases). */
+    private function exifTiffWithDateText(string $dateText, string $tag = 'DateTimeOriginal'): string
+    {
+        $tagNumber = $tag === 'DateTimeDigitized' ? 0x9004 : 0x9003;
+        $text = $dateText . "\x00";
+        $exifIfdOffset = 26;
+        $textOffset = $exifIfdOffset + 2 + 12 + 4;
+
+        return "II*\x00\x08\x00\x00\x00"
+            . pack('v', 1) . pack('vvVV', 0x8769, 4, 1, $exifIfdOffset) . pack('V', 0) // IFD0: pointer to the Exif IFD
+            . pack('v', 1) . pack('vvVV', $tagNumber, 2, strlen($text), $textOffset) . pack('V', 0) // Exif IFD: the date text
+            . $text;
+    }
+
+    /** A JPEG whose EXIF holds this exact text as its DateTimeOriginal (also junk, for the edge cases). */
+    protected function withExifDateText(string $jpegBytes, string $dateText, string $tag = 'DateTimeOriginal'): string
+    {
+        $segment = "Exif\x00\x00" . $this->exifTiffWithDateText($dateText, $tag);
+
+        return substr($jpegBytes, 0, 2) . "\xFF\xE1" . pack('n', strlen($segment) + 2) . $segment . substr($jpegBytes, 2);
+    }
+
+    /** A WebP with an EXIF chunk after the picture data (the RIFF size is corrected). */
+    protected function webpWithExifDateText(string $webpBytes, string $dateText): string
+    {
+        $tiff = $this->exifTiffWithDateText($dateText);
+        $chunk = 'EXIF' . pack('V', strlen($tiff)) . $tiff . (strlen($tiff) % 2 === 1 ? "\x00" : '');
+        $bytes = $webpBytes . $chunk;
+
+        return substr($bytes, 0, 4) . pack('V', strlen($bytes) - 8) . substr($bytes, 8);
+    }
+
+    /** A PNG with an eXIf chunk before the end marker. */
+    protected function pngWithExifDateText(string $pngBytes, string $dateText): string
+    {
+        $tiff = $this->exifTiffWithDateText($dateText);
+        $chunk = pack('N', strlen($tiff)) . 'eXIf' . $tiff . pack('N', crc32('eXIf' . $tiff));
+        $iend = strlen($pngBytes) - 12;
+
+        return substr($pngBytes, 0, $iend) . $chunk . substr($pngBytes, $iend);
+    }
+
     /** A JPEG with an EXIF orientation tag (6 = the phone held upright, stored sideways). */
     protected function withExifOrientation(string $jpegBytes, int $orientation): string
     {

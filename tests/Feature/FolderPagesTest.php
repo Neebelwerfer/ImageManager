@@ -314,7 +314,7 @@ class FolderPagesTest extends TestCase
 
         $page->assertSeeHtml('data-grid-header')->assertSeeHtml('data-testid="grid-sentinel"')->assertSeeHtml('data-testid="single-view"')
             ->assertDontSeeHtml('data-testid="pagination"');
-        $this->assertSame(['source' => 'album', 'id' => $this->family->id, 'tags' => '', 'view' => 'folder'], $page->viewData('gridConfig')['params']);
+        $this->assertSame(['source' => 'album', 'id' => $this->family->id, 'tags' => '', 'view' => 'folder', 'sort' => 'taken', 'dir' => 'desc'], $page->viewData('gridConfig')['params']);
         $this->assertCount(21, $this->listed($page), 'all 21 are in the list; the browser draws them in chunks');
     }
 
@@ -323,7 +323,7 @@ class FolderPagesTest extends TestCase
         $category = \App\Models\ImageCategory::factory()->create(['owner_id' => $this->owner->id]);
         $page = Livewire::actingAs($this->owner)->test(FolderPage::class, ['collectionType' => 'categories', 'collectionID' => $category->id]);
 
-        $this->assertSame(['source' => 'category', 'id' => $category->id, 'tags' => ''], $page->viewData('gridConfig')['params']);
+        $this->assertSame(['source' => 'category', 'id' => $category->id, 'tags' => '', 'sort' => 'taken', 'dir' => 'desc'], $page->viewData('gridConfig')['params']);
     }
 
     public function test_text_typed_but_not_submitted_never_changes_what_the_grid_is_given(): void
@@ -344,7 +344,7 @@ class FolderPagesTest extends TestCase
     {
         $page = $this->folderPage($this->owner, $this->family)->set('tags', ' beach ')->call('filter');
 
-        $page->assertDispatched('grid-reload', params: ['source' => 'album', 'id' => $this->family->id, 'tags' => 'beach', 'view' => 'folder'], clearSelection: true);
+        $page->assertDispatched('grid-reload', params: ['source' => 'album', 'id' => $this->family->id, 'tags' => 'beach', 'view' => 'folder', 'sort' => 'taken', 'dir' => 'desc'], clearSelection: true);
         $page->dispatch('imageDeleted', uuid: 'x')->assertDispatched('grid-reload', keepExtent: true);
     }
 

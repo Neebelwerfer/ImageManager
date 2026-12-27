@@ -169,7 +169,7 @@ class SubfolderViewTest extends TestCase
     {
         $page = $this->page($this->owner, $this->family, 'all')->call('setSubfolderView', 'folder');
 
-        $page->assertDispatched('grid-reload', params: ['source' => 'album', 'id' => $this->family->id, 'tags' => '', 'view' => 'folder'], clearSelection: true);
+        $page->assertDispatched('grid-reload', params: ['source' => 'album', 'id' => $this->family->id, 'tags' => '', 'view' => 'folder', 'sort' => 'taken', 'dir' => 'desc'], clearSelection: true);
     }
 
     public function test_search_always_covers_the_whole_tree_in_both_views_with_labels_and_without_cards(): void
@@ -275,8 +275,8 @@ class SubfolderViewTest extends TestCase
         $images = collect(range(1, 5))->map(fn () => $this->image($this->family));
         // Two share a time (ties go by id), the others are out of insertion order.
         $times = ['2026-01-03 10:00:00', '2026-01-01 10:00:00', '2026-01-02 10:00:00', '2026-01-02 10:00:00', '2026-01-04 10:00:00'];
-        $images->each(fn ($image, $i) => $image->forceFill(['created_at' => $times[$i]])->saveQuietly());
-        $expected = Image::whereIn('uuid', $images->pluck('uuid'))->orderByDesc('created_at')->orderByDesc('uuid')->pluck('uuid')->all();
+        $images->each(fn ($image, $i) => $image->forceFill(['created_at' => $times[$i], 'taken_at' => $times[$i]])->saveQuietly());
+        $expected = Image::whereIn('uuid', $images->pluck('uuid'))->orderByDesc('taken_at')->orderByDesc('uuid')->pluck('uuid')->all();
 
         $this->assertSame($expected, $this->uuids($this->page($this->owner, $this->family)));
         $this->assertSame($expected, $this->uuids($this->page($this->owner, $this->family, 'all')));

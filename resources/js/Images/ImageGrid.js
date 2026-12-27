@@ -13,7 +13,7 @@ import { LOAD_AHEAD_PX, buildQuery, countToShow, firstVisibleIndex, forgetPlace,
 let gridPagesShown = 0;
 
 /**
- * config = { listUrl, cardsUrl, params: { source, id?, tags?, view?, unsorted?, shared? }, thumbnailUrl: '/thumbnail/',
+ * config = { listUrl, cardsUrl, params: { source, id?, tags?, view?, unsorted?, shared?, sort?, dir? }, thumbnailUrl: '/thumbnail/',
  *            imageUrl: '/images/' (the full-size picture), chunkSize (cards per request, from the server; required), userId? (whose snapshot may be shown), details?: false hides the round "i", alwaysSelect?: true makes every click a tick }
  * deps are for tests: fetch, storage, window-like (location, setTimeout), observer factory.
  * Returns the three parts separately (for the test that their names do not overlap); the page uses the default export.

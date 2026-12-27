@@ -68,6 +68,13 @@ return [
     'timezone' => env('APP_TIMEZONE', 'UTC'),
 
     /*
+    | M14: the zone the Pi stands in. Used only to turn the time an image was added (stored in UTC) into local time, so it
+    | lines up with camera clock times in the date-taken order. The app itself stays in UTC.
+    */
+    // A value that is not a zone name (the operating system also accepts forms like ":/etc/localtime") would break every upload.
+    'local_timezone' => in_array(env('TZ'), \DateTimeZone::listIdentifiers(), true) ? env('TZ') : 'Europe/Copenhagen',
+
+    /*
     |--------------------------------------------------------------------------
     | Application Locale Configuration
     |--------------------------------------------------------------------------

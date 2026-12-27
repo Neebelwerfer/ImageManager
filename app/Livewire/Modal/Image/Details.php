@@ -132,12 +132,12 @@ class Details extends ModalComponent
         $this->redirect(route('image.show', $this->image->uuid));
     }
 
-    /** My rating, the average and how many people rated (see RatingService::summary). Anyone who can see the image may rate it. */
+    /** My rating (null = not rated). Anyone who can see the image may rate it. */
     #[Computed()]
-    public function rating(): array
+    public function myRating(): ?int
     {
-        // Someone removed from the folder while the modal is open gets the empty shape (the service checks access).
-        return app(RatingService::class)->summary(Auth::user(), $this->image);
+        // Someone removed from the folder while the modal is open gets nothing (the service checks access).
+        return app(RatingService::class)->mine(Auth::user(), $this->image);
     }
 
     /** A star was clicked: it sets that rating, and the star that is already mine clears it. */
@@ -152,7 +152,7 @@ class Details extends ModalComponent
         } else {
             $ratings->set(Auth::user(), $this->image, $stars);
         }
-        unset($this->rating);
+        unset($this->myRating);
     }
 
     #[Computed()]

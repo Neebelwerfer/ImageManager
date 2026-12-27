@@ -10,7 +10,6 @@ use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\BelongsToMany;
 use Illuminate\Database\Eloquent\SoftDeletes;
-use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Storage;
 
@@ -25,6 +24,19 @@ class Image extends Model
     protected $fillable = [
         'category_id',
     ];
+
+    /** How `taken_at_source` says where `taken_at` came from: the picture's EXIF date, or the time it was added (no date in the file). A later 'manual' fits. */
+    public const TAKEN_AT_FROM_EXIF = 'exif';
+    public const TAKEN_AT_FROM_ADDED = 'added';
+
+    /**
+     * `taken_at` is a clock time without a zone (the camera's, or the Pi's local time). The cast keeps it as that same text
+     * (also in JSON, where a plain `datetime` would add a false "Z"); never convert its zone.
+     */
+    protected function casts(): array
+    {
+        return ['taken_at' => 'datetime:Y-m-d H:i:s'];
+    }
 
     public $primaryKey = 'uuid';
     public $incrementing = false;
@@ -183,8 +195,6 @@ class Image extends Model
                 Storage::disk('local')->delete($image->getImagePath());
                 Storage::disk('local')->delete($image->getThumbnailPath());
                 Storage::disk('local')->delete($image->getOriginalImagePath());
-                // The thumbnail route caches the decoded picture for an hour; it must not outlive the image (or serve a reused id).
-                Cache::forget('thumbnail-' . $image->uuid);
             });
         });
     }

@@ -6,8 +6,8 @@
 #   ./restore.sh bundle.tar --yes                            (no question: for tests)
 #
 # On a brand-new machine: first put the bundle's own `env` file in place as deploy/.env (tar -xf bundle.tar env), start
-# the stack (docker compose up -d), then run this. The APP_KEY must be the same as in the bundle, or the photos stay
-# unreadable; the script refuses to go on if it is not.
+# the stack (docker compose up -d), then run this. The APP_KEY must be the same as in the bundle, or everyone is
+# logged out; the script refuses to go on if it is not. A bundle made before M14 has encrypted photos this version cannot show.
 set -euo pipefail
 source "$(dirname "${BASH_SOURCE[0]}")/lib.sh"
 
@@ -21,7 +21,7 @@ for f in MANIFEST database.sql.gz photos.tar env; do [ -f "$WORK/$f" ] || die "t
 (cd "$WORK" && grep -E '^[0-9a-f]{64} [ *]' MANIFEST | sha256sum -c --quiet) || die "the bundle is damaged (checksum mismatch)"
 
 BUNDLE_KEY="$(grep -E '^APP_KEY=' "$WORK/env" | tail -n 1 | cut -d= -f2-)"
-[ "$BUNDLE_KEY" = "$(env_value APP_KEY)" ] || die "this stack's APP_KEY differs from the bundle's: the photos would be unreadable. Use the bundle's env file as the settings file."
+[ "$BUNDLE_KEY" = "$(env_value APP_KEY)" ] || die "this stack's APP_KEY differs from the bundle's: sessions would not match. Use the bundle's env file as the settings file."
 
 log "bundle from: $(grep '^created=' "$WORK/MANIFEST" | cut -d= -f2-), $(grep '^photo_files=' "$WORK/MANIFEST" | cut -d= -f2-) photo files"
 if [ "$ASSUME_YES" != "--yes" ]; then

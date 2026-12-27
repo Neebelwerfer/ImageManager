@@ -70,4 +70,35 @@ class ImageFileAccessTest extends TestCase
     {
         $this->actingAs($this->owner)->get('/images/' . (string) \Illuminate\Support\Str::uuid())->assertNotFound();
     }
+    public function test_files_are_sent_as_the_stored_plain_bytes_with_an_explicit_type(): void
+    {
+        $stored = \Illuminate\Support\Facades\Storage::disk('local')->get($this->image->getThumbnailPath());
+        $this->assertStringStartsWith('RIFF', $stored, 'the stored file is a plain webp, not encrypted text');
+
+        foreach (['/images/' => $this->image->getImagePath(), '/thumbnail/' => $this->image->getThumbnailPath()] as $route => $path) {
+            $response = $this->actingAs($this->owner)->get($route . $this->image->uuid);
+            $response->assertOk();
+            $this->assertSame(\Illuminate\Support\Facades\Storage::disk('local')->get($path), $response->streamedContent());
+            $this->assertSame('image/webp', $response->headers->get('Content-Type'));
+            $this->assertSame('nosniff', $response->headers->get('X-Content-Type-Options'));
+        }
+    }
+
+    public function test_thumbnails_keep_their_private_browser_cache_headers(): void
+    {
+        $response = $this->actingAs($this->owner)->get('/thumbnail/' . $this->image->uuid);
+        $this->assertStringContainsString('private', $response->headers->get('Cache-Control'));
+        $this->assertStringContainsString('max-age=86400', $response->headers->get('Cache-Control'));
+        $this->assertSame('Cookie', $response->headers->get('Vary'));
+    }
+
+    public function test_nothing_in_the_web_root_leads_to_the_stored_photos(): void
+    {
+        $storedRoot = realpath(storage_path('app'));
+        foreach (new \RecursiveIteratorIterator(new \RecursiveDirectoryIterator(public_path(), \FilesystemIterator::SKIP_DOTS)) as $entry) {
+            $real = realpath($entry->getPathname());
+            $this->assertFalse($real !== false && str_starts_with($real, $storedRoot), $entry->getPathname() . ' leads into storage/app');
+        }
+        $this->assertFalse(is_link(public_path('storage')) && str_starts_with((string) realpath(public_path('storage')), $storedRoot . DIRECTORY_SEPARATOR . 'images'));
+    }
 }

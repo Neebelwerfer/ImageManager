@@ -7,12 +7,13 @@ use App\Models\Image;
 use App\Models\ImageCategory;
 use App\Models\User;
 use App\Support\Enums\DuplicateMode;
+use App\Support\ExifDate;
+use App\Support\ExifReader;
 use App\Support\UploadedImageData;
 use Illuminate\Auth\Access\AuthorizationException;
 use Illuminate\Database\Eloquent\ModelNotFoundException;
 use Illuminate\Database\UniqueConstraintViolationException;
 use Illuminate\Http\UploadedFile;
-use Illuminate\Support\Facades\Crypt;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Validation\ValidationException;
@@ -22,7 +23,7 @@ use Throwable;
 
 /**
  * Stores one browser-made image in a single transaction (plan M3, "Upload"). Nothing is staged: the image row,
- * its tags, category and albums and the three encrypted files all exist afterwards, or none of them do.
+ * its tags, category and albums and the three plain files all exist afterwards, or none of them do.
  * The browser sends no hashes; every hash is computed here from the files received.
  */
 class ImageUploadService
@@ -83,7 +84,7 @@ class ImageUploadService
                     }
                 }
 
-                [$widthPx, $heightPx, $mime] = $this->inspectOriginal($data->original);
+                [$widthPx, $heightPx, $mime, $takenAtExif] = $this->inspectOriginal($data->original);
                 $image = new Image();
                 $image->forceFill([
                     'uuid' => $data->id,
@@ -93,6 +94,9 @@ class ImageUploadService
                     'format' => explode('/', $mime)[1],
                     'image_hash' => $visualHash,
                     'original_sha256' => $originalSha256,
+                    // No readable EXIF date: the time it was added, in the Pi's local time like camera clocks.
+                    'taken_at' => $takenAtExif ?? now(config('app.local_timezone'))->format('Y-m-d H:i:s'),
+                    'taken_at_source' => $takenAtExif !== null ? Image::TAKEN_AT_FROM_EXIF : Image::TAKEN_AT_FROM_ADDED,
                 ]);
                 try {
                     $image->save();
@@ -103,7 +107,7 @@ class ImageUploadService
                 }
 
                 $this->attachMetadata($user, $image, $data);
-                $this->writeFiles($image, $data, $thumbnailBytes, $writtenPaths);
+                $this->writeFiles($image, $data, $writtenPaths);
 
                 return ['status' => 'created', 'uuid' => $image->uuid];
             });
@@ -127,19 +131,23 @@ class ImageUploadService
 
     /**
      * Width and height as the picture looks when held the right way up (phones store portraits sideways with a tag),
-     * and its type, read from the bytes.
-     * @return array{0: int, 1: int, 2: string}
+     * its type read from the bytes, and the date taken from its EXIF (null when it has none).
+     * @return array{0: int, 1: int, 2: string, 3: ?string}
      */
     private function inspectOriginal(UploadedFile $original): array
     {
         $info = getimagesize($original->getRealPath());
         [$widthPx, $heightPx, $mime] = [$info[0], $info[1], $info['mime']];
         $orientation = 1;
+        $exif = ExifReader::read($original->getRealPath(), $mime);
+        $takenAt = ExifDate::fromExif($exif);
+        // The sideways tag is only applied to JPEG here (as before M14); the browser decides how it shows other formats.
         if ($mime === 'image/jpeg') {
-            $exif = @exif_read_data($original->getRealPath());
             $orientation = (int) ($exif['Orientation'] ?? 1);
         }
-        return in_array($orientation, [5, 6, 7, 8], true) ? [$heightPx, $widthPx, $mime] : [$widthPx, $heightPx, $mime];
+        $upright = in_array($orientation, [5, 6, 7, 8], true);
+
+        return [$upright ? $heightPx : $widthPx, $upright ? $widthPx : $heightPx, $mime, $takenAt];
     }
 
     private function attachMetadata(User $user, Image $image, UploadedImageData $data): void
@@ -170,22 +178,31 @@ class ImageUploadService
         }
     }
 
-    /** Scaled copy, thumbnail, then the original (largest last), each encrypted like every stored image file. */
-    private function writeFiles(Image $image, UploadedImageData $data, string $thumbnailBytes, array &$writtenPaths): void
+    /** Scaled copy, thumbnail, then the original (largest last), stored as plain files and streamed so memory stays flat. */
+    private function writeFiles(Image $image, UploadedImageData $data, array &$writtenPaths): void
     {
         $disk = Storage::disk('local');
         $files = [
-            [$image->getImagePath(), fn () => file_get_contents($data->scaled->getRealPath())],
-            [$image->getThumbnailPath(), fn () => $thumbnailBytes],
-            [$image->getOriginalImagePath(), fn () => file_get_contents($data->original->getRealPath())],
+            [$image->getImagePath(), $data->scaled->getRealPath()],
+            [$image->getThumbnailPath(), $data->thumbnail->getRealPath()],
+            [$image->getOriginalImagePath(), $data->original->getRealPath()],
         ];
 
-        foreach ($files as [$path, $readBytes]) {
+        foreach ($files as [$path, $sourcePath]) {
             $disk->makeDirectory(dirname($path));
-            if ($disk->put($path, Crypt::encryptString($readBytes())) === false) {
+            // Noted before the write: a write that stops halfway leaves a partial file at this path, and the cleanup must remove it.
+            $writtenPaths[] = $path;
+            $source = fopen($sourcePath, 'rb');
+            try {
+                $written = $source !== false && $disk->writeStream($path, $source);
+            } finally {
+                if (is_resource($source)) {
+                    fclose($source);
+                }
+            }
+            if ($written === false) {
                 throw new RuntimeException("Could not write $path");
             }
-            $writtenPaths[] = $path;
         }
     }
 }

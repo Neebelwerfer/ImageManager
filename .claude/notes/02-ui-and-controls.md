@@ -31,7 +31,7 @@ Image: `Details` (tags, category, albums, traits, delete; since M11 step 6 tag c
 - Single viewer keys/buttons: previous/next only via buttons (no keyboard handling found in `collectionShow.js`, 10 lines).
 - Selecting: `MultiSelect.js` (36 lines) toggles `selectedImages[uuid]` bools, select all/none.
 - Image delete: soft-delete, hard-deleted by scheduler within ~10 min.
-- Image display uses `<img src="/images/{uuid}">` and `/thumbnail/{uuid}`, served by `ImageController` which decrypts on the fly (see authorisation bug in decisions.md).
+- Image display uses `<img src="/images/{uuid}">` and `/thumbnail/{uuid}`, served by `ImageController` (plain files streamed since M14) (see authorisation bug in decisions.md).
 
 ## UI weak spots worth planning around
 Livewire `Image` component names are inverted (`vertical` set when width > height). `alt="{{ $image->name }}"` (no such column). Fixed pixel sizes in several views (grid card 256x300, thumb 255x290, single 1920x1080) so it is not responsive. Footer on home shows Laravel branding/version. Several buttons exist with no behaviour (bulk add to category/album/share, `/manage` page).

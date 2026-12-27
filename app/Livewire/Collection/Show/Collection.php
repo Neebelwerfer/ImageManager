@@ -4,6 +4,7 @@ namespace App\Livewire\Collection\Show;
 
 use App\Livewire\Concerns\BulkImageActions;
 use App\Livewire\Concerns\EndlessGrid;
+use App\Livewire\Concerns\SortsImages;
 use App\Models\Album;
 use App\Services\AlbumService;
 use App\Services\ImageListService;
@@ -23,7 +24,7 @@ use Livewire\Component;
 #[Layout('layouts.collection')]
 class Collection extends Component
 {
-    use BulkImageActions, EndlessGrid;
+    use BulkImageActions, EndlessGrid, SortsImages;
 
     // What a folder page lists: only the images filed in this folder ('folder', the default) or also everything below it
     // ('all'). It decides nothing else on the page (tree, rights, folder actions). Anything but 'all' counts as 'folder'.
@@ -183,9 +184,11 @@ class Collection extends Component
     /** What the grid asks for: this folder or category, the search, and (folders) the "this folder | with subfolders" view. */
     protected function gridParams(): array
     {
-        return $this->collectionType === 'categories'
+        $params = $this->collectionType === 'categories'
             ? ['source' => 'category', 'id' => (int) $this->collectionID, 'tags' => ImageListService::cleanSearch($this->tags)]
             : ['source' => 'album', 'id' => (int) $this->collectionID, 'tags' => ImageListService::cleanSearch($this->tags), 'view' => ImageListService::cleanView($this->subfolderView)];
+
+        return $params + $this->sortParams();
     }
 
     public function render()

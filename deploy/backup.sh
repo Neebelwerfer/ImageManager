@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
-# Writes one backup bundle: the database, all photos and the settings file (.env, which holds the APP_KEY the photos are
-# encrypted with: a bundle without it cannot be opened). Weekly by the systemd timer, before every update, or by hand.
+# Writes one backup bundle: the database, all photos (plain files since M14) and the settings file (.env, with the APP_KEY
+# that keeps the login sessions valid and the database password). Weekly by the systemd timer, before every update, or by hand.
 #
 #   ./backup.sh                       -> BACKUP_DIR/imagemanager-<date>.tar  (default BACKUP_DIR: ~/imagemanager-backups)
 #   BACKUP_KEEP=4 ./backup.sh         -> how many bundles to keep (older ones are removed after a successful new one)

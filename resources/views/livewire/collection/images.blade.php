@@ -17,6 +17,7 @@
                     <div class="flex flex-row flex-wrap items-center gap-2">
                         <a href="{{ route('collection.deleted') }}" wire:navigate class="inline-flex items-center h-11 px-3 text-sm border rounded md:h-8 whitespace-nowrap bg-control text-ink border-line-strong hover:bg-control-hover" data-testid="recently-deleted-link">Recently deleted</a>
                         <x-grid.selection-bar button-label="Edit" />
+                        <x-grid.sort-control :sort="$sort" :dir="$dir" />
                         <x-tool-button x-on:click="openFirstVisible()" x-show="listReady && ids.length > 0" x-cloak data-testid="open-single">Single View</x-tool-button>
                         <span class="ml-auto text-sm opacity-80" data-testid="grid-total" x-show="listReady" x-cloak x-text="total + (total === 1 ? ' image' : ' images')"></span>
                     </div>

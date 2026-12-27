@@ -4,6 +4,7 @@ namespace App\Livewire\Collection;
 
 use App\Livewire\Concerns\BulkImageActions;
 use App\Livewire\Concerns\EndlessGrid;
+use App\Livewire\Concerns\SortsImages;
 use App\Services\ImageListService;
 use Livewire\Attributes\Layout;
 use Livewire\Attributes\Url;
@@ -12,7 +13,7 @@ use Livewire\Component;
 #[Layout('layouts.collection')]
 class Images extends Component
 {
-    use BulkImageActions, EndlessGrid;
+    use BulkImageActions, EndlessGrid, SortsImages;
 
     #[Url('tags', except:'')]
     public $tags = '';
@@ -34,7 +35,7 @@ class Images extends Component
     /** What the grid sends to the list and cards endpoints. */
     protected function gridParams(): array
     {
-        return ['source' => 'images', 'tags' => ImageListService::cleanSearch($this->tags), 'unsorted' => $this->unsorted, 'shared' => $this->includeShared];
+        return ['source' => 'images', 'tags' => ImageListService::cleanSearch($this->tags), 'unsorted' => $this->unsorted, 'shared' => $this->includeShared] + $this->sortParams();
     }
 
     public function render()

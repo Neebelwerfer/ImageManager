@@ -12,7 +12,7 @@ use Illuminate\Foundation\Testing\RefreshDatabase;
 use Livewire\Livewire;
 use Tests\TestCase;
 
-/** M6 T6.3 / V34: the stars and the average in the image Details modal. */
+/** M6 T6.3 / V34: the stars in the image Details modal (the shared average was dropped in M14). */
 class ImageDetailsRatingTest extends TestCase
 {
     use RefreshDatabase;
@@ -48,7 +48,7 @@ class ImageDetailsRatingTest extends TestCase
         return Livewire::actingAs($as)->test(Details::class, ['imageUuid' => $this->image->uuid]);
     }
 
-    public function test_unrated_shows_five_empty_stars_and_no_average(): void
+    public function test_unrated_shows_five_empty_stars(): void
     {
         $html = $this->details($this->owner)->assertSeeHtml('data-testid="rating"')->html();
 
@@ -74,15 +74,15 @@ class ImageDetailsRatingTest extends TestCase
         $this->assertSame(0, substr_count($component->html(), '★'));
     }
 
-    public function test_the_average_line_appears_only_from_two_raters_and_shows_the_count(): void
+    public function test_there_is_no_average_line_even_when_several_people_rated(): void
     {
-        $owner = $this->details($this->owner)->call('rate', 5);
-        $this->assertStringNotContainsString('Average', $owner->html());
-
+        $this->details($this->owner)->call('rate', 5);
         $this->details($this->viewer)->call('rate', 4);
 
-        $html = $this->details($this->owner)->assertSeeHtml('data-testid="rating-average"')->html();
-        $this->assertStringContainsString('Average 4.5 · 2 ratings', $html);
+        $html = $this->details($this->owner)->html();
+
+        $this->assertStringNotContainsString('Average', $html);
+        $this->assertStringNotContainsString('rating-average', $html);
     }
 
     public function test_a_viewer_can_rate_and_sees_only_their_own_stars(): void
@@ -105,16 +105,15 @@ class ImageDetailsRatingTest extends TestCase
         $this->assertSame(0, ImageRating::count());
     }
 
-    public function test_someone_who_lost_access_after_opening_no_longer_sees_the_average_or_their_stars(): void
+    public function test_someone_who_lost_access_after_opening_no_longer_sees_their_stars(): void
     {
         $this->details($this->owner)->call('rate', 5);
         $component = $this->details($this->viewer)->call('rate', 3);
-        $this->assertStringContainsString('Average 4.0 · 2 ratings', $component->html());
+        $this->assertSame(3, substr_count($component->html(), '★'));
 
         $this->folders->removeParticipant($this->owner, $this->album, $this->viewer);
         $html = $component->call('$refresh')->html();
 
-        $this->assertStringNotContainsString('Average', $html);
         $this->assertSame(0, substr_count($html, '★'), 'not even their own stars: the image is no longer theirs to see');
     }
 
@@ -131,10 +130,9 @@ class ImageDetailsRatingTest extends TestCase
         $this->details($this->owner)->call('rate', 1);
         $viewerView = $this->details($this->viewer)->call('rate', 4);
 
-        // The viewer's page: their own four stars and the average of both (2.5), but not a per-person list.
+        // The viewer's page: their own four stars, nothing of the owner's one.
         $html = $viewerView->html();
         $this->assertSame(4, substr_count($html, '★'));
-        $this->assertStringContainsString('Average 2.5 · 2 ratings', $html);
         $this->assertStringNotContainsString($this->owner->name . ' rated', $html);
         $this->assertStringNotContainsString('image_ratings', json_encode($viewerView->snapshot));
     }

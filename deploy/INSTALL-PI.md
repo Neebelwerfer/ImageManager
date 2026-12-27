@@ -6,7 +6,8 @@ What you end up with: four containers (web app, scheduler, database, cache) that
 
 Two things to understand before you start:
 
-- **`APP_KEY` is the key the photos are encrypted with.** Lose it and every photo is unreadable, even from a perfect backup. Keep a copy of `deploy/.env` in your password manager (step 3). The weekly backup bundle also contains it, but a copy elsewhere is cheap.
+- **`deploy/.env` holds the secrets of the app** (`APP_KEY` signs the login sessions, plus the database password). Photos are stored as plain files since M14, so losing the key does not lose photos, but it logs everyone out. Keep a copy of `deploy/.env` in your password manager (step 3). The weekly backup bundle also contains it, but a copy elsewhere is cheap.
+- **Photos are plain files on the card** (in the app's `storage/app`, never reachable from the web). Anyone who gets onto the Pi or takes the card can read them, so secure the Pi: log in over SSH with a key and switch password login off (`PasswordAuthentication no` in `/etc/ssh/sshd_config`), use a strong password for your account, and do not leave the default user as it was. Encrypted backups with a separate key are a later step; disk encryption (LUKS) is possible if the card could be stolen, at the price of unlocking it after every reboot.
 - **The SD card is the weak point.** Until the first backup bundle has been copied to your PC (step 12), your photos exist once, on the card.
 
 ## 1. Get the code
@@ -35,7 +36,7 @@ Save in nano with `Ctrl+O`, `Enter`, leave with `Ctrl+X`.
 
 ## 3. Keep a safe copy of the settings
 
-Copy the whole content of `deploy/.env` into your password manager (or another safe place that is **not** the Pi). It holds the key to your photos.
+Copy the whole content of `deploy/.env` into your password manager (or another safe place that is **not** the Pi). It holds the app's secrets.
 
 ## 4. Build and start
 
@@ -133,6 +134,23 @@ cd <path to the project>\deploy\pc
 ```
 *Makes a backup first, fetches the new code, builds, migrates, restarts, and waits until the app answers. If the migration fails, it stops and the old version keeps running. `--force` rebuilds even if nothing is new.*
 
+## 13b. The one-off update to M14 (plain files, date taken): start the photo library fresh
+
+M14 stores photos as plain files and orders by date taken. The old encrypted files cannot be read by the new version, so this update discards the old library: **every image, including the Recently deleted ones, and every stored file, is removed; users, folders, categories and tags stay, the folders end up empty and you upload again.** Old backup bundles are not kept for this run (their photos cannot be shown again).
+
+Before you start: `df -h` (the update's own backup needs about twice the size of the library free, on top of the bundles it keeps), and copy the newest bundle to your PC if you want the old photos kept somewhere (they stay encrypted and unreadable by the app).
+
+```bash
+cd ~/imagemanager/deploy
+docker compose exec app php artisan down
+./update.sh
+docker compose exec app php artisan images:discard-all
+docker compose exec app php artisan up
+```
+*`down` puts the app in maintenance mode (the health check still answers); `update.sh` backs up, fetches, builds and migrates (existing rows get a date taken = their upload time); `images:discard-all` shows the counts and asks you to type DISCARD; `up` opens the app again.* `update.sh` follows the branch in `UPDATE_BRANCH` (default `main`): until the merge in M8, set it to `untangle` in `deploy/.env`.
+
+Going back to the old version is only possible before the discard (`docker tag imagemanager:previous imagemanager:local`, then `docker compose up -d`); afterwards the old version would show no photos.
+
 ## 14. Restore from a bundle (if the card dies or something breaks)
 
 On a fresh Pi: do steps 1 and 4's `docker compose build`, but for step 2 use the settings file from the bundle: `tar -xf imagemanager-....tar env && cp env ~/imagemanager/deploy/.env`. Then:
@@ -141,7 +159,9 @@ On a fresh Pi: do steps 1 and 4's `docker compose build`, but for step 2 use the
 cd ~/imagemanager/deploy && docker compose up -d
 ./restore.sh /path/to/imagemanager-....tar
 ```
-*Asks you to type RESTORE, then replaces the database and photos with the bundle's. It refuses a damaged bundle and refuses if the key does not match.*
+*Asks you to type RESTORE, then replaces the database and photos with the bundle's. It refuses a damaged bundle and refuses if the key does not match (the key keeps the login sessions valid).*
+
+**A bundle made before M14 holds encrypted photos** (base64 text). This version cannot show them: restoring such a bundle gives back the database but every photo is broken. Use it only for the database, then run `php artisan images:discard-all` (see the M14 step below) and upload again.
 
 ## 15. Measure the speed (for the plan)
 

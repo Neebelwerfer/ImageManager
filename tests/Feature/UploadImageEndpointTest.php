@@ -11,7 +11,6 @@ use App\Services\DuplicateFinder;
 use App\Support\Enums\AlbumRole;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\UploadedFile;
-use Illuminate\Support\Facades\Crypt;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Str;
@@ -79,9 +78,9 @@ class UploadImageEndpointTest extends TestCase
         }
     }
 
-    private function decrypted(string $path): string
+    private function stored(string $path): string
     {
-        return Crypt::decryptString(Storage::disk('local')->get($path));
+        return Storage::disk('local')->get($path);
     }
 
     // ---------- V13: refusals create nothing ----------
@@ -264,9 +263,9 @@ class UploadImageEndpointTest extends TestCase
         $this->assertSame([$album->id], $image->albums()->pluck('albums.id')->all());
         $this->assertSame(hash('sha256', $originalBytes), $image->original_sha256);
         $this->assertMatchesRegularExpression('/^[01]{256}$/', $image->image_hash);
-        $this->assertSame($originalBytes, $this->decrypted($image->getOriginalImagePath()));
-        $this->assertSame($scaledBytes, $this->decrypted($image->getImagePath()));
-        $this->assertSame($thumbnailBytes, $this->decrypted($image->getThumbnailPath()));
+        $this->assertSame($originalBytes, $this->stored($image->getOriginalImagePath()));
+        $this->assertSame($scaledBytes, $this->stored($image->getImagePath()));
+        $this->assertSame($thumbnailBytes, $this->stored($image->getThumbnailPath()));
     }
 
     public function test_an_upload_with_tags_stores_them(): void
@@ -298,7 +297,7 @@ class UploadImageEndpointTest extends TestCase
         $this->send($again)->assertStatus(200)->assertJson(['status' => 'already_done', 'uuid' => $payload['id']]);
 
         $this->assertSame(1, Image::withTrashed()->count());
-        $this->assertSame($this->jpegBytes($this->photo(3)), $this->decrypted(Image::find($payload['id'])->getOriginalImagePath()));
+        $this->assertSame($this->jpegBytes($this->photo(3)), $this->stored(Image::find($payload['id'])->getOriginalImagePath()));
     }
 
     public function test_the_same_id_of_a_soft_deleted_image_is_still_already_done(): void
@@ -440,6 +439,7 @@ class UploadImageEndpointTest extends TestCase
                 DB::table('images')->insert([
                     'uuid' => $image->uuid, 'owner_id' => $other->id, 'width' => 5, 'height' => 5,
                     'format' => 'png', 'image_hash' => str_repeat('0', 256), 'created_at' => now(), 'updated_at' => now(),
+                    'taken_at' => now(), 'taken_at_source' => 'added',
                 ]);
             }
         });
@@ -520,5 +520,112 @@ class UploadImageEndpointTest extends TestCase
 
         $this->assertCount(2, $response->json('matches'));
         $this->assertSame([100, 100], array_column($response->json('matches'), 'score'));
+    }
+    // ---------- M14: date taken ----------
+
+    public function test_the_exif_date_is_stored_as_the_cameras_clock_time_with_source_exif(): void
+    {
+        $original = $this->withExifDateText($this->jpegBytes($this->photo(5)), '2024:06:14 15:32:05');
+        $payload = $this->payload(5, ['original' => UploadedFile::fake()->createWithContent('photo.jpg', $original)]);
+
+        $this->send($payload)->assertStatus(201);
+
+        $image = Image::findOrFail($payload['id']);
+        $this->assertSame('2024-06-14 15:32:05', $image->taken_at->format('Y-m-d H:i:s'));
+        $this->assertSame('exif', $image->taken_at_source);
+    }
+
+    public function test_the_date_is_read_from_a_webp_and_from_a_png_too(): void
+    {
+        $photo = $this->photo(5);
+        $webp = $this->payload(5, ['original' => UploadedFile::fake()->createWithContent('photo.webp', $this->webpWithExifDateText($this->webpBytes($photo), '2022:03:04 05:06:07'))]);
+        $png = $this->payload(6, ['original' => UploadedFile::fake()->createWithContent('photo.png', $this->pngWithExifDateText($this->pngBytes($this->photo(6)), '2018:11:12 13:14:15'))]);
+
+        $this->send($webp)->assertStatus(201);
+        $this->send($png)->assertStatus(201);
+
+        $this->assertSame(['2022-03-04 05:06:07', 'exif'], [Image::findOrFail($webp['id'])->taken_at->format('Y-m-d H:i:s'), Image::findOrFail($webp['id'])->taken_at_source]);
+        $this->assertSame(['2018-11-12 13:14:15', 'exif'], [Image::findOrFail($png['id'])->taken_at->format('Y-m-d H:i:s'), Image::findOrFail($png['id'])->taken_at_source]);
+    }
+
+    public function test_a_webp_or_png_with_a_chunk_that_claims_to_be_huge_or_broken_is_just_added_not_a_crash(): void
+    {
+        $brokenWebp = substr($this->webpBytes($this->photo(5)), 0, -0) . 'EXIF' . pack('V', 0x7FFFFFFF) . 'xx';
+        $brokenWebp = substr($brokenWebp, 0, 4) . pack('V', strlen($brokenWebp) - 8) . substr($brokenWebp, 8);
+        $payload = $this->payload(5, ['original' => UploadedFile::fake()->createWithContent('photo.webp', $brokenWebp)]);
+
+        $response = $this->send($payload);
+
+        // The file may be refused for other reasons, but never with a server error; if stored, the date is 'added'.
+        $this->assertContains($response->status(), [201, 422]);
+        if ($response->status() === 201) {
+            $this->assertSame('added', Image::findOrFail($payload['id'])->taken_at_source);
+        }
+    }
+
+    public function test_the_digitized_date_is_used_when_there_is_no_original_date(): void
+    {
+        $original = $this->withExifDateText($this->jpegBytes($this->photo(5)), '2021:02:03 04:05:06', 'DateTimeDigitized');
+        $payload = $this->payload(5, ['original' => UploadedFile::fake()->createWithContent('photo.jpg', $original)]);
+
+        $this->send($payload)->assertStatus(201);
+
+        $this->assertSame('2021-02-03 04:05:06', Image::findOrFail($payload['id'])->taken_at->format('Y-m-d H:i:s'));
+    }
+
+    #[DataProvider('unusableExifDates')]
+    public function test_an_unusable_exif_date_falls_back_to_the_local_upload_time_with_source_added(string $dateText): void
+    {
+        config(['app.local_timezone' => 'Europe/Copenhagen']);
+        $this->travelTo(\Illuminate\Support\Carbon::parse('2026-12-27 10:00:00', 'UTC'));
+        $original = $this->withExifDateText($this->jpegBytes($this->photo(5)), $dateText);
+        $payload = $this->payload(5, ['original' => UploadedFile::fake()->createWithContent('photo.jpg', $original)]);
+
+        $this->send($payload)->assertStatus(201);
+
+        $image = Image::findOrFail($payload['id']);
+        $this->assertSame('2026-12-27 11:00:00', $image->taken_at->format('Y-m-d H:i:s'), '10:00 UTC is 11:00 in Copenhagen in winter');
+        $this->assertSame('added', $image->taken_at_source);
+    }
+
+    public static function unusableExifDates(): array
+    {
+        return [
+            'zero date' => ['0000:00:00 00:00:00'],
+            'blank' => ['    :  :     :  :  '],
+            'garbage' => ['not a date at all'],
+        ];
+    }
+
+    public function test_a_file_without_exif_and_a_png_are_added_not_taken(): void
+    {
+        config(['app.local_timezone' => 'UTC']);
+        $plainJpeg = $this->payload(6);
+        $png = $this->payload(7, ['original' => UploadedFile::fake()->createWithContent('photo.png', $this->pngBytes($this->photo(7)))]);
+
+        $this->send($plainJpeg)->assertStatus(201);
+        $this->send($png)->assertStatus(201);
+
+        foreach ([$plainJpeg, $png] as $payload) {
+            $this->assertSame('added', Image::findOrFail($payload['id'])->taken_at_source);
+        }
+    }
+
+    public function test_storing_a_big_original_does_not_load_it_into_memory(): void
+    {
+        $fileBytes = 30 * 1024 * 1024;
+        $original = $this->paddedTo($this->withExifDateText($this->jpegBytes($this->photo(8)), '2020:01:01 00:00:00'), $fileBytes);
+        $payload = $this->payload(8, ['original' => UploadedFile::fake()->createWithContent('photo.jpg', $original)]);
+        unset($original);
+        gc_collect_cycles();
+
+        memory_reset_peak_usage();
+        $before = memory_get_usage();
+        $this->send($payload)->assertStatus(201);
+        $peakGrowth = memory_get_peak_usage() - $before;
+
+        // Measured 2026-12-27: streaming grows about 5 MB, reading the whole 30 MB file about 36 MB (the old encrypted write about 4.4 times).
+        $this->assertLessThan($fileBytes * 0.5, $peakGrowth, 'the original seems to be read into memory');
+        $this->assertSame($fileBytes, strlen($this->stored(Image::findOrFail($payload['id'])->getOriginalImagePath())));
     }
 }

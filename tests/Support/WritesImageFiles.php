@@ -3,12 +3,11 @@
 namespace Tests\Support;
 
 use App\Models\Image;
-use Illuminate\Support\Facades\Crypt;
 use Illuminate\Support\Facades\Storage;
 use Intervention\Image\ImageManager;
 
 /**
- * Writes real encrypted image files for a model, the same way the app stores them, on the real local disk.
+ * Writes real plain image files for a model, the same way the app stores them, on the real local disk.
  * (Reads and writes both go through Storage::disk('local') since M11, so Storage::fake() would also work now.)
  */
 trait WritesImageFiles
@@ -33,7 +32,7 @@ trait WritesImageFiles
         $disk = Storage::disk('local');
 
         foreach ([$image->getImagePath(), $image->getThumbnailPath(), $image->getOriginalImagePath()] as $path) {
-            $disk->put($path, Crypt::encryptString($webpBytes));
+            $disk->put($path, $webpBytes);
         }
     }
 

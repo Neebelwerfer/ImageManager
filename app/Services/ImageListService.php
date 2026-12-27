@@ -8,13 +8,15 @@ use App\Models\ImageCategory;
 use App\Models\User;
 use Illuminate\Database\Eloquent\Builder;
 use App\Support\BrowserIds;
+use App\Support\ImageSort;
 
 /**
  * M10: the one place that says which images a grid lists and in which order. The pages (Images, folder, category, Recently
  * deleted) and the endless-scroll endpoints both ask here, so rights and rules cannot drift apart.
  *
- * Every list is newest first (upload time, then id so images with the same time keep a fixed place); Recently deleted is
- * newest deletion first. Rights are in the queries: a list only ever holds images the person may see, and an id they may
+ * Every list is ordered by the person's choice (ImageSort: date taken, date added or my rating, either way; the default is
+ * newest taken first), then by date taken and id so images with the same value keep a fixed place; Recently deleted is
+ * newest deletion first and ignores the choice. Rights are in the queries: a list only ever holds images the person may see, and an id they may
  * not see is simply absent from the cards, never an error that tells whether it exists.
  */
 class ImageListService
@@ -29,35 +31,48 @@ class ImageListService
     /** Longest search text the endpoints accept; the pages cut what a person typed to this before sending it. */
     public const SEARCH_MAX_CHARS = 200;
 
-    /** A list longer than this is cut (newest kept) and reported as truncated, so one request can never become huge. */
+    /** A list longer than this is cut (the first of the chosen order is kept) and reported as truncated, so one request can never become huge. */
     public const LIST_MAX_IDS = 20000;
 
     public function __construct(private readonly AlbumService $albums, private readonly DeletedImageService $deleted)
     {
     }
 
-    private function newestFirst(Builder $query): Builder
+    /** The order of a list: the chosen sort first, ties by date taken and then id in the same direction (for My rating always newest first; see ImageSort). */
+    private function ordered(Builder $query, User $user, string $sort, string $dir): Builder
     {
-        return $query->orderByDesc('images.created_at')->orderByDesc('images.uuid');
+        $sort = ImageSort::cleanSort($sort);
+        $dir = ImageSort::cleanDirection($dir);
+
+        if ($sort === ImageSort::ADDED) {
+            $query->orderBy('images.created_at', $dir);
+        } elseif ($sort === ImageSort::RATING) {
+            // My own rating, looked up per image by the unique (user, image) key; no rating = last, in both directions.
+            $query->orderByRaw('(select rating from image_ratings where image_ratings.image_uuid = images.uuid and image_ratings.user_id = ?) ' . $dir . ' nulls last', [$user->id]);
+            // Inside one rating the newest taken comes first, whichever way the ratings run.
+            $dir = ImageSort::DESC;
+        }
+
+        return $query->orderBy('images.taken_at', $dir)->orderBy('images.uuid', $dir);
     }
 
     /** The Images page: my images, or also those shared with me; optionally only those in no folder; filtered by the tag search. */
-    public function forImagesPage(User $user, string $search = '', bool $unsorted = false, bool $includeShared = false): Builder
+    public function forImagesPage(User $user, string $search = '', bool $unsorted = false, bool $includeShared = false, string $sort = ImageSort::DEFAULT_SORT, string $dir = ImageSort::DEFAULT_DIRECTION): Builder
     {
         $query = $includeShared ? Image::visibleTo($user->id) : Image::ownedBy($user->id);
         if ($unsorted) {
             $query->whereDoesntHave('albums');
         }
 
-        return $this->newestFirst($query->matchingTagSearch($search));
+        return $this->ordered($query->matchingTagSearch($search), $user, $sort, $dir);
     }
 
     /** One of my categories (404 for anyone else's). */
-    public function forCategory(User $user, int $categoryId, string $search = ''): Builder
+    public function forCategory(User $user, int $categoryId, string $search = '', string $sort = ImageSort::DEFAULT_SORT, string $dir = ImageSort::DEFAULT_DIRECTION): Builder
     {
         ImageCategory::owned($user->id)->findOrFail($categoryId);
 
-        return $this->newestFirst(Image::ownedBy($user->id)->where('images.category_id', $categoryId)->matchingTagSearch($search));
+        return $this->ordered(Image::ownedBy($user->id)->where('images.category_id', $categoryId)->matchingTagSearch($search), $user, $sort, $dir);
     }
 
     /** Does a folder list reach into the subfolders? A search always does; browsing only in the "all" view. */
@@ -78,14 +93,14 @@ class ImageListService
     }
 
     /** A folder I can open (404 otherwise): its own images, or also everything below it. */
-    public function forFolder(User $user, Album|int $folder, bool $includeSubfolders, string $search = ''): Builder
+    public function forFolder(User $user, Album|int $folder, bool $includeSubfolders, string $search = '', string $sort = ImageSort::DEFAULT_SORT, string $dir = ImageSort::DEFAULT_DIRECTION): Builder
     {
         $folder = $this->folder($user, $folder);
         $folderIds = $includeSubfolders ? $this->albums->idsInTree($user, $folder) : [$folder->id];
 
         $query = Image::visibleTo($user->id)->whereHas('albums', fn ($albums) => $albums->whereIn('albums.id', $folderIds));
 
-        return $this->newestFirst($query->matchingTagSearch($search));
+        return $this->ordered($query->matchingTagSearch($search), $user, $sort, $dir);
     }
 
     /** My soft-deleted images still inside the grace period (see DeletedImageService). */

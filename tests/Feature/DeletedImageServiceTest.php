@@ -12,7 +12,6 @@ use App\Services\DeletedImageService;
 use App\Support\Enums\AlbumRole;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Carbon;
-use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Str;
 use Tests\Support\WritesImageFiles;
@@ -95,16 +94,6 @@ class DeletedImageServiceTest extends TestCase
         $young = $this->deletedImage($this->owner, 5);
         $this->assertFalse(Image::forceDeleteIfStillDeleted($young->uuid, pastGracePeriodOnly: true), 'a purge never removes an image still inside the grace period');
         $this->assertNotNull(Image::withTrashed()->find($young->uuid));
-    }
-
-    public function test_removing_for_good_clears_the_cached_thumbnail(): void
-    {
-        $image = $this->deletedImage($this->owner, 1);
-        Cache::put('thumbnail-' . $image->uuid, 'old bytes', 3600);
-
-        $this->service->deleteNow($this->owner, [$image->uuid]);
-
-        $this->assertFalse(Cache::has('thumbnail-' . $image->uuid));
     }
 
     public function test_files_stay_when_the_delete_for_good_is_rolled_back(): void

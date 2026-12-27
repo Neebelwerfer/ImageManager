@@ -21,17 +21,17 @@
                     </li>
                     <li>Width x Height: {{ $image->width }}x{{ $image->height }}</li>
                     <li>Format: .{{ $image->format }}</li>
+                    {{-- M14: the camera's clock time as it was written, or a note when the file has none; and when it was uploaded (Pi's local time). --}}
+                    <li data-testid="taken-at">Taken: {{ $image->taken_at_source === \App\Models\Image::TAKEN_AT_FROM_ADDED ? 'Not recorded in the file' : $image->taken_at->format('j M Y, H:i') }}</li>
+                    <li data-testid="added-at">Added: {{ $image->created_at->timezone(config('app.local_timezone'))->format('j M Y, H:i') }}</li>
                     <li>Uploaded By: {{ $image->user->name }}@unless($this->isOwner) ({{ $image->user->email }})@endunless</li>
                     <li class="flex flex-wrap items-center gap-x-2" data-testid="rating">
                         <span>Rating:</span>
                         <span class="inline-flex">
                             @foreach (range(\App\Services\RatingService::MIN_STARS, \App\Services\RatingService::MAX_STARS) as $star)
-                                <button type="button" class="px-0.5 text-lg leading-none" wire:click="rate({{ $star }})" wire:key="star-{{ $star }}" title="{{ $this->rating['mine'] === $star ? 'Clear my rating' : 'Rate ' . $star . ' of ' . \App\Services\RatingService::MAX_STARS }}" data-testid="star-{{ $star }}">{{ $star <= ($this->rating['mine'] ?? 0) ? '★' : '☆' }}</button>
+                                <button type="button" class="px-0.5 text-lg leading-none" wire:click="rate({{ $star }})" wire:key="star-{{ $star }}" title="{{ $this->myRating === $star ? 'Clear my rating' : 'Rate ' . $star . ' of ' . \App\Services\RatingService::MAX_STARS }}" data-testid="star-{{ $star }}">{{ $star <= ($this->myRating ?? 0) ? '★' : '☆' }}</button>
                             @endforeach
                         </span>
-                        @if($this->rating['average'] !== null)
-                            <span class="text-sm opacity-80" data-testid="rating-average">Average {{ number_format($this->rating['average'], \App\Services\RatingService::AVERAGE_DECIMALS) }} · {{ $this->rating['count'] }} ratings</span>
-                        @endif
                     </li>
                 </ol>
             </div>
@@ -93,7 +93,6 @@
 
     <x-slot name="footer">
         <div class="flex flex-row justify-between w-full gap-2 py-1">
-            <p>Added: {{ $image->created_at->diffForHumans() }}</p>
             <p>Updated: {{ $image->updated_at->diffForHumans() }}</p>
         </div>
     </x-slot>
