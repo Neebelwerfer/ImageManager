@@ -12,11 +12,11 @@ function manualSender() {
     return { send, calls };
 }
 
-test('never more than the concurrency at once, and all get sent', async () => {
+test('never more than the budget at once, and all get sent', async () => {
     let active = 0, peak = 0;
     const sent = [];
     const send = async (item) => { active++; peak = Math.max(peak, active); await tick(); sent.push(item.id); active--; return { kind: 'ok' }; };
-    const q = new UploadQueue({ send, concurrency: 3 });
+    const q = new UploadQueue({ send, budgetPoints: 3 });
     q.add(ids(10));
     q.start();
     while (!q.isIdle()) await tick();
@@ -28,7 +28,7 @@ test('never more than the concurrency at once, and all get sent', async () => {
 test('a failed image does not stop the others; Retry sends it again', async () => {
     let attempts = 0;
     const send = async (item) => (item.id === 'img1' && attempts++ === 0 ? { kind: 'error', message: 'network' } : { kind: 'ok' });
-    const q = new UploadQueue({ send, concurrency: 2 });
+    const q = new UploadQueue({ send, budgetPoints: 2 });
     q.add(ids(4));
     q.start();
     while (!q.isIdle()) await tick();
@@ -80,7 +80,7 @@ test('Upload anyway resends with force; Skip and Skip all mark skipped', async (
 test('401 pauses the queue without failing cards; resume carries on', async () => {
     let loggedIn = false;
     const send = async () => (loggedIn ? { kind: 'ok' } : { kind: 'auth', message: 'log in' });
-    const q = new UploadQueue({ send, concurrency: 1 });
+    const q = new UploadQueue({ send, budgetPoints: 1 });
     q.add(ids(3));
     q.start();
     await tick(); await tick();
@@ -105,7 +105,7 @@ test('a refusal (422) fails the card and is not retried automatically', async ()
 
 test('unsent count drives the leave warning', async () => {
     const { send, calls } = manualSender();
-    const q = new UploadQueue({ send, concurrency: 1 });
+    const q = new UploadQueue({ send, budgetPoints: 1 });
     q.add(ids(2));
     assert.equal(q.unsentCount(), 2);
     q.start();
@@ -118,9 +118,9 @@ test('unsent count drives the leave warning', async () => {
     assert.equal(q.unsentCount(), 0);
 });
 
-test('concurrency below 1 or nonsense falls back safely', () => {
-    assert.equal(new UploadQueue({ send: async () => ({}), concurrency: 0 }).concurrency, 3);
-    assert.equal(new UploadQueue({ send: async () => ({}), concurrency: 7.9 }).concurrency, 7);
+test('a budget below 1 or nonsense falls back safely', () => {
+    assert.equal(new UploadQueue({ send: async () => ({}), budgetPoints: 0 }).budgetPoints, 6);
+    assert.equal(new UploadQueue({ send: async () => ({}), budgetPoints: 7.9 }).budgetPoints, 7);
 });
 
 test('HTTP answers map to results', () => {
@@ -165,4 +165,98 @@ test('a sender that throws counts as a retryable failure', async () => {
     q.start();
     while (!q.isIdle()) await tick();
     assert.deepEqual([q.items.get('img0').state, q.items.get('img0').retryable], [State.Failed, true]);
+});
+
+// ---------- M15: the size budget ----------
+
+import { costOfFile, COST_SMALL_POINTS, COST_MEDIUM_POINTS, COST_LARGE_POINTS, SMALL_FILE_MAX_BYTES, MEDIUM_FILE_MAX_BYTES } from '../../resources/js/Images/UploadBudget.js';
+
+const MB = 1024 * 1024;
+const sized = (list) => list.map(([id, sizeMb]) => ({ id, sizeMb }));
+const costByMb = (item) => costOfFile(item.sizeMb * MB);
+
+/** Runs the queue with a manual sender and returns what is in flight after each step. */
+function budgetQueue(items, budgetPoints = 6) {
+    const { send, calls } = manualSender();
+    const q = new UploadQueue({ send, budgetPoints, costOf: costByMb });
+    q.add(sized(items));
+    q.start();
+    const inFlight = () => calls.filter((c) => !c.done).map((c) => c.item.id);
+    const finish = async (id) => { const call = calls.find((c) => c.item.id === id); call.done = true; call.resolve({ kind: 'ok' }); await tick(); };
+    return { q, calls, inFlight, finish };
+}
+
+test('costs by size: under 1 MB is small, under 10 MB medium, from 10 MB large', () => {
+    assert.equal(costOfFile(SMALL_FILE_MAX_BYTES - 1), COST_SMALL_POINTS);
+    assert.equal(costOfFile(SMALL_FILE_MAX_BYTES), COST_MEDIUM_POINTS);
+    assert.equal(costOfFile(MEDIUM_FILE_MAX_BYTES - 1), COST_MEDIUM_POINTS);
+    assert.equal(costOfFile(MEDIUM_FILE_MAX_BYTES), COST_LARGE_POINTS);
+});
+
+test('small images go three at a time, medium two, large one', async () => {
+    assert.deepEqual(budgetQueue([['a', 0.5], ['b', 0.5], ['c', 0.5], ['d', 0.5]]).inFlight(), ['a', 'b', 'c']);
+    assert.deepEqual(budgetQueue([['a', 5], ['b', 5], ['c', 5]]).inFlight(), ['a', 'b']);
+    assert.deepEqual(budgetQueue([['a', 23], ['b', 0.5], ['c', 0.5]]).inFlight(), ['a']);
+});
+
+test('mixes fit by their sum: one medium and one small run together', () => {
+    assert.deepEqual(budgetQueue([['a', 5], ['b', 0.5], ['c', 0.5]]).inFlight(), ['a', 'b']);
+});
+
+test('strict list order: a big image at the head is not starved and small ones behind it do not jump ahead', async () => {
+    const { inFlight, finish } = budgetQueue([['s1', 0.5], ['big', 23], ['s2', 0.5], ['s3', 0.5]]);
+    assert.deepEqual(inFlight(), ['s1'], 'the big one waits for the budget, s2 and s3 wait behind it');
+    await finish('s1');
+    assert.deepEqual(inFlight(), ['big']);
+    await finish('big');
+    assert.deepEqual(inFlight(), ['s2', 's3']);
+});
+
+test('the budget is never exceeded while everything is sent', async () => {
+    const sizes = [0.2, 12, 3, 0.4, 0.4, 25, 0.1, 6, 6, 0.9, 40, 2];
+    let points = 0, peak = 0;
+    const send = async (item) => { points += costByMb(item); peak = Math.max(peak, points); await tick(); points -= costByMb(item); return { kind: 'ok' }; };
+    const q = new UploadQueue({ send, budgetPoints: 6, costOf: costByMb });
+    q.add(sized(sizes.map((mb, i) => [`i${i}`, mb])));
+    q.start();
+    while (!q.isIdle()) await tick();
+    assert.ok(peak <= 6, `peak was ${peak}`);
+    assert.equal(q.summary().done, sizes.length);
+});
+
+test('an image dearer than the whole budget still runs, alone', async () => {
+    const { inFlight, finish } = budgetQueue([['big', 30], ['small', 0.5]], 3);
+    assert.deepEqual(inFlight(), ['big']);
+    await finish('big');
+    assert.deepEqual(inFlight(), ['small']);
+});
+
+test('a retried big image goes first again and still waits for room', async () => {
+    const { q, calls, inFlight, finish } = budgetQueue([['big', 23], ['s1', 0.5]]);
+    calls[0].done = true; calls[0].resolve({ kind: 'error', message: 'network', retryable: true }); await tick();
+    assert.equal(q.items.get('big').state, State.Failed);
+    assert.deepEqual(inFlight(), ['s1'], 'the small one behind it went on');
+    q.retry('big');
+    assert.deepEqual(inFlight(), ['s1'], 'the big one is waiting for the budget');
+    await finish('s1');
+    assert.deepEqual(inFlight(), ['big']);
+});
+
+test('a login pause stops new starts and gives the budget back', async () => {
+    const { q, calls, inFlight } = budgetQueue([['a', 0.5], ['b', 0.5], ['c', 0.5], ['d', 0.5]]);
+    calls[0].done = true; calls[0].resolve({ kind: 'auth', message: 'logged out' }); await tick();
+    assert.equal(q.pausedForLogin, true);
+    assert.deepEqual(inFlight(), ['b', 'c'], 'nothing new starts while paused');
+    assert.equal(q.activePoints, 2 * COST_SMALL_POINTS);
+});
+
+test('a cost that is not a number counts as the whole budget instead of switching the budget off', async () => {
+    const { send, calls } = manualSender();
+    const q = new UploadQueue({ send, budgetPoints: 6, costOf: () => NaN });
+    q.add(ids(3));
+    q.start();
+    assert.equal(calls.length, 1, 'one at a time');
+    assert.ok(Number.isFinite(q.activePoints));
+    calls[0].resolve({ kind: 'ok' }); await tick();
+    assert.equal(calls.length, 2);
 });

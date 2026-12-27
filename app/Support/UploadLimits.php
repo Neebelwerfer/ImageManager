@@ -5,7 +5,8 @@ namespace App\Support;
 /** Limits for one uploaded image (plan M3, "Upload"). Sizes are checked from the files themselves, never from client claims. */
 final class UploadLimits
 {
-    public const ORIGINAL_MAX_BYTES = 40 * 1024 * 1024;
+    /** Raised from 40 MB in M15 (wedding photos of 40 MB and more). The Pi's PHP and nginx limits must allow this plus the scaled copy and thumbnail (deploy/INSTALL-PI.md). */
+    public const ORIGINAL_MAX_BYTES = 60 * 1024 * 1024;
     public const SCALED_MAX_BYTES = 8 * 1024 * 1024;
     public const THUMBNAIL_MAX_BYTES = 512 * 1024;
 

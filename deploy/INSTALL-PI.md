@@ -151,6 +151,12 @@ docker compose exec app php artisan up
 
 Going back to the old version is only possible before the discard (`docker tag imagemanager:previous imagemanager:local`, then `docker compose up -d`); afterwards the old version would show no photos.
 
+## 13c. Big photos (60 MB originals): three server values
+
+One upload is a 60 MB original plus an 8 MB scaled copy, a thumbnail and form data (about 69 MB). The repo's `deploy/docker-compose.yml` now sets these three to `80M` (they were `64M`), so the normal update (`./update.sh`, which pulls the branch and recreates the container) brings them. Do not edit that file by hand on the Pi, or the update's fast-forward pull will refuse. Check afterwards with `docker compose exec app php -i | grep -E 'post_max_size|upload_max_filesize'`. PHP's `memory_limit` of 256 MB stays: since M14 files are streamed to disk and an upload no longer holds the file in memory. Tested 2026-12-27 with the same base image and these values: one 60 MB upload with its copies passed, three at once passed, an 85 MB file got HTTP 413. A request over the limit is cut off by nginx and the browser then shows only "Network error" (it gets no reason), so keep the three values above the real maximum. While uploading, nginx keeps each request in a temporary file on the card, so a 600-photo batch needs a little free space beyond the photos themselves.
+
+The upload page sends several small images at once and big ones one at a time (`UPLOAD_BUDGET_POINTS` in `deploy/.env`, default 6; raise it only if the Pi stays calm).
+
 ## 14. Restore from a bundle (if the card dies or something breaks)
 
 On a fresh Pi: do steps 1 and 4's `docker compose build`, but for step 2 use the settings file from the bundle: `tar -xf imagemanager-....tar env && cp env ~/imagemanager/deploy/.env`. Then:

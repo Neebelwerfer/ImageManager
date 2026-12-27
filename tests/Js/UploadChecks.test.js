@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { tagProblem, fileProblem, csrfTokenFromHtml } from '../../resources/js/Images/UploadChecks.js';
 import { serverLimits } from './support.js';
 
-const limits = { originalMaxBytes: 40 * 1024 * 1024, originalMimeTypes: ['image/jpeg', 'image/png', 'image/webp'] };
+const limits = { originalMaxBytes: 60 * 1024 * 1024, originalMimeTypes: ['image/jpeg', 'image/png', 'image/webp'] };
 
 test('tag length counts characters (code points), like the server', () => {
     assert.equal(tagProblem('😀😀😀', serverLimits), null, 'three emoji are three characters, not six');
@@ -25,7 +25,7 @@ test('tags refuse every kind of space, a leading dash and wrong lengths', () => 
 
 test('files over the size cap are refused with the cap in MB', () => {
     assert.equal(fileProblem({ size: limits.originalMaxBytes, type: 'image/jpeg' }, limits), null, 'exactly the cap is fine');
-    assert.equal(fileProblem({ size: limits.originalMaxBytes + 1, type: 'image/jpeg' }, limits), 'This file is larger than 40 MB');
+    assert.equal(fileProblem({ size: limits.originalMaxBytes + 1, type: 'image/jpeg' }, limits), 'This file is larger than 60 MB');
 });
 
 test('a known wrong type is refused, an unknown (empty) type is left to the decoder', () => {

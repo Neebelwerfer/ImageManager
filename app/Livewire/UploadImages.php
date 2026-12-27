@@ -35,7 +35,7 @@ class UploadImages extends Component
     public function render()
     {
         return view('livewire.upload-images', [
-            'concurrency' => config('upload.concurrency'),
+            'budgetPoints' => config('upload.budget_points'),
             'limits' => self::pageLimits(),
         ]);
     }

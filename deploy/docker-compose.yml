@@ -31,6 +31,7 @@ x-app-environment: &app-environment
   APP_KEY: ${APP_KEY:?set APP_KEY in deploy/.env}
   APP_URL: ${APP_URL:-http://localhost}
   TZ: ${TZ:-Europe/Copenhagen}
+  UPLOAD_BUDGET_POINTS: ${UPLOAD_BUDGET_POINTS:-6}
   PHP_DATE_TIMEZONE: ${TZ:-Europe/Copenhagen}
 
 services:
@@ -47,10 +48,10 @@ services:
       AUTORUN_ENABLED: "true"
       AUTORUN_LARAVEL_MIGRATION: "false"
       AUTORUN_LARAVEL_STORAGE_LINK: "false"
-      # One upload is up to 40 MB original + 8 MB scaled copy + thumbnail; some room on top.
-      PHP_UPLOAD_MAX_FILE_SIZE: 64M
-      PHP_POST_MAX_SIZE: 64M
-      NGINX_CLIENT_MAX_BODY_SIZE: 64M
+      # One upload is up to 60 MB original + 8 MB scaled copy + thumbnail; some room on top.
+      PHP_UPLOAD_MAX_FILE_SIZE: 80M
+      PHP_POST_MAX_SIZE: 80M
+      NGINX_CLIENT_MAX_BODY_SIZE: 80M
       PHP_FPM_PM_CONTROL: dynamic
       PHP_FPM_PM_MAX_CHILDREN: "10"
     ports:

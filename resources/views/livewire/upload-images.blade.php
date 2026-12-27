@@ -6,7 +6,7 @@
 
 {{-- The picker answers (context.answer) and leaving the page are listened to here, so Alpine removes the listeners with the page.
      The card-* answers come from the pickers opened in one card's panel, so they never touch the selection. --}}
-<div x-data="uploadPage({ endpoint: @js(route('upload.image.store')), concurrency: @js($concurrency), limits: @js($limits) })" class="flex flex-col w-full"
+<div x-data="uploadPage({ endpoint: @js(route('upload.image.store')), budgetPoints: @js($budgetPoints), limits: @js($limits) })" class="flex flex-col w-full"
      x-on:upload-category-picked.window="setCategory($event.detail?.selection)"
      x-on:upload-folder-picked.window="addAlbum($event.detail?.selection)"
      x-on:card-category-picked.window="setCardCategory($event.detail?.selection)"

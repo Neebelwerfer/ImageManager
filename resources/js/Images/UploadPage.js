@@ -1,6 +1,7 @@
 // Alpine component for the browser-side upload page (M3 T3.5). Glue only: the size maths lives in
 // ImageProcessor.js and the sending rules in UploadQueue.js, both tested with Node.
 import { prepareThumbnail, prepareScaledCopy, UnsupportedImageError } from './ImageProcessor';
+import { costOfFile } from './UploadBudget';
 import { UploadQueue, resultFromResponse } from './UploadQueue';
 import { fileProblem, csrfTokenFromHtml } from './UploadChecks';
 import { findBatchCopies, sha256Hex } from './BatchCopies';
@@ -47,7 +48,8 @@ return {
     init() {
         queue = new UploadQueue({
             send: (item) => this.sendOne(item),
-            concurrency: config.concurrency,
+            budgetPoints: config.budgetPoints,
+            costOf: (item) => costOfFile(item.file.size),
             onChange: () => this.syncFromQueue(),
         });
         // The window and document listeners (picker answers, leaving the page) are x-on attributes on the page root, so

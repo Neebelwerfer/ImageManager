@@ -6,7 +6,7 @@ use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Tests\TestCase;
 
-/** M3 T3.5: the new upload page renders and is given the endpoint and the concurrency from config. */
+/** M3 T3.5: the new upload page renders and is given the endpoint and the upload budget from config. */
 class UploadPageTest extends TestCase
 {
     use RefreshDatabase;
@@ -16,15 +16,15 @@ class UploadPageTest extends TestCase
         $this->get(route('upload'))->assertRedirect(route('login'));
     }
 
-    public function test_page_renders_with_endpoint_and_concurrency(): void
+    public function test_page_renders_with_endpoint_and_budget(): void
     {
-        config(['upload.concurrency' => 5]);
+        config(['upload.budget_points' => 5]);
 
         $this->actingAs(User::factory()->create())->get(route('upload'))
             ->assertOk()
             ->assertSee('uploadPage(', false)
             ->assertSee(str_replace('/', '\\/', route('upload.image.store')), false)
-            ->assertSee('concurrency: 5', false);
+            ->assertSee('budgetPoints: 5', false);
     }
 
     public function test_page_is_given_every_server_limit_for_the_browser_prechecks(): void

@@ -12,7 +12,7 @@ This is what exists. `03-upload-current-structure.md` describes the pipeline it 
 BROWSER (one Alpine page, replaces /upload and /upload/{ulid})        SERVER
 ---------------------------------------------------------------------------------------
 ADD images (click "Add images", any number; there is no drop area)
-  per file, before decoding: over 40 MB -> red card "This file is larger than 40 MB"; a known type that
+  per file, before decoding: over 60 MB (40 MB before M15) -> red card "This file is larger than 60 MB"; a known type that
     is not allowed -> red card "This file type is not supported" (an empty type is left to the decoder)
   byte-identical to a file already in the list (only files of equal size are hashed, SHA-256 in the
     browser) -> grey "Identical to another image in this batch", never sent
@@ -28,7 +28,7 @@ EDIT (click cards to select one or many; ONE bar for both)
 SETTING next to Upload:  Duplicate check = Off | Exact | Confidence [95]%   (default Confidence 95)
 
 UPLOAD click -> list locks (no add or remove)
-  queue, 3 requests at once by default (UPLOAD_CONCURRENCY), one image per request:
+  queue, a size budget since M15 (UPLOAD_BUDGET_POINTS, default 6: small images 3 at once, medium 2, big 1; before M15 `UPLOAD_CONCURRENCY`, 3 requests), one image per request:
     make the scaled webp copy (max 1920x1080 or 1080x1920), then send
     POST upload/image (multipart): original, scaled, thumbnail, id (UUID v4 made by the browser),
                                    category id, tag names, album ids, dup_mode, dup_percent, force
@@ -59,7 +59,7 @@ END: summary "10 uploaded, 1 failed, 2 duplicates skipped", link to Images
 ## What the server checks per request (no pixel decoding of the full image, so a small server is enough)
 - Logged in; the id is a well-formed UUID v4; an id that exists and is yours = already done; an id that exists and is someone else's = generic refusal; the existence check includes soft-deleted images.
 - File type read from the bytes, never from name or browser claim: original = known image type; scaled and thumbnail = webp.
-- Size caps: original 40 MB, scaled 8 MB, thumbnail 512 KB.
+- Size caps: original 60 MB (40 MB before M15), scaled 8 MB, thumbnail 512 KB.
 - Width, height and format are read from the files. Scaled fits 1920x1080 (or 1080x1920); thumbnail within 256.
 - Width and height of the original at most 32767 px (Postgres smallint); the thumbnail must decode (a broken body is a 422, not a 500).
 - Metadata through the existing rules: category must be the user's (traits are not part of upload), tags through `TagService` (3-50 chars, lowercase, no spaces), albums through `AlbumService` (role must allow adding; own images only).

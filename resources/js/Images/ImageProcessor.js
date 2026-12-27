@@ -1,6 +1,7 @@
 // Browser-side image processing for the upload page (M3 T3.3).
 // Pure size maths first (tested with Node), then the canvas work that needs a browser.
 // The pixel limits are the server's (UploadLimits), passed to the page; this file has no copy of them.
+import { readImageSize } from './ImageHeader.js';
 
 // Experiment 2026-12-20: 0.8 gave ~9 KB thumbnails whose hash matched the server's within the 95% target.
 export const WEBP_QUALITY = 0.8;
@@ -51,6 +52,38 @@ export async function decodeImage(file) {
     }
 }
 
+/** How far a decoded picture's shape may differ from the wanted one before it is thought to be squashed or turned (2 %). */
+const SHAPE_TOLERANCE = 0.02;
+
+/**
+ * Decodes straight to a small size (M15; measured 2026-12-27 in Chrome: 1.6 to 2 times faster than decoding the whole photo
+ * and shrinking it). Needs the upright size of the picture, read from the file's first bytes (ImageHeader.js). Whenever that
+ * is not possible (unknown size or format, a browser that ignores or refuses the resize options, a result whose shape is
+ * wrong because the size was read differently from how the browser turns the picture) it decodes the whole picture instead,
+ * which is always right. `targetFor(size)` says the wanted size for a picture of that size.
+ */
+export async function decodeForTarget(file, targetFor) {
+    const size = await readImageSize(file);
+    // Only a size whose orientation was read (JPEG) is trusted: a resize to a wrong shape would be squashed, and the shape check below cannot see that.
+    if (size !== null && size.orientationRead) {
+        const target = targetFor(size);
+        // Never resize up, and a photo already at its target size gains nothing from it.
+        if (target.widthPx < size.widthPx && target.heightPx < size.heightPx) {
+            try {
+                const bitmap = await createImageBitmap(file, { resizeWidth: target.widthPx, resizeHeight: target.heightPx, resizeQuality: 'high', imageOrientation: 'from-image' });
+                const wantedShape = target.widthPx / target.heightPx;
+                if (Math.abs(bitmap.width / bitmap.height - wantedShape) / wantedShape <= SHAPE_TOLERANCE) return { bitmap, size };
+                bitmap.close();
+            } catch {
+                // Fall through to the whole-picture decode.
+            }
+        }
+    }
+    const bitmap = await decodeImage(file);
+
+    return { bitmap, size: { widthPx: bitmap.width, heightPx: bitmap.height } };
+}
+
 function drawTo(source, widthPx, heightPx) {
     const canvas = document.createElement('canvas');
     canvas.width = widthPx;
@@ -94,19 +127,19 @@ export function makeScaledCopy(bitmap, box) {
 // The page keeps only the File on each card, never the decoded bitmap: 300 photos of 12 megapixels
 // would be gigabytes. The price is one extra decode per image at send time.
 
-/** Called when a file is added. Decodes, makes the thumbnail, then frees the bitmap. */
+/** Called when a file is added. Decodes (small, when it can), makes the thumbnail, then frees the bitmap. */
 export async function prepareThumbnail(file, thumbnailMaxSidePx) {
-    const bitmap = await decodeImage(file);
+    const { bitmap, size } = await decodeForTarget(file, ({ widthPx, heightPx }) => fitLongSide(widthPx, heightPx, thumbnailMaxSidePx));
     try {
-        return { thumbnail: await makeThumbnail(bitmap, thumbnailMaxSidePx), widthPx: bitmap.width, heightPx: bitmap.height };
+        return { thumbnail: await makeThumbnail(bitmap, thumbnailMaxSidePx), widthPx: size.widthPx, heightPx: size.heightPx };
     } finally {
         bitmap.close();
     }
 }
 
-/** Called right before sending. Decodes again, makes the scaled copy, then frees the bitmap. */
+/** Called right before sending. Decodes again (small, when it can), makes the scaled copy, then frees the bitmap. */
 export async function prepareScaledCopy(file, box) {
-    const bitmap = await decodeImage(file);
+    const { bitmap } = await decodeForTarget(file, ({ widthPx, heightPx }) => fitScaledBox(widthPx, heightPx, box));
     try {
         return await makeScaledCopy(bitmap, box);
     } finally {

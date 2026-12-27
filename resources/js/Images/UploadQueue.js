@@ -10,7 +10,8 @@
 //                                       other refusals (403, 404, 413, ...) are permanent. Retry is manual.
 // A rejected promise counts as { kind: 'error', retryable: true }.
 
-export const DEFAULT_CONCURRENCY = 3;
+import { DEFAULT_BUDGET_POINTS } from './UploadBudget.js';
+
 const TOO_MANY_REQUESTS = 429;
 
 export const State = Object.freeze({
@@ -36,10 +37,16 @@ export function resultFromResponse(status, body) {
 }
 
 export class UploadQueue {
-    constructor({ send, concurrency = DEFAULT_CONCURRENCY, onChange = () => {} }) {
+    /**
+     * budgetPoints: how much may be in flight at once; costOf(item) says what one image takes (default 1 each, so the
+     * budget then simply counts images). See UploadBudget.js for the real costs.
+     */
+    constructor({ send, budgetPoints = DEFAULT_BUDGET_POINTS, costOf = () => 1, onChange = () => {} }) {
         this.send = send;
-        this.concurrency = Math.max(1, Math.floor(concurrency) || DEFAULT_CONCURRENCY);
+        this.budgetPoints = Math.max(1, Math.floor(budgetPoints) || DEFAULT_BUDGET_POINTS);
+        this.costOf = costOf;
         this.onChange = onChange;
+        this.activePoints = 0;
         this.items = new Map();
         this.running = false;
         this.pausedForLogin = false;
@@ -117,17 +124,27 @@ export class UploadQueue {
         if (this.running) this.#fill();
     }
 
+    /**
+     * Starts images in list order while the budget has room. The first waiting image that does not fit makes the queue wait
+     * (no skipping ahead), so a big image is never starved by small ones behind it. An image dearer than the whole budget
+     * still runs, alone.
+     */
     #fill() {
-        while (this.running && !this.pausedForLogin && this.activeCount < this.concurrency) {
+        while (this.running && !this.pausedForLogin) {
             const next = [...this.items.values()].find((i) => i.state === State.Waiting);
             if (!next) break;
-            this.#sendOne(next);
+            const rawCost = Number(this.costOf(next));
+            // A cost that is not a number must not switch the budget off: treat it as the whole budget (that image runs alone).
+            const costPoints = Number.isFinite(rawCost) ? Math.min(Math.max(1, rawCost), this.budgetPoints) : this.budgetPoints;
+            if (this.activeCount > 0 && this.activePoints + costPoints > this.budgetPoints) break;
+            this.#sendOne(next, costPoints);
         }
     }
 
-    async #sendOne(item) {
+    async #sendOne(item, costPoints) {
         item.state = State.Sending;
         this.activeCount++;
+        this.activePoints += costPoints;
         this.#changed();
 
         let result;
@@ -138,6 +155,7 @@ export class UploadQueue {
         }
 
         this.activeCount--;
+        this.activePoints -= costPoints;
         switch (result.kind) {
             case 'ok': item.state = State.Done; break;
             case 'duplicate': item.state = State.Duplicate; item.matches = result.matches ?? []; break;

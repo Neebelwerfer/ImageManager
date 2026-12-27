@@ -4,32 +4,32 @@ namespace Tests\Feature;
 
 use Tests\TestCase;
 
-/** UPLOAD_CONCURRENCY: default 3, never below 1, no upper limit. */
+/** UPLOAD_BUDGET_POINTS: default 6, never below 1, no upper limit. */
 class UploadConfigTest extends TestCase
 {
-    private function concurrencyWhenEnvIs(?string $value): int
+    private function budgetWhenEnvIs(?string $value): int
     {
-        $value === null ? putenv('UPLOAD_CONCURRENCY') : putenv("UPLOAD_CONCURRENCY=$value");
-        $_ENV['UPLOAD_CONCURRENCY'] = $_SERVER['UPLOAD_CONCURRENCY'] = $value;
+        $value === null ? putenv('UPLOAD_BUDGET_POINTS') : putenv("UPLOAD_BUDGET_POINTS=$value");
+        $_ENV['UPLOAD_BUDGET_POINTS'] = $_SERVER['UPLOAD_BUDGET_POINTS'] = $value;
         if ($value === null) {
-            unset($_ENV['UPLOAD_CONCURRENCY'], $_SERVER['UPLOAD_CONCURRENCY']);
+            unset($_ENV['UPLOAD_BUDGET_POINTS'], $_SERVER['UPLOAD_BUDGET_POINTS']);
         }
-        return (require config_path('upload.php'))['concurrency'];
+        return (require config_path('upload.php'))['budget_points'];
     }
 
     protected function tearDown(): void
     {
-        $this->concurrencyWhenEnvIs(null);
+        $this->budgetWhenEnvIs(null);
         parent::tearDown();
     }
 
     public function test_default_minimum_and_no_maximum(): void
     {
-        $this->assertSame(3, $this->concurrencyWhenEnvIs(null));
-        $this->assertSame(1, $this->concurrencyWhenEnvIs('0'));
-        $this->assertSame(1, $this->concurrencyWhenEnvIs('-4'));
-        $this->assertSame(1, $this->concurrencyWhenEnvIs('abc'));
-        $this->assertSame(8, $this->concurrencyWhenEnvIs('8'));
-        $this->assertSame(500, $this->concurrencyWhenEnvIs('500'));
+        $this->assertSame(6, $this->budgetWhenEnvIs(null));
+        $this->assertSame(1, $this->budgetWhenEnvIs('0'));
+        $this->assertSame(1, $this->budgetWhenEnvIs('-4'));
+        $this->assertSame(1, $this->budgetWhenEnvIs('abc'));
+        $this->assertSame(8, $this->budgetWhenEnvIs('8'));
+        $this->assertSame(500, $this->budgetWhenEnvIs('500'));
     }
 }

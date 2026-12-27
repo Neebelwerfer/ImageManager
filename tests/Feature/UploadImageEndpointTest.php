@@ -115,7 +115,7 @@ class UploadImageEndpointTest extends TestCase
     {
         $photo = $this->photo(1);
         $cases = [
-            'original' => [$this->paddedTo($this->jpegBytes($photo), 40 * 1024 * 1024 + 1024), 'photo.jpg'],
+            'original' => [$this->paddedTo($this->jpegBytes($photo), 60 * 1024 * 1024 + 1024), 'photo.jpg'],
             'scaled' => [$this->paddedTo($this->webpBytes($photo), 8 * 1024 * 1024 + 1024), 'scaled.webp'],
             'thumbnail' => [$this->paddedTo($this->thumbnailBytes($photo), 512 * 1024 + 1024), 'thumb.webp'],
         ];
